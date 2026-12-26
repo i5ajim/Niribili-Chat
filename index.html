@@ -1,0 +1,3461 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Niribili — Local-First 1-on-1 Chat</title>
+  <!-- Dexie.js (IndexedDB wrapper) -->
+  <script src="https://cdn.jsdelivr.net/npm/dexie@4.0.10/dist/dexie.min.js"></script>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS — Distraction-Free Dark (AMOLED-friendly) & Light Themes
+       ========================================================================= */
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --radius-full: 9999px;
+      --sidebar-w: 350px;
+      --header-h: 60px;
+      --transition-fast: 150ms ease;
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #000000;
+      --bg-sidebar: #0a0c10;
+      --bg-chat: #000000;
+      --bg-surface: #12161d;
+      --bg-surface-hover: #1a202a;
+      --bg-surface-active: #1d2633;
+      --bg-input: #141922;
+      --border: #1e2530;
+      --border-strong: #2c3545;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --bubble-out: #2563eb;
+      --bubble-out-text: #ffffff;
+      --bubble-out-meta: rgba(255, 255, 255, 0.72);
+      --bubble-in: #151a23;
+      --bubble-in-text: #f1f5f9;
+      --bubble-in-meta: #7c8aa0;
+      --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.14);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.15);
+      --overlay: rgba(0, 0, 0, 0.74);
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f8fafc;
+      --bg-sidebar: #ffffff;
+      --bg-chat: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-surface-hover: #f1f5f9;
+      --bg-surface-active: #e8f0fe;
+      --bg-input: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --bubble-out: #2563eb;
+      --bubble-out-text: #ffffff;
+      --bubble-out-meta: rgba(255, 255, 255, 0.78);
+      --bubble-in: #ffffff;
+      --bubble-in-text: #0f172a;
+      --bubble-in-meta: #64748b;
+      --success: #16a34a;
+      --success-soft: rgba(22, 163, 74, 0.12);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.12);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.1);
+      --overlay: rgba(15, 23, 42, 0.55);
+    }
+
+    /* =========================================================================
+       RESET & BASE
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    input, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 3px;
+    }
+
+    /* =========================================================================
+       SHARED BUTTONS, PILLS & INPUTS
+       ========================================================================= */
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .feature-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: var(--radius-full);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .pill-success {
+      background: var(--success-soft);
+      border-color: transparent;
+      color: var(--success);
+    }
+
+    .pill-warning {
+      background: var(--warning-soft);
+      border-color: transparent;
+      color: var(--warning);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-weight: 600;
+      transition: background var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-surface-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .btn-danger:hover:not(:disabled) {
+      opacity: 0.85;
+    }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      color: #ffffff;
+    }
+    .btn-danger-solid:hover:not(:disabled) {
+      opacity: 0.9;
+    }
+
+    .btn-sm {
+      height: 34px;
+      padding: 0 12px;
+      font-size: 13px;
+      border-radius: var(--radius-sm);
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      transition: background var(--transition-fast), color var(--transition-fast);
+      flex-shrink: 0;
+    }
+    .icon-btn:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 0 12px;
+      height: 42px;
+      gap: 6px;
+      transition: border-color var(--transition-fast);
+    }
+    .input-wrap:focus-within {
+      border-color: var(--accent);
+    }
+
+    .input-prefix {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .input-wrap input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 14px;
+      min-width: 0;
+    }
+
+    .inline-form-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .inline-form-row .input-wrap {
+      flex: 1;
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      min-height: 16px;
+    }
+    .field-hint.ok { color: var(--success); }
+    .field-hint.err { color: var(--danger); }
+
+    /* =========================================================================
+       MAIN 2-PANEL APP LAYOUT
+       ========================================================================= */
+    .app-shell {
+      display: flex;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg-app);
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      height: 100%;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      contain: layout style;
+    }
+
+    .sidebar-header {
+      height: var(--header-h);
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .me-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .avatar-wrap {
+      position: relative;
+      flex-shrink: 0;
+      display: inline-flex;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-full);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      text-transform: uppercase;
+    }
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .avatar-sm {
+      width: 36px;
+      height: 36px;
+      font-size: 13px;
+    }
+    .avatar-lg {
+      width: 48px;
+      height: 48px;
+      font-size: 17px;
+    }
+
+    .online-dot {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--success);
+      border: 2px solid var(--bg-sidebar);
+    }
+
+    .me-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .me-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .me-handle {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .me-handle.status-online {
+      color: var(--success);
+      font-weight: 500;
+    }
+    .me-handle.status-typing {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .search-section {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .search-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0 10px;
+      height: 40px;
+      transition: border-color var(--transition-fast);
+    }
+    .search-bar:focus-within {
+      border-color: var(--accent);
+    }
+
+    .search-bar input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 14px;
+      min-width: 0;
+    }
+    .search-bar input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-result-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+    }
+
+    .search-result-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .search-status {
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 2px 4px;
+    }
+
+    /* Archived Toggle Bar */
+    .archive-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-sidebar);
+      transition: background var(--transition-fast);
+      width: 100%;
+      text-align: left;
+      flex-shrink: 0;
+    }
+    .archive-bar:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+    .archive-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .archive-count {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-full);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    /* Chat List */
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .guest-sidebar-note {
+      margin: 12px 6px;
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .guest-sidebar-note h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .guest-sidebar-note p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .chat-card-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      border-radius: var(--radius-md);
+      transition: background var(--transition-fast);
+    }
+    .chat-card-row:hover {
+      background: var(--bg-surface-hover);
+    }
+    .chat-card-row.active {
+      background: var(--bg-surface-active);
+    }
+
+    .chat-item {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 6px 10px 10px;
+      text-align: left;
+    }
+
+    .chat-item-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .chat-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .chat-item-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .chat-item-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-flag-icon {
+      color: var(--text-muted);
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+    .chat-flag-icon.pin {
+      color: var(--accent);
+    }
+
+    .chat-item-time {
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .chat-item-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .chat-item-preview {
+      font-size: 13px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chat-item-preview.typing-text {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .unread-badge {
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: var(--radius-full);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .unread-badge.muted {
+      background: var(--border-strong);
+      color: var(--text-secondary);
+    }
+
+    .chat-more-btn {
+      width: 30px;
+      height: 30px;
+      margin-right: 4px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: background var(--transition-fast), color var(--transition-fast);
+    }
+    .chat-more-btn:hover {
+      background: var(--bg-input);
+      color: var(--text-primary);
+    }
+
+    .sidebar-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .status-dot.demo {
+      background: var(--warning);
+    }
+    .status-dot.idle {
+      background: var(--text-muted);
+    }
+
+    /* Right Chat Panel */
+    .chat-panel {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-chat);
+      min-width: 0;
+      contain: layout style;
+    }
+
+    .empty-chat-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      text-align: center;
+      gap: 14px;
+      color: var(--text-secondary);
+    }
+
+    .empty-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+    }
+
+    .active-chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .chat-header {
+      height: var(--header-h);
+      padding: 0 14px;
+      background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .chat-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mobile-back-btn {
+      display: none;
+    }
+
+    .chat-header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .post-office-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      background: var(--success-soft);
+      color: var(--success);
+      white-space: nowrap;
+    }
+
+    .messages-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .date-separator {
+      align-self: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 4px 12px;
+      border-radius: var(--radius-full);
+      margin: 10px 0;
+    }
+
+    .msg-row {
+      display: flex;
+      width: 100%;
+    }
+    .msg-row.out {
+      justify-content: flex-end;
+    }
+    .msg-row.in {
+      justify-content: flex-start;
+    }
+
+    .msg-bubble {
+      max-width: min(76%, 540px);
+      padding: 9px 13px 7px;
+      border-radius: 16px;
+      font-size: 14.5px;
+      line-height: 1.45;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg-row.out .msg-bubble {
+      background: var(--bubble-out);
+      color: var(--bubble-out-text);
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-row.in .msg-bubble {
+      background: var(--bubble-in);
+      color: var(--bubble-in-text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: 4px;
+      font-size: 11px;
+    }
+    .msg-row.out .msg-meta {
+      color: var(--bubble-out-meta);
+    }
+    .msg-row.in .msg-meta {
+      color: var(--bubble-in-meta);
+    }
+
+    .composer {
+      padding: 12px 16px;
+      background: var(--bg-sidebar);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .composer-input {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 14.5px;
+      line-height: 1.4;
+      resize: none;
+      max-height: 130px;
+      min-height: 42px;
+      outline: none;
+      transition: border-color var(--transition-fast);
+    }
+    .composer-input:focus {
+      border-color: var(--accent);
+    }
+
+    .send-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background var(--transition-fast), opacity var(--transition-fast);
+    }
+    .send-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .send-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* =========================================================================
+       MODALS, ACTION SHEET, SETTINGS & TOAST
+       ========================================================================= */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-card-compact {
+      max-width: 340px;
+      padding: 18px;
+      gap: 10px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .modal-sub {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .action-menu-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-weight: 500;
+      text-align: left;
+      transition: background var(--transition-fast);
+    }
+    .action-menu-btn:hover {
+      background: var(--bg-surface-hover);
+    }
+    .action-menu-btn.danger {
+      color: var(--danger);
+    }
+    .action-menu-btn.danger:hover {
+      background: var(--danger-soft);
+    }
+
+    .settings-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .settings-section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .profile-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .profile-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .pref-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13.5px;
+    }
+
+    .danger-zone {
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .confirm-box {
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .stat-label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+
+    .stat-val {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .toast-stack {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      max-width: calc(100% - 32px);
+    }
+
+    .toast {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 10px 16px;
+      border-radius: var(--radius-full);
+      font-size: 13px;
+      font-weight: 500;
+      text-align: center;
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        width: 100%;
+        min-width: 100%;
+        border-right: none;
+      }
+
+      .app-shell[data-mobile-view="list"] .chat-panel {
+        display: none;
+      }
+      .app-shell[data-mobile-view="chat"] .sidebar {
+        display: none;
+      }
+
+      .mobile-back-btn {
+        display: inline-flex;
+      }
+
+      .post-office-badge {
+        display: none;
+      }
+
+      .messages-container {
+        padding: 14px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =======================================================================
+       MAIN 2-PANEL CHAT INTERFACE
+       ======================================================================= -->
+  <main id="view-app" class="app-shell" data-mobile-view="list">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <header class="sidebar-header">
+        <div id="guest-brand" class="brand-mark">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+            </svg>
+          </div>
+          <span>Niribili</span>
+        </div>
+
+        <div id="signed-in-chip" class="me-chip hidden">
+          <div class="avatar-wrap">
+            <div id="me-avatar" class="avatar">U</div>
+            <span class="online-dot" title="Online"></span>
+          </div>
+          <div class="me-meta">
+            <div id="me-name" class="me-name">User</div>
+            <div id="me-handle" class="me-handle">@username</div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-open-auth" class="btn btn-primary btn-sm">Sign In</button>
+          <button id="btn-theme-toggle" class="icon-btn" title="Toggle Dark/Light Theme" aria-label="Toggle Theme">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+          <button id="btn-settings" class="icon-btn" title="Settings & Account" aria-label="Settings">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="search-section">
+        <form id="search-form" class="search-bar" autocomplete="off">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="search-input" type="text" placeholder="Search @username to start chat..." />
+          <button type="submit" class="btn btn-primary btn-sm" style="height: 28px; padding: 0 10px; font-size: 12px;">Find</button>
+        </form>
+        <div id="search-feedback" class="hidden"></div>
+      </div>
+
+      <!-- Archived Chats Toggle Bar (shown when at least 1 chat is archived or viewing archive) -->
+      <button id="btn-archive-toggle" type="button" class="archive-bar hidden">
+        <span class="archive-bar-left">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="21 8 21 21 3 21 3 8"></polyline>
+            <rect x="1" y="3" width="22" height="5"></rect>
+            <line x1="10" y1="12" x2="14" y2="12"></line>
+          </svg>
+          <span id="archive-bar-label">Archived Chats</span>
+        </span>
+        <span id="archive-count-badge" class="archive-count">0</span>
+      </button>
+
+      <div id="chat-list" class="chat-list" role="list"></div>
+
+      <footer class="sidebar-footer">
+        <span id="connection-indicator">
+          <span class="status-dot idle"></span>Not signed in
+        </span>
+        <span id="db-count-label">0 msgs local</span>
+      </footer>
+    </aside>
+
+    <!-- RIGHT CHAT PANEL -->
+    <section class="chat-panel">
+      <div id="empty-chat-state" class="empty-chat-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </div>
+        <h2 id="empty-title" style="font-size: 18px; color: var(--text-primary);">Welcome to Niribili</h2>
+        <p id="empty-subtitle" style="max-width: 340px; font-size: 13.5px; line-height: 1.55;">
+          Distraction-free, local-first 1-on-1 messaging. Messages live in your browser's IndexedDB and auto-delete from the cloud on delivery.
+        </p>
+        <div id="empty-guest-actions" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px;">
+          <button id="btn-empty-signin" class="btn btn-primary btn-sm">Sign In / Sign Up</button>
+          <button id="btn-empty-demo" class="btn btn-secondary btn-sm">Try Preview Mode</button>
+        </div>
+      </div>
+
+      <div id="active-chat" class="active-chat hidden">
+        <header class="chat-header">
+          <div class="chat-header-left">
+            <button id="btn-mobile-back" class="icon-btn mobile-back-btn" aria-label="Back to chats">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div class="avatar-wrap">
+              <div id="peer-avatar" class="avatar avatar-sm">A</div>
+              <span id="peer-online-dot" class="online-dot hidden" title="Online"></span>
+            </div>
+            <div class="me-meta">
+              <div id="peer-name" class="me-name">Peer Name</div>
+              <div id="peer-status" class="me-handle">@peer</div>
+            </div>
+          </div>
+
+          <div class="chat-header-right">
+            <span id="post-office-badge" class="post-office-badge" title="Cloud mailbox is empty; messages live only in IndexedDB">
+              0 in cloud · Local DB
+            </span>
+            <button id="btn-simulate-incoming" class="btn btn-secondary btn-sm hidden" title="Simulate typing & incoming message">
+              Simulate Reply
+            </button>
+            <button id="btn-active-chat-menu" class="icon-btn" title="Chat options (Pin, Mute, Archive, Delete)" aria-label="Chat options">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="5" r="1.5"></circle>
+                <circle cx="12" cy="12" r="1.5"></circle>
+                <circle cx="12" cy="19" r="1.5"></circle>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div id="messages-container" class="messages-container"></div>
+
+        <form id="composer-form" class="composer">
+          <textarea
+            id="composer-input"
+            class="composer-input"
+            rows="1"
+            placeholder="Write a message..."
+          ></textarea>
+          <button id="btn-send" type="submit" class="send-btn" aria-label="Send message">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- =======================================================================
+       MODAL 1: SIGN IN / SIGN UP
+       ======================================================================= -->
+  <div id="auth-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="brand-mark">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+            </svg>
+          </div>
+          <span id="auth-modal-title">Sign in to Niribili</span>
+        </div>
+        <button id="btn-close-auth" class="icon-btn" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <p class="modal-sub">
+        Sign in with Google to claim your unique <strong>@username</strong> and chat in real time with zero cloud storage.
+      </p>
+
+      <div class="feature-pills">
+        <span class="pill">Zero server storage</span>
+        <span id="firebase-status-pill" class="pill pill-warning">Connecting Firebase...</span>
+      </div>
+
+      <button id="btn-google-signin" class="btn btn-primary">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M21.35 11.1H12v2.92h5.35c-.23 1.4-1.6 4.1-5.35 4.1-3.22 0-5.85-2.66-5.85-5.95s2.63-5.95 5.85-5.95c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.66 14.55 2.75 12 2.75 6.89 2.75 2.75 6.89 2.75 12S6.89 21.25 12 21.25c6.92 0 9.6-4.85 9.6-7.35 0-.49-.05-.87-.12-1.25l-.13-.55z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+
+      <div class="divider">or test locally without an account</div>
+
+      <button id="btn-demo-mode" class="btn btn-secondary">
+        <span>Try Local Preview Mode (IndexedDB)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 2: CLAIM UNIQUE @USERNAME
+       ======================================================================= -->
+  <div id="username-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="username-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="username-modal-title" class="modal-title">Claim your @username</h2>
+        <button id="btn-close-username" class="icon-btn" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <p class="modal-sub">
+        Pick a unique handle so friends can find you without sharing phone numbers or emails.
+      </p>
+
+      <form id="username-form" class="field-group" autocomplete="off">
+        <label class="field-label" for="username-input">Username</label>
+        <div class="input-wrap">
+          <span class="input-prefix">@</span>
+          <input id="username-input" type="text" placeholder="your_handle" maxlength="20" required />
+        </div>
+        <div id="username-hint" class="field-hint">3–20 characters: lowercase letters, numbers, underscores.</div>
+
+        <button id="btn-claim-username" type="submit" class="btn btn-primary" style="margin-top: 10px;">
+          Claim @username &amp; Start Chatting
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 3: CHAT ACTIONS (Pin, Mute, Archive, Delete Chat)
+       ======================================================================= -->
+  <div id="chat-actions-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="chat-actions-title">
+    <div class="modal-card modal-card-compact">
+      <div class="modal-header">
+        <div class="me-meta">
+          <h2 id="chat-actions-title" class="modal-title" style="font-size: 15.5px;">Chat Options</h2>
+          <span id="chat-actions-handle" class="me-handle">@peer</span>
+        </div>
+        <button id="btn-close-chat-actions" class="icon-btn" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <button id="btn-action-pin" type="button" class="action-menu-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="17" x2="12" y2="22"></line>
+            <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path>
+          </svg>
+          <span id="label-action-pin">Pin Chat</span>
+        </button>
+
+        <button id="btn-action-mute" type="button" class="action-menu-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            <path d="M18.63 13A17.89 17.89 0 0 1 18 8"></path>
+            <path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"></path>
+            <path d="M18 8a6 6 0 0 0-9.33-5"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          </svg>
+          <span id="label-action-mute">Mute Notifications</span>
+        </button>
+
+        <button id="btn-action-archive" type="button" class="action-menu-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="21 8 21 21 3 21 3 8"></polyline>
+            <rect x="1" y="3" width="22" height="5"></rect>
+            <line x1="10" y1="12" x2="14" y2="12"></line>
+          </svg>
+          <span id="label-action-archive">Archive Chat</span>
+        </button>
+
+        <button id="btn-action-delete-chat" type="button" class="action-menu-btn danger">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+          </svg>
+          <span>Delete Chat</span>
+        </button>
+
+        <div id="delete-chat-confirm" class="confirm-box hidden" style="margin-top: 4px;">
+          <div>Delete this chat and its local messages from your device?</div>
+          <div style="display: flex; gap: 8px;">
+            <button id="btn-confirm-delete-chat" type="button" class="btn btn-danger-solid btn-sm" style="flex: 1;">Delete</button>
+            <button id="btn-cancel-delete-chat" type="button" class="btn btn-secondary btn-sm">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 4: SETTINGS (Profile, Name, @username, Preferences, Delete Account)
+       ======================================================================= -->
+  <div id="settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settings-title" class="modal-title">Settings</h2>
+        <button id="btn-close-settings" class="icon-btn" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div id="settings-profile-section" class="settings-section hidden">
+        <div class="settings-section-title">Profile</div>
+
+        <div class="profile-banner">
+          <div class="profile-banner-left">
+            <div id="settings-avatar" class="avatar avatar-lg">U</div>
+            <div class="me-meta">
+              <div id="settings-display-name" class="me-name">User</div>
+              <div id="settings-handle-label" class="me-handle">@username</div>
+            </div>
+          </div>
+          <button id="btn-copy-handle" type="button" class="btn btn-secondary btn-sm">Copy @</button>
+        </div>
+
+        <form id="form-edit-name" class="field-group" autocomplete="off">
+          <label class="field-label" for="input-edit-name">Display Name</label>
+          <div class="inline-form-row">
+            <div class="input-wrap">
+              <input id="input-edit-name" type="text" placeholder="Your name" maxlength="40" required />
+            </div>
+            <button id="btn-save-name" type="submit" class="btn btn-primary btn-sm" style="height: 42px;">Save</button>
+          </div>
+        </form>
+
+        <form id="form-edit-username" class="field-group" autocomplete="off">
+          <label class="field-label" for="input-edit-username">Change @username</label>
+          <div class="inline-form-row">
+            <div class="input-wrap">
+              <span class="input-prefix">@</span>
+              <input id="input-edit-username" type="text" placeholder="new_handle" maxlength="20" required />
+            </div>
+            <button id="btn-save-username" type="submit" class="btn btn-primary btn-sm" style="height: 42px;">Update</button>
+          </div>
+          <div id="edit-username-hint" class="field-hint">3–20 lowercase letters, numbers, or underscores.</div>
+        </form>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Appearance &amp; Local Storage</div>
+
+        <div class="pref-row">
+          <span>Theme</span>
+          <button id="btn-settings-theme" type="button" class="btn btn-secondary btn-sm">Switch to Light</button>
+        </div>
+
+        <div class="info-grid">
+          <div class="stat-box">
+            <span class="stat-label">Mode</span>
+            <span id="stat-mode" class="stat-val" style="font-size: 13.5px;">Guest</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Cloud Inbox</span>
+            <span id="stat-cloud" class="stat-val" style="font-size: 13.5px; color: var(--success);">0 stored</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Local Chats</span>
+            <span id="stat-chats" class="stat-val">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Local Messages</span>
+            <span id="stat-msgs" class="stat-val">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section danger-zone">
+        <div class="settings-section-title" style="color: var(--danger);">Account &amp; Data</div>
+
+        <button id="btn-sign-out" type="button" class="btn btn-secondary hidden">Sign Out</button>
+        <button id="btn-clear-local-db" type="button" class="btn btn-danger">Clear Local Chats (IndexedDB)</button>
+
+        <div id="delete-account-block" class="hidden" style="display: flex; flex-direction: column; gap: 8px;">
+          <button id="btn-trigger-delete" type="button" class="btn btn-danger">Delete Account Permanently</button>
+
+          <div id="delete-confirm-box" class="confirm-box hidden">
+            <div>
+              This will release your <strong id="delete-handle-preview">@username</strong>, delete your Firebase profile &amp; Auth account, and erase all local chats on this device.
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button id="btn-confirm-delete" type="button" class="btn btn-danger-solid btn-sm" style="flex: 1;">Yes, Delete Everything</button>
+              <button id="btn-cancel-delete" type="button" class="btn btn-secondary btn-sm">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- =======================================================================
+       APPLICATION SCRIPT (ES Module)
+       ======================================================================= -->
+  <script type="module">
+    /* =========================================================================
+       1. FIREBASE CONFIGURATION (Niribili-Chat)
+       ========================================================================= */
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDcE0qGx3cQieU1bPtMk9W3i4A1T0XlUrw",
+      authDomain: "niribili-chat.firebaseapp.com",
+      databaseURL: "https://niribili-chat-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "niribili-chat",
+      storageBucket: "niribili-chat.firebasestorage.app",
+      messagingSenderId: "617163926540",
+      appId: "1:617163926540:web:656b32a11bb58731c5d229"
+    };
+
+    const isFirebaseConfigured = () =>
+      Boolean(
+        FIREBASE_CONFIG.apiKey &&
+        FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY" &&
+        FIREBASE_CONFIG.databaseURL &&
+        !FIREBASE_CONFIG.databaseURL.includes("YOUR_PROJECT_ID")
+      );
+
+    /* =========================================================================
+       2. LOCAL-FIRST STORAGE — DEXIE.JS (IndexedDB)
+       ========================================================================= */
+    function createLocalDB() {
+      if (typeof window.Dexie === "function") {
+        const dexieDb = new window.Dexie("RelayLocalChatDB");
+        dexieDb.version(1).stores({
+          meta: "key",
+          contacts: "uid, &username, displayName, lastMessageAt, unreadCount",
+          messages: "++id, &clientMsgId, chatUid, senderUid, timestamp, [chatUid+timestamp]"
+        });
+        dexieDb.version(2).stores({
+          meta: "key",
+          contacts: "uid, &username, displayName, lastMessageAt, unreadCount, pinned, muted, archived",
+          messages: "++id, &clientMsgId, chatUid, senderUid, timestamp, [chatUid+timestamp]"
+        });
+        return dexieDb;
+      }
+
+      const mem = { meta: new Map(), contacts: new Map(), messages: [], nextId: 1 };
+      return {
+        meta: {
+          async get(k) { return mem.meta.get(k); },
+          async put(obj) { mem.meta.set(obj.key, obj); },
+          async clear() { mem.meta.clear(); }
+        },
+        contacts: {
+          async get(uid) { return mem.contacts.get(uid); },
+          async put(obj) { mem.contacts.set(obj.uid, { ...obj }); },
+          async update(uid, patch) {
+            const cur = mem.contacts.get(uid);
+            if (cur) mem.contacts.set(uid, { ...cur, ...patch });
+          },
+          async delete(uid) { mem.contacts.delete(uid); },
+          async count() { return mem.contacts.size; },
+          async clear() { mem.contacts.clear(); },
+          orderBy(field) {
+            return {
+              reverse() {
+                return {
+                  async toArray() {
+                    return Array.from(mem.contacts.values()).sort((a, b) => (b[field] || 0) - (a[field] || 0));
+                  }
+                };
+              }
+            };
+          }
+        },
+        messages: {
+          async add(obj) {
+            const rec = { ...obj, id: mem.nextId++ };
+            mem.messages.push(rec);
+            return rec.id;
+          },
+          async count() { return mem.messages.length; },
+          async clear() { mem.messages = []; },
+          where(key) {
+            return {
+              equals(val) {
+                return {
+                  async first() { return mem.messages.find((m) => m[key] === val); },
+                  async modify(patch) {
+                    mem.messages.forEach((m) => { if (m[key] === val) Object.assign(m, patch); });
+                  },
+                  async delete() {
+                    mem.messages = mem.messages.filter((m) => m[key] !== val);
+                  }
+                };
+              },
+              between(low) {
+                const targetUid = Array.isArray(low) ? low[0] : low;
+                return {
+                  async toArray() {
+                    return mem.messages
+                      .filter((m) => m.chatUid === targetUid)
+                      .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                  }
+                };
+              }
+            };
+          }
+        }
+      };
+    }
+
+    const db = createLocalDB();
+
+    /* =========================================================================
+       3. APP STATE & REALTIME PRESENCE / TYPING MAPS
+       ========================================================================= */
+    const state = {
+      mode: "guest", // "guest" | "firebase" | "demo"
+      user: null,
+      contacts: [],
+      activeChatUid: null,
+      menuTargetUid: null,
+      showArchived: false,
+      messages: [],
+      searchFilter: "",
+      firebase: null,
+      inboxUnsubscribe: null,
+      typingUnsubscribe: null,
+      connectedUnsubscribe: null,
+      presenceUnsubs: new Map(), // uid -> unsub fn
+      presenceMap: new Map(),    // uid -> { online: bool, lastSeen: number }
+      typingMap: new Map(),      // uid -> boolean
+      myTypingTimer: null,
+      myTypingTarget: null
+    };
+
+    const DEMO_DIRECTORY = {
+      maya: { uid: "demo_maya", username: "maya", displayName: "Maya Rahman", photoURL: "" },
+      rafi: { uid: "demo_rafi", username: "rafi", displayName: "Rafi Hasan", photoURL: "" },
+      alex: { uid: "demo_alex", username: "alex", displayName: "Alex Chen", photoURL: "" }
+    };
+
+    const DEMO_REPLIES = [
+      "Got it! Saved straight to IndexedDB and cleared from the cloud inbox.",
+      "Clean and distraction-free. Zero server storage cost feels great.",
+      "Online indicator, typing status, pin, mute, and archive all work smoothly!",
+      "Testing unread indicators and timestamps—looks super snappy."
+    ];
+
+    /* =========================================================================
+       4. DOM REFERENCES
+       ========================================================================= */
+    const $ = (id) => document.getElementById(id);
+
+    const els = {
+      viewApp: $("view-app"),
+      guestBrand: $("guest-brand"),
+      signedInChip: $("signed-in-chip"),
+      meAvatar: $("me-avatar"),
+      meName: $("me-name"),
+      meHandle: $("me-handle"),
+      btnOpenAuth: $("btn-open-auth"),
+      btnThemeToggle: $("btn-theme-toggle"),
+      btnSettings: $("btn-settings"),
+
+      searchForm: $("search-form"),
+      searchInput: $("search-input"),
+      searchFeedback: $("search-feedback"),
+      btnArchiveToggle: $("btn-archive-toggle"),
+      archiveBarLabel: $("archive-bar-label"),
+      archiveCountBadge: $("archive-count-badge"),
+      chatList: $("chat-list"),
+      connectionIndicator: $("connection-indicator"),
+      dbCountLabel: $("db-count-label"),
+
+      emptyChatState: $("empty-chat-state"),
+      emptyTitle: $("empty-title"),
+      emptySubtitle: $("empty-subtitle"),
+      emptyGuestActions: $("empty-guest-actions"),
+      btnEmptySignin: $("btn-empty-signin"),
+      btnEmptyDemo: $("btn-empty-demo"),
+
+      activeChat: $("active-chat"),
+      btnMobileBack: $("btn-mobile-back"),
+      peerAvatar: $("peer-avatar"),
+      peerOnlineDot: $("peer-online-dot"),
+      peerName: $("peer-name"),
+      peerStatus: $("peer-status"),
+      postOfficeBadge: $("post-office-badge"),
+      btnSimulateIncoming: $("btn-simulate-incoming"),
+      btnActiveChatMenu: $("btn-active-chat-menu"),
+      messagesContainer: $("messages-container"),
+      composerForm: $("composer-form"),
+      composerInput: $("composer-input"),
+      btnSend: $("btn-send"),
+
+      authModal: $("auth-modal"),
+      btnCloseAuth: $("btn-close-auth"),
+      firebaseStatusPill: $("firebase-status-pill"),
+      btnGoogleSignin: $("btn-google-signin"),
+      btnDemoMode: $("btn-demo-mode"),
+
+      usernameModal: $("username-modal"),
+      btnCloseUsername: $("btn-close-username"),
+      usernameForm: $("username-form"),
+      usernameInput: $("username-input"),
+      usernameHint: $("username-hint"),
+      btnClaimUsername: $("btn-claim-username"),
+
+      chatActionsModal: $("chat-actions-modal"),
+      chatActionsTitle: $("chat-actions-title"),
+      chatActionsHandle: $("chat-actions-handle"),
+      btnCloseChatActions: $("btn-close-chat-actions"),
+      btnActionPin: $("btn-action-pin"),
+      labelActionPin: $("label-action-pin"),
+      btnActionMute: $("btn-action-mute"),
+      labelActionMute: $("label-action-mute"),
+      btnActionArchive: $("btn-action-archive"),
+      labelActionArchive: $("label-action-archive"),
+      btnActionDeleteChat: $("btn-action-delete-chat"),
+      deleteChatConfirm: $("delete-chat-confirm"),
+      btnConfirmDeleteChat: $("btn-confirm-delete-chat"),
+      btnCancelDeleteChat: $("btn-cancel-delete-chat"),
+
+      settingsModal: $("settings-modal"),
+      btnCloseSettings: $("btn-close-settings"),
+      settingsProfileSection: $("settings-profile-section"),
+      settingsAvatar: $("settings-avatar"),
+      settingsDisplayName: $("settings-display-name"),
+      settingsHandleLabel: $("settings-handle-label"),
+      btnCopyHandle: $("btn-copy-handle"),
+      formEditName: $("form-edit-name"),
+      inputEditName: $("input-edit-name"),
+      btnSaveName: $("btn-save-name"),
+      formEditUsername: $("form-edit-username"),
+      inputEditUsername: $("input-edit-username"),
+      btnSaveUsername: $("btn-save-username"),
+      editUsernameHint: $("edit-username-hint"),
+      btnSettingsTheme: $("btn-settings-theme"),
+      statMode: $("stat-mode"),
+      statCloud: $("stat-cloud"),
+      statChats: $("stat-chats"),
+      statMsgs: $("stat-msgs"),
+      btnClearLocalDb: $("btn-clear-local-db"),
+      btnSignOut: $("btn-sign-out"),
+      deleteAccountBlock: $("delete-account-block"),
+      btnTriggerDelete: $("btn-trigger-delete"),
+      deleteConfirmBox: $("delete-confirm-box"),
+      deleteHandlePreview: $("delete-handle-preview"),
+      btnConfirmDelete: $("btn-confirm-delete"),
+      btnCancelDelete: $("btn-cancel-delete"),
+      toastStack: $("toast-stack")
+    };
+
+    /* =========================================================================
+       5. UTILITIES (Formatting, Last Seen, Soft Chime, Clipboard, Toasts, Theme)
+       ========================================================================= */
+    function showToast(message) {
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = message;
+      els.toastStack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 200ms ease";
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    function playNotificationPing() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.17);
+      } catch (_) {}
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast(`Copied ${text}`),
+          () => fallbackCopy(text)
+        );
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(`Copied ${text}`);
+      } catch (_) {
+        showToast("Could not copy.");
+      }
+      ta.remove();
+    }
+
+    function makeClientId() {
+      if (crypto && crypto.randomUUID) return crypto.randomUUID();
+      return "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+    }
+
+    function normalizeHandle(raw) {
+      return raw.trim().toLowerCase().replace(/^@+/, "");
+    }
+
+    function isValidHandle(handle) {
+      return /^[a-z0-9_]{3,20}$/.test(handle);
+    }
+
+    function getInitials(name, handle) {
+      const src = (name || handle || "U").trim();
+      const parts = src.split(/\s+/);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return src.slice(0, 2).toUpperCase();
+    }
+
+    function setAvatar(el, userObj) {
+      el.innerHTML = "";
+      if (userObj && userObj.photoURL) {
+        const img = document.createElement("img");
+        img.src = userObj.photoURL;
+        img.alt = userObj.displayName || userObj.username || "Avatar";
+        el.appendChild(img);
+      } else {
+        el.textContent = getInitials(userObj?.displayName, userObj?.username);
+      }
+    }
+
+    function formatTime(ts) {
+      if (!ts) return "";
+      const d = new Date(ts);
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatLastSeen(ts) {
+      if (!ts) return "Offline";
+      const diffMs = Date.now() - ts;
+      const diffMin = Math.floor(diffMs / 60000);
+      if (diffMin < 1) return "Last seen just now";
+      if (diffMin < 60) return `Last seen ${diffMin}m ago`;
+      const d = new Date(ts);
+      const today = new Date();
+      if (d.toDateString() === today.toDateString()) {
+        return `Last seen today at ${formatTime(ts)}`;
+      }
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+      if (d.toDateString() === yesterday.toDateString()) {
+        return `Last seen yesterday at ${formatTime(ts)}`;
+      }
+      return `Last seen ${d.toLocaleDateString([], { month: "short", day: "numeric" })}`;
+    }
+
+    function formatDateLabel(ts) {
+      const d = new Date(ts);
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+
+      if (d.toDateString() === today.toDateString()) return "Today";
+      if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+      return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      els.btnSettingsTheme.textContent = theme === "dark" ? "Switch to Light" : "Switch to Dark";
+      try {
+        localStorage.setItem("relay_theme", theme);
+      } catch (_) {}
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      applyTheme(current === "dark" ? "light" : "dark");
+    }
+
+    function openAuthModal() { els.authModal.classList.remove("hidden"); }
+    function closeAuthModal() { els.authModal.classList.add("hidden"); }
+    function openUsernameModal() {
+      els.usernameModal.classList.remove("hidden");
+      els.usernameInput.focus();
+    }
+    function closeUsernameModal() { els.usernameModal.classList.add("hidden"); }
+
+    async function openChatActionsModal(uid) {
+      const contact = await db.contacts.get(uid);
+      if (!contact) return;
+      state.menuTargetUid = uid;
+      els.chatActionsTitle.textContent = contact.displayName || "@" + contact.username;
+      els.chatActionsHandle.textContent = "@" + contact.username;
+      els.labelActionPin.textContent = contact.pinned ? "Unpin Chat" : "Pin Chat";
+      els.labelActionMute.textContent = contact.muted ? "Unmute Notifications" : "Mute Notifications";
+      els.labelActionArchive.textContent = contact.archived ? "Unarchive Chat" : "Archive Chat";
+      els.deleteChatConfirm.classList.add("hidden");
+      els.chatActionsModal.classList.remove("hidden");
+    }
+
+    function closeChatActionsModal() {
+      els.chatActionsModal.classList.add("hidden");
+      els.deleteChatConfirm.classList.add("hidden");
+      state.menuTargetUid = null;
+    }
+
+    async function openSettingsModal() {
+      const signedIn = Boolean(state.user && state.user.username);
+      els.settingsProfileSection.classList.toggle("hidden", !signedIn);
+      els.deleteAccountBlock.classList.toggle("hidden", !signedIn);
+      els.deleteConfirmBox.classList.add("hidden");
+
+      if (signedIn) {
+        setAvatar(els.settingsAvatar, state.user);
+        els.settingsDisplayName.textContent = state.user.displayName;
+        els.settingsHandleLabel.textContent = "@" + state.user.username;
+        els.inputEditName.value = state.user.displayName || "";
+        els.inputEditUsername.value = state.user.username || "";
+        els.editUsernameHint.textContent = "3–20 lowercase letters, numbers, or underscores.";
+        els.editUsernameHint.className = "field-hint";
+        els.deleteHandlePreview.textContent = "@" + state.user.username;
+      }
+
+      const theme = document.documentElement.getAttribute("data-theme") || "dark";
+      els.btnSettingsTheme.textContent = theme === "dark" ? "Switch to Light" : "Switch to Dark";
+
+      await updateDbStats();
+      els.settingsModal.classList.remove("hidden");
+    }
+
+    function closeSettingsModal() {
+      els.settingsModal.classList.add("hidden");
+      els.deleteConfirmBox.classList.add("hidden");
+    }
+
+    /* =========================================================================
+       6. FIREBASE ENGINE (Auth + RTDB + Presence + Typing)
+       ========================================================================= */
+    async function initFirebaseIfReady() {
+      if (!isFirebaseConfigured()) {
+        els.firebaseStatusPill.textContent = "Firebase config pending";
+        els.firebaseStatusPill.className = "pill pill-warning";
+        return false;
+      }
+
+      try {
+        const [appMod, authMod, dbMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js")
+        ]);
+
+        const app = appMod.initializeApp(FIREBASE_CONFIG);
+        const auth = authMod.getAuth(app);
+        const rtdb = dbMod.getDatabase(app);
+
+        state.firebase = {
+          app,
+          auth,
+          rtdb,
+          GoogleAuthProvider: authMod.GoogleAuthProvider,
+          signInWithPopup: authMod.signInWithPopup,
+          reauthenticateWithPopup: authMod.reauthenticateWithPopup,
+          deleteUser: authMod.deleteUser,
+          signOut: authMod.signOut,
+          onAuthStateChanged: authMod.onAuthStateChanged,
+          ref: dbMod.ref,
+          get: dbMod.get,
+          set: dbMod.set,
+          push: dbMod.push,
+          update: dbMod.update,
+          remove: dbMod.remove,
+          onChildAdded: dbMod.onChildAdded,
+          onValue: dbMod.onValue,
+          onDisconnect: dbMod.onDisconnect,
+          serverTimestamp: dbMod.serverTimestamp
+        };
+
+        els.firebaseStatusPill.textContent = "Firebase RTDB connected";
+        els.firebaseStatusPill.className = "pill pill-success";
+        return true;
+      } catch (err) {
+        console.error("Firebase init error:", err);
+        els.firebaseStatusPill.textContent = "Firebase offline in preview";
+        els.firebaseStatusPill.className = "pill pill-warning";
+        return false;
+      }
+    }
+
+    async function handleGoogleSignIn() {
+      if (!state.firebase) {
+        showToast("Firebase is offline in this preview. Deploy on Vercel or try Local Preview Mode.");
+        return;
+      }
+      try {
+        const provider = new state.firebase.GoogleAuthProvider();
+        await state.firebase.signInWithPopup(state.firebase.auth, provider);
+        closeAuthModal();
+      } catch (err) {
+        console.error("Google Sign-In error:", err);
+        showToast(err.message || "Google Sign-In cancelled.");
+      }
+    }
+
+    async function resolveFirebaseProfile(fbUser) {
+      const { rtdb, ref, get } = state.firebase;
+      const snap = await get(ref(rtdb, `users/${fbUser.uid}`));
+      closeAuthModal();
+      if (snap.exists() && snap.val().username) {
+        const data = snap.val();
+        state.mode = "firebase";
+        state.user = {
+          uid: fbUser.uid,
+          username: data.username,
+          displayName: data.displayName || fbUser.displayName || data.username,
+          photoURL: data.photoURL || fbUser.photoURL || ""
+        };
+        await db.meta.put({ key: "currentUser", value: state.user });
+        await db.meta.put({ key: "appMode", value: "firebase" });
+        await syncShellState();
+      } else {
+        state.mode = "firebase";
+        state.user = {
+          uid: fbUser.uid,
+          username: "",
+          displayName: fbUser.displayName || "Niribili User",
+          photoURL: fbUser.photoURL || ""
+        };
+        openUsernameModal();
+      }
+    }
+
+    async function claimUsername(handle) {
+      if (state.mode === "firebase" && state.firebase) {
+        const { rtdb, ref, get, update } = state.firebase;
+        const existing = await get(ref(rtdb, `usernames/${handle}`));
+        if (existing.exists()) {
+          throw new Error(`@${handle} is already taken. Try another.`);
+        }
+        const updates = {};
+        updates[`usernames/${handle}`] = state.user.uid;
+        updates[`users/${state.user.uid}`] = {
+          username: handle,
+          displayName: state.user.displayName,
+          photoURL: state.user.photoURL,
+          createdAt: Date.now()
+        };
+        await update(ref(rtdb), updates);
+      } else {
+        if (DEMO_DIRECTORY[handle]) {
+          throw new Error(`@${handle} is reserved in Preview Mode. Pick another handle.`);
+        }
+      }
+
+      state.user.username = handle;
+      await db.meta.put({ key: "currentUser", value: state.user });
+      await db.meta.put({ key: "appMode", value: state.mode });
+      closeUsernameModal();
+      await syncShellState();
+    }
+
+    /* =========================================================================
+       7. PRESENCE (Online / Last Seen) & TYPING INDICATORS
+       ========================================================================= */
+    function startMyPresence() {
+      stopMyPresence();
+      if (state.mode !== "firebase" || !state.firebase || !state.user) return;
+
+      const { rtdb, ref, onValue, set, onDisconnect, serverTimestamp } = state.firebase;
+      const connectedRef = ref(rtdb, ".info/connected");
+      const myPresRef = ref(rtdb, `presence/${state.user.uid}`);
+
+      state.connectedUnsubscribe = onValue(connectedRef, (snap) => {
+        if (snap.val() === true) {
+          onDisconnect(myPresRef).set({
+            online: false,
+            lastSeen: serverTimestamp()
+          });
+          set(myPresRef, {
+            online: true,
+            lastSeen: serverTimestamp()
+          });
+        }
+      });
+    }
+
+    function stopMyPresence() {
+      if (typeof state.connectedUnsubscribe === "function") {
+        state.connectedUnsubscribe();
+        state.connectedUnsubscribe = null;
+      }
+      if (state.mode === "firebase" && state.firebase && state.user) {
+        const { rtdb, ref, set, serverTimestamp } = state.firebase;
+        set(ref(rtdb, `presence/${state.user.uid}`), {
+          online: false,
+          lastSeen: serverTimestamp()
+        }).catch(() => {});
+      }
+    }
+
+    function startTypingListener() {
+      stopTypingListener();
+      if (state.mode !== "firebase" || !state.firebase || !state.user) return;
+
+      const { rtdb, ref, onValue } = state.firebase;
+      const myTypingRef = ref(rtdb, `typing/${state.user.uid}`);
+
+      state.typingUnsubscribe = onValue(myTypingRef, (snap) => {
+        const val = snap.val() || {};
+        state.typingMap.clear();
+        for (const [senderUid, isTyping] of Object.entries(val)) {
+          if (isTyping) state.typingMap.set(senderUid, true);
+        }
+        renderChatList();
+        updateActivePeerStatus();
+      });
+    }
+
+    function stopTypingListener() {
+      if (typeof state.typingUnsubscribe === "function") {
+        state.typingUnsubscribe();
+        state.typingUnsubscribe = null;
+      }
+      state.typingMap.clear();
+    }
+
+    function syncPeerPresenceListeners(contacts) {
+      if (state.mode !== "firebase" || !state.firebase) return;
+      const { rtdb, ref, onValue } = state.firebase;
+
+      const activeUids = new Set(contacts.map((c) => c.uid));
+
+      // Unsubscribe removed contacts
+      for (const [uid, unsub] of state.presenceUnsubs.entries()) {
+        if (!activeUids.has(uid)) {
+          unsub();
+          state.presenceUnsubs.delete(uid);
+          state.presenceMap.delete(uid);
+        }
+      }
+
+      // Subscribe new contacts
+      for (const uid of activeUids) {
+        if (!state.presenceUnsubs.has(uid)) {
+          const pRef = ref(rtdb, `presence/${uid}`);
+          const unsub = onValue(pRef, (snap) => {
+            const data = snap.val();
+            if (data) {
+              state.presenceMap.set(uid, {
+                online: Boolean(data.online),
+                lastSeen: data.lastSeen || 0
+              });
+            } else {
+              state.presenceMap.delete(uid);
+            }
+            renderChatList();
+            if (state.activeChatUid === uid) updateActivePeerStatus();
+          });
+          state.presenceUnsubs.set(uid, unsub);
+        }
+      }
+    }
+
+    function clearAllPeerPresenceListeners() {
+      for (const unsub of state.presenceUnsubs.values()) {
+        unsub();
+      }
+      state.presenceUnsubs.clear();
+      state.presenceMap.clear();
+    }
+
+    function signalMyTyping(receiverUid) {
+      if (state.mode !== "firebase" || !state.firebase || !state.user || !receiverUid) return;
+      const { rtdb, ref, set, remove, onDisconnect } = state.firebase;
+      const tRef = ref(rtdb, `typing/${receiverUid}/${state.user.uid}`);
+
+      if (state.myTypingTarget !== receiverUid) {
+        clearMyTyping();
+        state.myTypingTarget = receiverUid;
+        onDisconnect(tRef).remove();
+        set(tRef, true).catch(() => {});
+      }
+
+      if (state.myTypingTimer) clearTimeout(state.myTypingTimer);
+      state.myTypingTimer = setTimeout(() => {
+        clearMyTyping();
+      }, 2400);
+    }
+
+    function clearMyTyping() {
+      if (state.myTypingTimer) {
+        clearTimeout(state.myTypingTimer);
+        state.myTypingTimer = null;
+      }
+      if (state.myTypingTarget && state.mode === "firebase" && state.firebase && state.user) {
+        const { rtdb, ref, remove } = state.firebase;
+        remove(ref(rtdb, `typing/${state.myTypingTarget}/${state.user.uid}`)).catch(() => {});
+      }
+      state.myTypingTarget = null;
+    }
+
+    function updateActivePeerStatus() {
+      if (!state.activeChatUid) return;
+      const contact = state.contacts.find((c) => c.uid === state.activeChatUid);
+      if (!contact) return;
+
+      const isTyping = Boolean(state.typingMap.get(contact.uid));
+      const pres = state.presenceMap.get(contact.uid);
+      const isOnline = Boolean(pres && pres.online);
+
+      els.peerOnlineDot.classList.toggle("hidden", !isOnline);
+      els.peerStatus.classList.remove("status-online", "status-typing");
+
+      if (isTyping) {
+        els.peerStatus.textContent = "typing...";
+        els.peerStatus.classList.add("status-typing");
+      } else if (isOnline) {
+        els.peerStatus.textContent = "Online";
+        els.peerStatus.classList.add("status-online");
+      } else if (pres && pres.lastSeen) {
+        els.peerStatus.textContent = formatLastSeen(pres.lastSeen);
+      } else {
+        els.peerStatus.textContent = "@" + contact.username;
+      }
+    }
+
+    /* =========================================================================
+       8. CHAT ACTIONS (Pin, Mute, Archive, Delete Chat)
+       ========================================================================= */
+    async function togglePinChat(uid) {
+      const c = await db.contacts.get(uid);
+      if (!c) return;
+      const next = !c.pinned;
+      await db.contacts.update(uid, { pinned: next });
+      await refreshContacts();
+      showToast(next ? "Chat pinned to top." : "Chat unpinned.");
+    }
+
+    async function toggleMuteChat(uid) {
+      const c = await db.contacts.get(uid);
+      if (!c) return;
+      const next = !c.muted;
+      await db.contacts.update(uid, { muted: next });
+      await refreshContacts();
+      showToast(next ? "Notifications muted for this chat." : "Notifications unmuted.");
+    }
+
+    async function toggleArchiveChat(uid) {
+      const c = await db.contacts.get(uid);
+      if (!c) return;
+      const next = !c.archived;
+      await db.contacts.update(uid, { archived: next, pinned: next ? false : c.pinned });
+      if (next && state.activeChatUid === uid && !state.showArchived) {
+        state.activeChatUid = null;
+        els.activeChat.classList.add("hidden");
+        els.emptyChatState.classList.remove("hidden");
+        els.viewApp.setAttribute("data-mobile-view", "list");
+      }
+      await refreshContacts();
+      showToast(next ? "Chat moved to Archived." : "Chat restored to main list.");
+    }
+
+    async function deleteSingleChat(uid) {
+      await db.messages.where("chatUid").equals(uid).delete();
+      await db.contacts.delete(uid);
+      if (state.activeChatUid === uid) {
+        clearMyTyping();
+        state.activeChatUid = null;
+        els.activeChat.classList.add("hidden");
+        els.emptyChatState.classList.remove("hidden");
+        els.viewApp.setAttribute("data-mobile-view", "list");
+      }
+      await refreshContacts();
+      await updateDbStats();
+      showToast("Chat deleted from this device.");
+    }
+
+    /* =========================================================================
+       9. ACCOUNT MANAGEMENT (Update Name, Change @username, Delete Account)
+       ========================================================================= */
+    async function updateDisplayName(newName) {
+      const cleaned = newName.trim();
+      if (!cleaned || !state.user) return;
+
+      if (state.mode === "firebase" && state.firebase) {
+        const { rtdb, ref, update } = state.firebase;
+        await update(ref(rtdb, `users/${state.user.uid}`), { displayName: cleaned });
+      }
+
+      state.user.displayName = cleaned;
+      await db.meta.put({ key: "currentUser", value: state.user });
+      await syncShellState();
+      setAvatar(els.settingsAvatar, state.user);
+      els.settingsDisplayName.textContent = cleaned;
+      showToast("Display name updated.");
+    }
+
+    async function changeUsername(newHandle) {
+      if (!state.user) return;
+      const oldHandle = state.user.username;
+      if (newHandle === oldHandle) {
+        showToast("That's already your current @username.");
+        return;
+      }
+
+      if (state.mode === "firebase" && state.firebase) {
+        const { rtdb, ref, get, update } = state.firebase;
+        const existing = await get(ref(rtdb, `usernames/${newHandle}`));
+        if (existing.exists()) {
+          throw new Error(`@${newHandle} is already taken.`);
+        }
+
+        const updates = {};
+        updates[`usernames/${newHandle}`] = state.user.uid;
+        if (oldHandle) {
+          updates[`usernames/${oldHandle}`] = null;
+        }
+        updates[`users/${state.user.uid}/username`] = newHandle;
+        await update(ref(rtdb), updates);
+      } else {
+        if (DEMO_DIRECTORY[newHandle]) {
+          throw new Error(`@${newHandle} is reserved in Preview Mode.`);
+        }
+      }
+
+      state.user.username = newHandle;
+      await db.meta.put({ key: "currentUser", value: state.user });
+      await syncShellState();
+      els.settingsHandleLabel.textContent = "@" + newHandle;
+      els.deleteHandlePreview.textContent = "@" + newHandle;
+      showToast(`Username changed to @${newHandle}`);
+    }
+
+    async function deleteAccountPermanently() {
+      if (!state.user) return;
+      stopAllRealtimeListeners();
+
+      if (state.mode === "firebase" && state.firebase) {
+        const { auth, rtdb, ref, update, deleteUser, reauthenticateWithPopup, GoogleAuthProvider } = state.firebase;
+        const uid = state.user.uid;
+        const oldHandle = state.user.username;
+
+        const deletions = {};
+        if (oldHandle) deletions[`usernames/${oldHandle}`] = null;
+        deletions[`users/${uid}`] = null;
+        deletions[`inbox/${uid}`] = null;
+        deletions[`presence/${uid}`] = null;
+        deletions[`typing/${uid}`] = null;
+        await update(ref(rtdb), deletions);
+
+        if (auth.currentUser) {
+          try {
+            await deleteUser(auth.currentUser);
+          } catch (err) {
+            if (err && err.code === "auth/requires-recent-login") {
+              const provider = new GoogleAuthProvider();
+              await reauthenticateWithPopup(auth.currentUser, provider);
+              await deleteUser(auth.currentUser);
+            } else {
+              throw err;
+            }
+          }
+        }
+      }
+
+      await Promise.all([db.messages.clear(), db.contacts.clear(), db.meta.clear()]);
+      state.mode = "guest";
+      state.user = null;
+      state.activeChatUid = null;
+      state.contacts = [];
+      state.messages = [];
+      closeSettingsModal();
+      await syncShellState();
+      showToast("Account and local data permanently deleted.");
+    }
+
+    async function lookupUsername(handle) {
+      if (!state.user || !state.user.username) {
+        openAuthModal();
+        return { error: "Sign in first to search @usernames." };
+      }
+
+      if (handle === state.user.username) {
+        return { error: "That's your own @username." };
+      }
+
+      if (state.mode === "firebase" && state.firebase) {
+        const { rtdb, ref, get } = state.firebase;
+        const uidSnap = await get(ref(rtdb, `usernames/${handle}`));
+        if (!uidSnap.exists()) {
+          return { error: `No user found with @${handle}` };
+        }
+        const uid = uidSnap.val();
+        const profileSnap = await get(ref(rtdb, `users/${uid}`));
+        const profile = profileSnap.exists() ? profileSnap.val() : {};
+        return {
+          user: {
+            uid,
+            username: handle,
+            displayName: profile.displayName || "@" + handle,
+            photoURL: profile.photoURL || ""
+          }
+        };
+      } else {
+        const found = DEMO_DIRECTORY[handle];
+        if (!found) {
+          return { error: `Not found in Preview Mode. Try @maya, @rafi, or @alex.` };
+        }
+        return { user: found };
+      }
+    }
+
+    /* =========================================================================
+       10. "POST OFFICE" ZERO-STORAGE PIPELINE (Send + Receive + Auto-Delete)
+       ========================================================================= */
+    function startInboxListener() {
+      stopInboxListener();
+      if (state.mode !== "firebase" || !state.firebase || !state.user) return;
+
+      const { rtdb, ref, onChildAdded, remove } = state.firebase;
+      const myInboxRef = ref(rtdb, `inbox/${state.user.uid}`);
+
+      const unsub = onChildAdded(myInboxRef, async (snapshot) => {
+        const envelope = snapshot.val();
+        if (!envelope || !envelope.senderUid || !envelope.text) {
+          await remove(snapshot.ref);
+          return;
+        }
+
+        try {
+          await ingestIncomingEnvelope(envelope);
+        } finally {
+          await remove(snapshot.ref);
+          flashPostOfficeBadge("Delivered & deleted from cloud");
+        }
+      });
+
+      state.inboxUnsubscribe = unsub;
+    }
+
+    function stopInboxListener() {
+      if (typeof state.inboxUnsubscribe === "function") {
+        state.inboxUnsubscribe();
+        state.inboxUnsubscribe = null;
+      }
+    }
+
+    function stopAllRealtimeListeners() {
+      clearMyTyping();
+      stopInboxListener();
+      stopTypingListener();
+      stopMyPresence();
+      clearAllPeerPresenceListeners();
+    }
+
+    async function ingestIncomingEnvelope(envelope) {
+      const clientMsgId = envelope.clientMsgId || makeClientId();
+      const timestamp = envelope.timestamp || Date.now();
+      const senderUid = envelope.senderUid;
+
+      const existingContact = await db.contacts.get(senderUid);
+      const isCurrentChat = state.activeChatUid === senderUid;
+      const isMuted = Boolean(existingContact && existingContact.muted);
+
+      if (!existingContact) {
+        await db.contacts.put({
+          uid: senderUid,
+          username: envelope.senderUsername || "unknown",
+          displayName: envelope.senderName || envelope.senderUsername || "Unknown",
+          photoURL: envelope.senderPhoto || "",
+          lastMessage: envelope.text,
+          lastMessageAt: timestamp,
+          unreadCount: isCurrentChat ? 0 : 1,
+          pinned: false,
+          muted: false,
+          archived: false
+        });
+      } else {
+        await db.contacts.update(senderUid, {
+          username: envelope.senderUsername || existingContact.username,
+          displayName: envelope.senderName || existingContact.displayName,
+          lastMessage: envelope.text,
+          lastMessageAt: Math.max(existingContact.lastMessageAt || 0, timestamp),
+          unreadCount: isCurrentChat ? 0 : (existingContact.unreadCount || 0) + 1
+        });
+      }
+
+      const exists = await db.messages.where("clientMsgId").equals(clientMsgId).first();
+      if (!exists) {
+        await db.messages.add({
+          clientMsgId,
+          chatUid: senderUid,
+          senderUid,
+          text: envelope.text,
+          timestamp,
+          status: "received"
+        });
+
+        // Respect Mute Chat setting for notification sound
+        if (!isCurrentChat && !isMuted) {
+          playNotificationPing();
+        }
+      }
+
+      await refreshContacts();
+      if (isCurrentChat) {
+        await loadMessages(senderUid);
+      }
+      await updateDbStats();
+    }
+
+    async function sendMessage(text) {
+      const cleanText = text.trim();
+      if (!cleanText || !state.activeChatUid || !state.user) return;
+
+      clearMyTyping();
+      const receiverUid = state.activeChatUid;
+      const clientMsgId = makeClientId();
+      const timestamp = Date.now();
+
+      await db.messages.add({
+        clientMsgId,
+        chatUid: receiverUid,
+        senderUid: state.user.uid,
+        text: cleanText,
+        timestamp,
+        status: "sending"
+      });
+
+      await db.contacts.update(receiverUid, {
+        lastMessage: "You: " + cleanText,
+        lastMessageAt: timestamp
+      });
+
+      await refreshContacts();
+      await loadMessages(receiverUid);
+      await updateDbStats();
+
+      if (state.mode === "firebase" && state.firebase) {
+        try {
+          const { rtdb, ref, push } = state.firebase;
+          const receiverInboxRef = ref(rtdb, `inbox/${receiverUid}`);
+          await push(receiverInboxRef, {
+            clientMsgId,
+            senderUid: state.user.uid,
+            senderUsername: state.user.username,
+            senderName: state.user.displayName,
+            senderPhoto: state.user.photoURL || "",
+            text: cleanText,
+            timestamp
+          });
+          await db.messages.where("clientMsgId").equals(clientMsgId).modify({ status: "sent" });
+          if (state.activeChatUid === receiverUid) {
+            await loadMessages(receiverUid);
+          }
+        } catch (err) {
+          console.error("Send error:", err);
+          await db.messages.where("clientMsgId").equals(clientMsgId).modify({ status: "failed" });
+          showToast("Delivery failed. Check Firebase RTDB rules or connection.");
+          if (state.activeChatUid === receiverUid) {
+            await loadMessages(receiverUid);
+          }
+        }
+      } else {
+        await db.messages.where("clientMsgId").equals(clientMsgId).modify({ status: "sent" });
+        if (state.activeChatUid === receiverUid) {
+          await loadMessages(receiverUid);
+        }
+        flashPostOfficeBadge("Pushed to mailbox → delivered");
+      }
+    }
+
+    function flashPostOfficeBadge(label) {
+      els.postOfficeBadge.textContent = label;
+      setTimeout(() => {
+        els.postOfficeBadge.textContent = "0 in cloud · Local DB";
+      }, 2200);
+    }
+
+    /* =========================================================================
+       11. DEMO MODE SEEDING & SIMULATION
+       ========================================================================= */
+    async function startDemoMode() {
+      closeAuthModal();
+      state.mode = "demo";
+      const savedUser = await db.meta.get("currentUser");
+      const savedMode = await db.meta.get("appMode");
+
+      // Seed demo online / lastSeen presence
+      state.presenceMap.set(DEMO_DIRECTORY.maya.uid, { online: true, lastSeen: Date.now() });
+      state.presenceMap.set(DEMO_DIRECTORY.rafi.uid, { online: false, lastSeen: Date.now() - 8 * 60000 });
+      state.presenceMap.set(DEMO_DIRECTORY.alex.uid, { online: true, lastSeen: Date.now() });
+
+      if (savedUser && savedUser.value?.username && savedMode?.value === "demo") {
+        state.user = savedUser.value;
+        await syncShellState();
+        return;
+      }
+
+      state.user = {
+        uid: "demo_me_" + Date.now(),
+        username: "",
+        displayName: "You (Preview)",
+        photoURL: ""
+      };
+
+      const existingCount = await db.contacts.count();
+      if (existingCount === 0) {
+        const now = Date.now();
+        await db.contacts.put({
+          ...DEMO_DIRECTORY.maya,
+          lastMessage: "Welcome to Niribili! Try pinning, muting, or simulating a reply.",
+          lastMessageAt: now - 120000,
+          unreadCount: 1,
+          pinned: true,
+          muted: false,
+          archived: false
+        });
+        await db.messages.add({
+          clientMsgId: makeClientId(),
+          chatUid: DEMO_DIRECTORY.maya.uid,
+          senderUid: DEMO_DIRECTORY.maya.uid,
+          text: "Welcome to Niribili! Try pinning, muting, or simulating a reply.",
+          timestamp: now - 120000,
+          status: "received"
+        });
+      }
+
+      openUsernameModal();
+    }
+
+    async function simulateIncomingReply() {
+      if (state.mode !== "demo" || !state.activeChatUid) return;
+      const peer = await db.contacts.get(state.activeChatUid);
+      if (!peer) return;
+
+      const replyText = DEMO_REPLIES[Math.floor(Math.random() * DEMO_REPLIES.length)];
+
+      // Show live typing status first!
+      state.typingMap.set(peer.uid, true);
+      renderChatList();
+      updateActivePeerStatus();
+      flashPostOfficeBadge("Peer is typing...");
+
+      setTimeout(async () => {
+        state.typingMap.delete(peer.uid);
+        await ingestIncomingEnvelope({
+          clientMsgId: makeClientId(),
+          senderUid: peer.uid,
+          senderUsername: peer.username,
+          senderName: peer.displayName,
+          senderPhoto: peer.photoURL || "",
+          text: replyText,
+          timestamp: Date.now()
+        });
+        updateActivePeerStatus();
+        flashPostOfficeBadge("Saved locally & deleted from cloud");
+      }, 1100);
+    }
+
+    /* =========================================================================
+       12. UI RENDERING
+       ========================================================================= */
+    async function syncShellState() {
+      const signedIn = Boolean(state.user && state.user.username);
+
+      els.guestBrand.classList.toggle("hidden", signedIn);
+      els.signedInChip.classList.toggle("hidden", !signedIn);
+      els.btnOpenAuth.classList.toggle("hidden", signedIn);
+      els.btnSignOut.classList.toggle("hidden", !signedIn);
+      els.emptyGuestActions.classList.toggle("hidden", signedIn);
+
+      if (signedIn) {
+        setAvatar(els.meAvatar, state.user);
+        els.meName.textContent = state.user.displayName;
+        els.meHandle.textContent = "@" + state.user.username;
+
+        els.emptyTitle.textContent = "Select a chat or find a @username";
+        els.emptySubtitle.textContent =
+          state.mode === "demo"
+            ? "Search @alex, @maya, or @rafi on the left to start a conversation."
+            : "Search any friend's @username on the left to start a 1-on-1 conversation.";
+
+        if (state.mode === "firebase") {
+          els.connectionIndicator.innerHTML = `<span class="status-dot"></span>Firebase RTDB Live`;
+          els.btnSimulateIncoming.classList.add("hidden");
+          startMyPresence();
+          startInboxListener();
+          startTypingListener();
+        } else {
+          els.connectionIndicator.innerHTML = `<span class="status-dot demo"></span>Local Preview Mode`;
+          els.btnSimulateIncoming.classList.remove("hidden");
+        }
+      } else {
+        stopAllRealtimeListeners();
+        state.activeChatUid = null;
+        state.showArchived = false;
+        els.activeChat.classList.add("hidden");
+        els.emptyChatState.classList.remove("hidden");
+        els.emptyTitle.textContent = "Welcome to Niribili";
+        els.emptySubtitle.textContent =
+          "Distraction-free, local-first 1-on-1 messaging. Messages live in your browser's IndexedDB and auto-delete from the cloud on delivery.";
+        els.connectionIndicator.innerHTML = state.firebase
+          ? `<span class="status-dot"></span>Firebase Ready · Guest`
+          : `<span class="status-dot idle"></span>Guest Mode`;
+      }
+
+      await refreshContacts();
+      await updateDbStats();
+    }
+
+    async function refreshContacts() {
+      const all = await db.contacts.orderBy("lastMessageAt").reverse().toArray();
+      state.contacts = all;
+      if (state.mode === "firebase") {
+        syncPeerPresenceListeners(all);
+      }
+      renderChatList();
+      if (state.activeChatUid) updateActivePeerStatus();
+    }
+
+    function renderChatList() {
+      els.chatList.innerHTML = "";
+
+      if (!state.user || !state.user.username) {
+        els.btnArchiveToggle.classList.add("hidden");
+        const card = document.createElement("div");
+        card.className = "guest-sidebar-note";
+        card.innerHTML = `
+          <h3>Your chats stay on this device</h3>
+          <p>Sign in with Google to claim your <strong>@username</strong> and start private 1-on-1 chats, or try Preview Mode right away.</p>
+        `;
+        const actions = document.createElement("div");
+        actions.style.cssText = "display: flex; gap: 8px; flex-wrap: wrap;";
+
+        const signBtn = document.createElement("button");
+        signBtn.type = "button";
+        signBtn.className = "btn btn-primary btn-sm";
+        signBtn.textContent = "Sign In / Sign Up";
+        signBtn.addEventListener("click", openAuthModal);
+
+        const demoBtn = document.createElement("button");
+        demoBtn.type = "button";
+        demoBtn.className = "btn btn-secondary btn-sm";
+        demoBtn.textContent = "Preview";
+        demoBtn.addEventListener("click", startDemoMode);
+
+        actions.append(signBtn, demoBtn);
+        card.appendChild(actions);
+        els.chatList.appendChild(card);
+        return;
+      }
+
+      const archivedCount = state.contacts.filter((c) => c.archived).length;
+      if (archivedCount > 0 || state.showArchived) {
+        els.btnArchiveToggle.classList.remove("hidden");
+        els.archiveBarLabel.textContent = state.showArchived ? "← Back to All Chats" : "Archived Chats";
+        els.archiveCountBadge.textContent = String(archivedCount);
+      } else {
+        els.btnArchiveToggle.classList.add("hidden");
+      }
+
+      const filter = state.searchFilter.trim().toLowerCase().replace(/^@/, "");
+      let list = state.contacts.filter((c) => (state.showArchived ? Boolean(c.archived) : !c.archived));
+
+      if (filter) {
+        list = state.contacts.filter(
+          (c) =>
+            (c.username || "").toLowerCase().includes(filter) ||
+            (c.displayName || "").toLowerCase().includes(filter)
+        );
+      }
+
+      // Sort: Pinned chats first, then newest lastMessageAt
+      list.sort((a, b) => {
+        const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+        if (pinDiff !== 0) return pinDiff;
+        return (b.lastMessageAt || 0) - (a.lastMessageAt || 0);
+      });
+
+      if (list.length === 0) {
+        const empty = document.createElement("div");
+        empty.style.cssText = "padding: 28px 14px; text-align: center; font-size: 13px; color: var(--text-muted); line-height: 1.5;";
+        empty.textContent = filter
+          ? `No local chats match "${filter}". Press Enter or click Find to search @${filter}.`
+          : state.showArchived
+            ? "No archived chats."
+            : "No conversations yet. Search a @username above to start chatting.";
+        els.chatList.appendChild(empty);
+        return;
+      }
+
+      for (const contact of list) {
+        const row = document.createElement("div");
+        row.className = "chat-card-row" + (contact.uid === state.activeChatUid ? " active" : "");
+        row.setAttribute("role", "listitem");
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chat-item";
+
+        // Avatar + Online Indicator Dot
+        const avWrap = document.createElement("div");
+        avWrap.className = "avatar-wrap";
+
+        const av = document.createElement("div");
+        av.className = "avatar";
+        setAvatar(av, contact);
+        avWrap.appendChild(av);
+
+        const pres = state.presenceMap.get(contact.uid);
+        if (pres && pres.online) {
+          const dot = document.createElement("span");
+          dot.className = "online-dot";
+          dot.title = "Online";
+          avWrap.appendChild(dot);
+        }
+
+        const body = document.createElement("div");
+        body.className = "chat-item-body";
+
+        // Top row: Name + Pin/Mute flags + Last Message Time
+        const top = document.createElement("div");
+        top.className = "chat-item-top";
+
+        const nameWrap = document.createElement("div");
+        nameWrap.className = "chat-item-name-wrap";
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "chat-item-name";
+        nameEl.textContent = contact.displayName || "@" + contact.username;
+        nameWrap.appendChild(nameEl);
+
+        if (contact.pinned) {
+          const pinIcon = document.createElement("span");
+          pinIcon.className = "chat-flag-icon pin";
+          pinIcon.title = "Pinned";
+          pinIcon.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg>`;
+          nameWrap.appendChild(pinIcon);
+        }
+
+        if (contact.muted) {
+          const muteIcon = document.createElement("span");
+          muteIcon.className = "chat-flag-icon";
+          muteIcon.title = "Muted";
+          muteIcon.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M18.63 13A17.89 17.89 0 0 1 18 8"></path><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"></path></svg>`;
+          nameWrap.appendChild(muteIcon);
+        }
+
+        const timeEl = document.createElement("span");
+        timeEl.className = "chat-item-time";
+        timeEl.textContent = formatTime(contact.lastMessageAt);
+
+        top.append(nameWrap, timeEl);
+
+        // Bottom row: Typing Status or Last Message Preview + Unread Badge
+        const bottom = document.createElement("div");
+        bottom.className = "chat-item-bottom";
+
+        const isTyping = Boolean(state.typingMap.get(contact.uid));
+        const previewEl = document.createElement("span");
+        previewEl.className = "chat-item-preview" + (isTyping ? " typing-text" : "");
+        previewEl.textContent = isTyping ? "typing..." : (contact.lastMessage || "@" + contact.username);
+
+        bottom.appendChild(previewEl);
+
+        if (contact.unreadCount > 0) {
+          const badge = document.createElement("span");
+          badge.className = "unread-badge" + (contact.muted ? " muted" : "");
+          badge.textContent = contact.unreadCount > 99 ? "99+" : String(contact.unreadCount);
+          bottom.appendChild(badge);
+        }
+
+        body.append(top, bottom);
+        btn.append(avWrap, body);
+        btn.addEventListener("click", () => openChat(contact.uid));
+
+        // 3-dot Chat Options button (Pin / Mute / Archive / Delete)
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "chat-more-btn";
+        moreBtn.title = "Chat options";
+        moreBtn.setAttribute("aria-label", `Options for ${contact.displayName || contact.username}`);
+        moreBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="12" cy="19" r="1.5"></circle></svg>`;
+        moreBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openChatActionsModal(contact.uid);
+        });
+
+        row.append(btn, moreBtn);
+        els.chatList.appendChild(row);
+      }
+    }
+
+    async function openChat(uid) {
+      const contact = await db.contacts.get(uid);
+      if (!contact) return;
+
+      clearMyTyping();
+      state.activeChatUid = uid;
+
+      if (contact.unreadCount > 0) {
+        await db.contacts.update(uid, { unreadCount: 0 });
+      }
+
+      setAvatar(els.peerAvatar, contact);
+      els.peerName.textContent = contact.displayName || "@" + contact.username;
+
+      els.emptyChatState.classList.add("hidden");
+      els.activeChat.classList.remove("hidden");
+      els.viewApp.setAttribute("data-mobile-view", "chat");
+
+      await refreshContacts();
+      updateActivePeerStatus();
+      await loadMessages(uid);
+      els.composerInput.focus();
+    }
+
+    async function loadMessages(chatUid) {
+      const minKey = typeof window.Dexie === "function" ? window.Dexie.minKey : -Infinity;
+      const maxKey = typeof window.Dexie === "function" ? window.Dexie.maxKey : Infinity;
+      const msgs = await db.messages
+        .where("[chatUid+timestamp]")
+        .between([chatUid, minKey], [chatUid, maxKey])
+        .toArray();
+
+      state.messages = msgs;
+      renderMessages();
+    }
+
+    function renderMessages() {
+      els.messagesContainer.innerHTML = "";
+
+      if (state.messages.length === 0) {
+        const hint = document.createElement("div");
+        hint.className = "date-separator";
+        hint.textContent = "Say hello — messages are stored locally in IndexedDB";
+        els.messagesContainer.appendChild(hint);
+        return;
+      }
+
+      let lastDateLabel = "";
+
+      for (const msg of state.messages) {
+        const dateLabel = formatDateLabel(msg.timestamp);
+        if (dateLabel !== lastDateLabel) {
+          const sep = document.createElement("div");
+          sep.className = "date-separator";
+          sep.textContent = dateLabel;
+          els.messagesContainer.appendChild(sep);
+          lastDateLabel = dateLabel;
+        }
+
+        const isOut = state.user && msg.senderUid === state.user.uid;
+        const row = document.createElement("div");
+        row.className = "msg-row " + (isOut ? "out" : "in");
+
+        const bubble = document.createElement("div");
+        bubble.className = "msg-bubble";
+
+        const textNode = document.createElement("div");
+        textNode.textContent = msg.text;
+
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+        const timeSpan = document.createElement("span");
+        timeSpan.textContent = formatTime(msg.timestamp);
+        meta.appendChild(timeSpan);
+
+        if (isOut) {
+          const statusSpan = document.createElement("span");
+          if (msg.status === "sending") statusSpan.textContent = "· Sending";
+          else if (msg.status === "failed") statusSpan.textContent = "· Failed";
+          else statusSpan.textContent = "✓";
+          meta.appendChild(statusSpan);
+        }
+
+        bubble.append(textNode, meta);
+        row.appendChild(bubble);
+        els.messagesContainer.appendChild(row);
+      }
+
+      els.messagesContainer.scrollTop = els.messagesContainer.scrollHeight;
+    }
+
+    async function updateDbStats() {
+      const [chatCount, msgCount] = await Promise.all([
+        db.contacts.count(),
+        db.messages.count()
+      ]);
+      els.dbCountLabel.textContent = `${msgCount} ${msgCount === 1 ? "msg" : "msgs"} local`;
+      els.statChats.textContent = String(chatCount);
+      els.statMsgs.textContent = String(msgCount);
+      els.statMode.textContent =
+        state.mode === "firebase" ? "Firebase RTDB" : state.mode === "demo" ? "Local Preview" : "Guest";
+    }
+
+    function renderSearchFeedback(result) {
+      els.searchFeedback.innerHTML = "";
+      els.searchFeedback.classList.remove("hidden");
+
+      if (result.error) {
+        const p = document.createElement("div");
+        p.className = "search-status";
+        p.textContent = result.error;
+        els.searchFeedback.appendChild(p);
+        return;
+      }
+
+      const u = result.user;
+      const card = document.createElement("div");
+      card.className = "search-result-card";
+
+      const info = document.createElement("div");
+      info.className = "search-result-info";
+
+      const av = document.createElement("div");
+      av.className = "avatar avatar-sm";
+      setAvatar(av, u);
+
+      const meta = document.createElement("div");
+      meta.className = "me-meta";
+      meta.innerHTML = `<div class="me-name"></div><div class="me-handle"></div>`;
+      meta.querySelector(".me-name").textContent = u.displayName;
+      meta.querySelector(".me-handle").textContent = "@" + u.username;
+
+      info.append(av, meta);
+
+      const startBtn = document.createElement("button");
+      startBtn.type = "button";
+      startBtn.className = "btn btn-primary btn-sm";
+      startBtn.textContent = "Chat";
+      startBtn.addEventListener("click", async () => {
+        const exists = await db.contacts.get(u.uid);
+        if (!exists) {
+          await db.contacts.put({
+            uid: u.uid,
+            username: u.username,
+            displayName: u.displayName,
+            photoURL: u.photoURL || "",
+            lastMessage: "",
+            lastMessageAt: Date.now(),
+            unreadCount: 0,
+            pinned: false,
+            muted: false,
+            archived: false
+          });
+        } else if (exists.archived) {
+          await db.contacts.update(u.uid, { archived: false });
+        }
+        state.showArchived = false;
+        els.searchInput.value = "";
+        state.searchFilter = "";
+        els.searchFeedback.classList.add("hidden");
+        await openChat(u.uid);
+      });
+
+      card.append(info, startBtn);
+      els.searchFeedback.appendChild(card);
+    }
+
+    /* =========================================================================
+       13. EVENT LISTENERS
+       ========================================================================= */
+    els.btnThemeToggle.addEventListener("click", toggleTheme);
+    els.btnSettingsTheme.addEventListener("click", toggleTheme);
+    els.btnOpenAuth.addEventListener("click", openAuthModal);
+    els.btnEmptySignin.addEventListener("click", openAuthModal);
+    els.btnEmptyDemo.addEventListener("click", startDemoMode);
+
+    els.btnCloseAuth.addEventListener("click", closeAuthModal);
+    els.authModal.addEventListener("click", (e) => {
+      if (e.target === els.authModal) closeAuthModal();
+    });
+
+    els.btnCloseUsername.addEventListener("click", closeUsernameModal);
+    els.usernameModal.addEventListener("click", (e) => {
+      if (e.target === els.usernameModal) closeUsernameModal();
+    });
+
+    els.btnGoogleSignin.addEventListener("click", handleGoogleSignIn);
+    els.btnDemoMode.addEventListener("click", startDemoMode);
+
+    // Archive View Toggle
+    els.btnArchiveToggle.addEventListener("click", () => {
+      state.showArchived = !state.showArchived;
+      renderChatList();
+    });
+
+    // Chat Actions Modal
+    els.btnActiveChatMenu.addEventListener("click", () => {
+      if (state.activeChatUid) openChatActionsModal(state.activeChatUid);
+    });
+    els.btnCloseChatActions.addEventListener("click", closeChatActionsModal);
+    els.chatActionsModal.addEventListener("click", (e) => {
+      if (e.target === els.chatActionsModal) closeChatActionsModal();
+    });
+
+    els.btnActionPin.addEventListener("click", async () => {
+      if (!state.menuTargetUid) return;
+      const uid = state.menuTargetUid;
+      closeChatActionsModal();
+      await togglePinChat(uid);
+    });
+
+    els.btnActionMute.addEventListener("click", async () => {
+      if (!state.menuTargetUid) return;
+      const uid = state.menuTargetUid;
+      closeChatActionsModal();
+      await toggleMuteChat(uid);
+    });
+
+    els.btnActionArchive.addEventListener("click", async () => {
+      if (!state.menuTargetUid) return;
+      const uid = state.menuTargetUid;
+      closeChatActionsModal();
+      await toggleArchiveChat(uid);
+    });
+
+    els.btnActionDeleteChat.addEventListener("click", () => {
+      els.deleteChatConfirm.classList.remove("hidden");
+    });
+    els.btnCancelDeleteChat.addEventListener("click", () => {
+      els.deleteChatConfirm.classList.add("hidden");
+    });
+    els.btnConfirmDeleteChat.addEventListener("click", async () => {
+      if (!state.menuTargetUid) return;
+      const uid = state.menuTargetUid;
+      closeChatActionsModal();
+      await deleteSingleChat(uid);
+    });
+
+    // Initial @username claim
+    els.usernameInput.addEventListener("input", () => {
+      const cleaned = normalizeHandle(els.usernameInput.value);
+      els.usernameInput.value = cleaned;
+      if (!cleaned) {
+        els.usernameHint.textContent = "3–20 characters: lowercase letters, numbers, underscores.";
+        els.usernameHint.className = "field-hint";
+      } else if (!isValidHandle(cleaned)) {
+        els.usernameHint.textContent = "Use 3–20 lowercase letters, numbers, or underscores only.";
+        els.usernameHint.className = "field-hint err";
+      } else {
+        els.usernameHint.textContent = `Looks good: @${cleaned}`;
+        els.usernameHint.className = "field-hint ok";
+      }
+    });
+
+    els.usernameForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const handle = normalizeHandle(els.usernameInput.value);
+      if (!isValidHandle(handle)) {
+        els.usernameHint.textContent = "Use 3–20 lowercase letters, numbers, or underscores only.";
+        els.usernameHint.className = "field-hint err";
+        return;
+      }
+
+      els.btnClaimUsername.disabled = true;
+      els.btnClaimUsername.textContent = "Claiming...";
+      try {
+        await claimUsername(handle);
+        showToast(`Welcome, @${handle}!`);
+      } catch (err) {
+        els.usernameHint.textContent = err.message || "Could not claim username.";
+        els.usernameHint.className = "field-hint err";
+      } finally {
+        els.btnClaimUsername.disabled = false;
+        els.btnClaimUsername.textContent = "Claim @username & Start Chatting";
+      }
+    });
+
+    // Search @username
+    els.searchInput.addEventListener("input", () => {
+      state.searchFilter = els.searchInput.value;
+      if (!state.searchFilter.trim()) {
+        els.searchFeedback.classList.add("hidden");
+      }
+      renderChatList();
+    });
+
+    els.searchForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.user || !state.user.username) {
+        openAuthModal();
+        return;
+      }
+      const handle = normalizeHandle(els.searchInput.value);
+      if (!handle) {
+        els.searchFeedback.classList.add("hidden");
+        return;
+      }
+      if (!isValidHandle(handle)) {
+        renderSearchFeedback({ error: "Enter a valid @username (3–20 letters, numbers, _)." });
+        return;
+      }
+
+      els.searchFeedback.classList.remove("hidden");
+      els.searchFeedback.innerHTML = `<div class="search-status">Searching @${handle}...</div>`;
+
+      try {
+        const result = await lookupUsername(handle);
+        renderSearchFeedback(result);
+      } catch (err) {
+        console.error("Lookup error:", err);
+        renderSearchFeedback({ error: "Lookup failed. Check connection or RTDB rules." });
+      }
+    });
+
+    els.btnMobileBack.addEventListener("click", () => {
+      clearMyTyping();
+      els.viewApp.setAttribute("data-mobile-view", "list");
+    });
+
+    els.btnSimulateIncoming.addEventListener("click", simulateIncomingReply);
+
+    // Composer input + Typing signal
+    els.composerInput.addEventListener("input", () => {
+      els.composerInput.style.height = "auto";
+      els.composerInput.style.height = Math.min(els.composerInput.scrollHeight, 130) + "px";
+
+      if (state.activeChatUid) {
+        if (els.composerInput.value.trim().length > 0) {
+          signalMyTyping(state.activeChatUid);
+        } else {
+          clearMyTyping();
+        }
+      }
+    });
+
+    els.composerInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        els.composerForm.requestSubmit();
+      }
+    });
+
+    els.composerForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = els.composerInput.value;
+      if (!val.trim()) return;
+      els.composerInput.value = "";
+      els.composerInput.style.height = "auto";
+      await sendMessage(val);
+    });
+
+    // Settings Modal Handlers
+    els.btnSettings.addEventListener("click", openSettingsModal);
+    els.btnCloseSettings.addEventListener("click", closeSettingsModal);
+    els.settingsModal.addEventListener("click", (e) => {
+      if (e.target === els.settingsModal) closeSettingsModal();
+    });
+
+    els.btnCopyHandle.addEventListener("click", () => {
+      if (state.user && state.user.username) {
+        copyText("@" + state.user.username);
+      }
+    });
+
+    els.formEditName.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = els.inputEditName.value.trim();
+      if (!val) return;
+      els.btnSaveName.disabled = true;
+      els.btnSaveName.textContent = "Saving...";
+      try {
+        await updateDisplayName(val);
+      } catch (err) {
+        console.error("Update name error:", err);
+        showToast(err.message || "Could not update name.");
+      } finally {
+        els.btnSaveName.disabled = false;
+        els.btnSaveName.textContent = "Save";
+      }
+    });
+
+    els.inputEditUsername.addEventListener("input", () => {
+      const cleaned = normalizeHandle(els.inputEditUsername.value);
+      els.inputEditUsername.value = cleaned;
+      if (!cleaned) {
+        els.editUsernameHint.textContent = "3–20 lowercase letters, numbers, or underscores.";
+        els.editUsernameHint.className = "field-hint";
+      } else if (!isValidHandle(cleaned)) {
+        els.editUsernameHint.textContent = "Use 3–20 lowercase letters, numbers, or underscores only.";
+        els.editUsernameHint.className = "field-hint err";
+      } else {
+        els.editUsernameHint.textContent = `Ready to update to @${cleaned}`;
+        els.editUsernameHint.className = "field-hint ok";
+      }
+    });
+
+    els.formEditUsername.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const handle = normalizeHandle(els.inputEditUsername.value);
+      if (!isValidHandle(handle)) {
+        els.editUsernameHint.textContent = "Use 3–20 lowercase letters, numbers, or underscores only.";
+        els.editUsernameHint.className = "field-hint err";
+        return;
+      }
+
+      els.btnSaveUsername.disabled = true;
+      els.btnSaveUsername.textContent = "...";
+      try {
+        await changeUsername(handle);
+        els.editUsernameHint.textContent = `Updated to @${handle}`;
+        els.editUsernameHint.className = "field-hint ok";
+      } catch (err) {
+        console.error("Change username error:", err);
+        els.editUsernameHint.textContent = err.message || "Could not update username. Check RTDB rules.";
+        els.editUsernameHint.className = "field-hint err";
+      } finally {
+        els.btnSaveUsername.disabled = false;
+        els.btnSaveUsername.textContent = "Update";
+      }
+    });
+
+    els.btnClearLocalDb.addEventListener("click", async () => {
+      await Promise.all([db.messages.clear(), db.contacts.clear()]);
+      state.activeChatUid = null;
+      state.contacts = [];
+      state.messages = [];
+      els.activeChat.classList.add("hidden");
+      els.emptyChatState.classList.remove("hidden");
+      await refreshContacts();
+      await updateDbStats();
+      showToast("Local chats cleared from IndexedDB.");
+    });
+
+    els.btnSignOut.addEventListener("click", async () => {
+      stopAllRealtimeListeners();
+      if (state.mode === "firebase" && state.firebase) {
+        await state.firebase.signOut(state.firebase.auth);
+      }
+      state.mode = "guest";
+      state.user = null;
+      state.activeChatUid = null;
+      closeSettingsModal();
+      showToast("Signed out.");
+      await syncShellState();
+    });
+
+    els.btnTriggerDelete.addEventListener("click", () => {
+      els.deleteConfirmBox.classList.remove("hidden");
+    });
+
+    els.btnCancelDelete.addEventListener("click", () => {
+      els.deleteConfirmBox.classList.add("hidden");
+    });
+
+    els.btnConfirmDelete.addEventListener("click", async () => {
+      els.btnConfirmDelete.disabled = true;
+      els.btnConfirmDelete.textContent = "Deleting...";
+      try {
+        await deleteAccountPermanently();
+      } catch (err) {
+        console.error("Delete account error:", err);
+        showToast(err.message || "Could not delete account. Check RTDB rules.");
+      } finally {
+        els.btnConfirmDelete.disabled = false;
+        els.btnConfirmDelete.textContent = "Yes, Delete Everything";
+      }
+    });
+
+    /* =========================================================================
+       14. BOOTSTRAP
+       ========================================================================= */
+    async function boot() {
+      try {
+        const savedTheme = localStorage.getItem("relay_theme");
+        if (savedTheme === "light" || savedTheme === "dark") {
+          applyTheme(savedTheme);
+        }
+      } catch (_) {}
+
+      await syncShellState();
+
+      const fbReady = await initFirebaseIfReady();
+      if (fbReady && state.firebase) {
+        await syncShellState();
+        state.firebase.onAuthStateChanged(state.firebase.auth, async (fbUser) => {
+          if (fbUser) {
+            await resolveFirebaseProfile(fbUser);
+          } else if (state.mode === "firebase") {
+            state.mode = "guest";
+            state.user = null;
+            await syncShellState();
+          }
+        });
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>
