@@ -11055,88 +11055,239 @@
       transform: translateZ(0);
     }
     .nb-call-local-pip {
+      --nb-pip-w: 112px;
+      --nb-pip-h: 156px;
       position: absolute;
       top: max(76px, calc(env(safe-area-inset-top) + 64px));
       right: 14px;
-      width: 104px;
-      height: 146px;
-      border-radius: 18px;
+      width: var(--nb-pip-w);
+      height: var(--nb-pip-h);
+      border-radius: 20px;
       overflow: hidden;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1.5px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1.6px solid rgba(255, 255, 255, 0.30);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.56);
       z-index: 8;
       cursor: grab;
       touch-action: none;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
-      transition: box-shadow 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+      perspective: 720px;
+      transition: box-shadow 0.16s ease, border-color 0.16s ease, transform 0.14s ease, width 0.22s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.2s ease;
     }
     .nb-call-local-pip.is-dragging {
       cursor: grabbing;
-      transform: scale(1.04);
+      transform: scale(1.035);
       border-color: rgba(56, 189, 248, 0.85);
       box-shadow: 0 20px 42px rgba(0, 0, 0, 0.68), 0 0 0 3px rgba(56, 189, 248, 0.22);
+    }
+    .nb-call-local-pip.is-resizing {
+      transition: box-shadow 0.12s ease, border-color 0.12s ease !important;
+      border-color: rgba(56, 189, 248, 0.95);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.66), 0 0 0 3px rgba(56, 189, 248, 0.32);
     }
     .nb-call-local-pip.hidden { display: none !important; }
     .nb-call-local-video {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transform: scaleX(-1);
+      transform: scaleX(-1) translateZ(0);
       display: block;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease, opacity 0.2s ease;
+      will-change: transform, filter, opacity;
     }
     .nb-call-local-pip.is-back-cam .nb-call-local-video {
-      transform: none;
+      transform: translateZ(0);
+    }
+    .nb-call-local-pip.is-flipping .nb-call-local-video {
+      transform: scaleX(-1) rotateY(72deg) scale(0.92);
+      filter: blur(8px) brightness(1.08);
+      opacity: 0.48;
+    }
+    .nb-call-local-pip.is-back-cam.is-flipping .nb-call-local-video {
+      transform: rotateY(-72deg) scale(0.92);
+      filter: blur(8px) brightness(1.08);
+      opacity: 0.48;
     }
     .nb-call-local-paused {
       position: absolute;
       inset: 0;
-      background: rgba(15, 23, 42, 0.88);
+      background:
+        radial-gradient(circle at 50% 34%, rgba(56, 189, 248, 0.24), transparent 64%),
+        linear-gradient(165deg, rgba(15, 23, 42, 0.96), rgba(2, 6, 23, 0.98));
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      color: #cbd5e1;
-      font-size: 11px;
-      font-weight: 700;
+      gap: 7px;
+      padding: 8px;
+      color: #f1f5f9;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.16s ease;
+      transition: opacity 0.2s ease;
+      z-index: 2;
     }
     .nb-call-local-pip.is-cam-paused .nb-call-local-paused {
       opacity: 1;
     }
-    .nb-call-flip-btn {
-      position: absolute;
-      bottom: 7px;
-      right: 7px;
-      width: 34px;
-      height: 34px;
-      border: 1.2px solid rgba(255, 255, 255, 0.3);
+    .nb-call-local-paused-avatar {
+      width: clamp(36px, 40%, 66px);
+      aspect-ratio: 1 / 1;
       border-radius: 50%;
-      background: linear-gradient(145deg, rgba(30, 41, 59, 0.86), rgba(15, 23, 42, 0.92));
-      color: #f8fafc;
+      font-size: 16px;
+      font-weight: 800;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(56, 189, 248, 0.16);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .nb-call-local-paused-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    /* Local PiP Quick Size Toggle (S / M / L) & Smooth Drag-to-Resize Handle */
+    .nb-call-pip-size-btn {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      height: 22px;
+      min-width: 24px;
+      padding: 0 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.72);
+      color: #e2e8f0;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 3px;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+      z-index: 5;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
+      transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease, opacity 0.18s ease;
+    }
+    .nb-call-pip-size-btn:active {
+      transform: scale(0.9);
+      background: rgba(56, 189, 248, 0.35);
+      border-color: rgba(56, 189, 248, 0.8);
+      color: #ffffff;
+    }
+    .nb-call-pip-resize-handle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 5px;
+      border: none;
+      background: linear-gradient(135deg, transparent 42%, rgba(15, 23, 42, 0.76) 100%);
+      color: rgba(248, 250, 252, 0.9);
+      cursor: nwse-resize;
+      touch-action: none;
+      z-index: 6;
+      border-bottom-right-radius: 18px;
+      transition: color 0.16s ease, background 0.16s ease;
+    }
+    .nb-call-pip-resize-handle:active,
+    .nb-call-local-pip.is-resizing .nb-call-pip-resize-handle {
+      color: #38bdf8;
+      background: linear-gradient(135deg, transparent 32%, rgba(14, 165, 233, 0.45) 100%);
+    }
+    .nb-call-pip-size-tag {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.6);
+      color: #e0f2fe;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 7;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      white-space: nowrap;
+    }
+    .nb-call-local-pip.is-resizing .nb-call-pip-size-tag,
+    .nb-call-local-pip.show-size-tag .nb-call-pip-size-tag {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    /* Completely Redesigned Zero-Lag Smooth Camera Switch Pill */
+    .nb-call-flip-btn {
+      position: relative;
+      height: 34px;
+      padding: 0 11px 0 9px;
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      border-radius: 999px;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.84), rgba(30, 41, 59, 0.88));
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
       z-index: 3;
     }
-    .nb-call-flip-btn svg {
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    .nb-call-flip-btn.hidden { display: none !important; }
+    .nb-call-flip-btn .nb-flip-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .nb-call-flip-btn:active {
-      transform: scale(0.9);
-      border-color: rgba(56, 189, 248, 0.75);
-      background: rgba(30, 41, 59, 0.96);
+      transform: scale(0.92);
     }
-    .nb-call-local-pip.is-back-cam .nb-call-flip-btn svg {
+    .nb-call-flip-btn.is-back {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(15, 23, 42, 0.9));
+      border-color: rgba(56, 189, 248, 0.72);
+      color: #bae6fd;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.28);
+    }
+    .nb-call-flip-btn.is-back .nb-flip-ico {
       transform: rotate(180deg);
+    }
+    .nb-call-flip-btn.is-switching {
+      border-color: rgba(56, 189, 248, 0.95);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24), 0 8px 20px rgba(14, 165, 233, 0.35);
+    }
+    .nb-call-flip-btn.is-switching .nb-flip-ico {
+      animation: nbCamFlipSpin 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes nbCamFlipSpin {
+      0% { transform: rotate(0deg) scale(1); }
+      50% { transform: rotate(180deg) scale(1.18); }
+      100% { transform: rotate(360deg) scale(1); }
     }
     .nb-call-quality-wrap {
       position: absolute;
@@ -11148,11 +11299,11 @@
       justify-content: flex-start;
     }
     .nb-call-quality-btn {
-      height: 32px;
-      padding: 0 10px;
+      height: 34px;
+      padding: 0 11px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(15, 23, 42, 0.68);
+      background: rgba(15, 23, 42, 0.74);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       color: #f8fafc;
@@ -11172,49 +11323,42 @@
     .nb-call-quality-btn.q-saver { border-color: rgba(52, 211, 153, 0.65); color: #6ee7b7; }
     .nb-call-quality-btn.q-medium { border-color: rgba(56, 189, 248, 0.65); color: #7dd3fc; }
     .nb-call-quality-btn.q-ultra { border-color: rgba(192, 132, 252, 0.78); color: #e9d5ff; background: rgba(88, 28, 135, 0.55); }
-    /* Screen Ring-Light / Beauty Face-Glow Flash System (Zooms out video cleanly into luminous frame — 0 fog, 0 lag) */
+    /* Upgraded Studio Ring-Light + Hardware Rear LED Torch Flash System */
+    .nb-call-overlay {
+      --nb-flash-pad: 22px;
+      --nb-flash-top: 68px;
+      --nb-flash-bottom: 114px;
+      --nb-flash-alpha: 0.92;
+    }
     .nb-call-overlay.has-call-flash {
-      transition: background 0.22s ease;
+      transition: background 0.24s ease;
     }
     .nb-call-overlay.has-flash-warm {
-      background: #fff1df !important;
+      background: radial-gradient(circle at 50% 42%, #fff7eb 0%, #ffebd0 52%, #ffe0b5 100%) !important;
     }
     .nb-call-overlay.has-flash-max {
-      background: #fff8ef !important;
+      background: radial-gradient(circle at 50% 42%, #ffffff 0%, #fffcf7 60%, #f8faff 100%) !important;
     }
     .nb-call-overlay.has-flash-rose {
-      background: #ffe5ec !important;
+      background: radial-gradient(circle at 50% 42%, #fff3f7 0%, #ffe0ea 55%, #ffd0e0 100%) !important;
+    }
+    .nb-call-overlay.has-flash-cool {
+      background: radial-gradient(circle at 50% 42%, #f4fbff 0%, #e0f3ff 55%, #cdeaff 100%) !important;
     }
     .nb-call-overlay.has-call-flash .nb-call-remote-video {
-      top: 66px;
-      left: 20px;
-      right: 20px;
-      bottom: 102px;
-      width: calc(100% - 40px);
-      height: calc(100% - 168px);
-      border-radius: 24px;
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.34);
+      top: var(--nb-flash-top);
+      left: var(--nb-flash-pad);
+      right: var(--nb-flash-pad);
+      bottom: var(--nb-flash-bottom);
+      width: calc(100% - (var(--nb-flash-pad) * 2));
+      height: calc(100% - var(--nb-flash-top) - var(--nb-flash-bottom));
+      border-radius: 26px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.36), 0 0 0 2px rgba(255, 255, 255, 0.65);
       object-fit: cover;
-      transition: all 0.22s ease;
-    }
-    .nb-call-overlay.has-flash-max .nb-call-remote-video {
-      top: 74px;
-      left: 28px;
-      right: 28px;
-      bottom: 110px;
-      width: calc(100% - 56px);
-      height: calc(100% - 184px);
-    }
-    .nb-call-overlay.has-flash-rose .nb-call-remote-video {
-      top: 70px;
-      left: 24px;
-      right: 24px;
-      bottom: 106px;
-      width: calc(100% - 48px);
-      height: calc(100% - 176px);
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .nb-call-overlay.has-call-flash .nb-call-group-video-grid {
-      inset: 72px 22px 108px 22px;
+      inset: var(--nb-flash-top) var(--nb-flash-pad) var(--nb-flash-bottom) var(--nb-flash-pad);
       border-radius: 22px;
       overflow: hidden;
     }
@@ -11224,10 +11368,31 @@
     }
     .nb-call-overlay.has-call-flash .nb-call-net-pill,
     .nb-call-overlay.has-call-flash .nb-call-min-btn {
-      background: rgba(15, 23, 42, 0.84);
-      border-color: rgba(15, 23, 42, 0.18);
+      background: rgba(15, 23, 42, 0.86);
+      border-color: rgba(15, 23, 42, 0.2);
     }
-    .nb-call-flash-frame { display: none !important; }
+    .nb-call-flash-frame {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      transition: opacity 0.22s ease, box-shadow 0.22s ease;
+    }
+    .nb-call-overlay.has-call-flash .nb-call-flash-frame {
+      display: block !important;
+      opacity: var(--nb-flash-alpha);
+      box-shadow: inset 0 0 42px 16px rgba(255, 255, 255, 0.85);
+    }
+    .nb-call-overlay.has-flash-warm .nb-call-flash-frame {
+      box-shadow: inset 0 0 48px 18px rgba(255, 235, 198, 0.92);
+    }
+    .nb-call-overlay.has-flash-rose .nb-call-flash-frame {
+      box-shadow: inset 0 0 48px 18px rgba(255, 214, 229, 0.92);
+    }
+    .nb-call-overlay.has-flash-cool .nb-call-flash-frame {
+      box-shadow: inset 0 0 48px 18px rgba(214, 240, 255, 0.92);
+    }
     .nb-call-flash-wrap {
       position: absolute;
       right: 14px;
@@ -11240,12 +11405,12 @@
     }
     /* 1-Tap Clean Call Snapshot Button & Shutter FX */
     .nb-call-snap-btn {
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       padding: 0;
       border-radius: 50%;
       border: 1px solid rgba(255, 255, 255, 0.24);
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(15, 23, 42, 0.78);
       color: #f8fafc;
       display: inline-flex;
       align-items: center;
@@ -11263,11 +11428,11 @@
     }
     .nb-call-snap-fx { display: none !important; }
     .nb-call-flash-btn {
-      height: 32px;
-      padding: 0 10px;
+      height: 34px;
+      padding: 0 11px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.22);
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(15, 23, 42, 0.78);
       color: #f8fafc;
       font-size: 11px;
       font-weight: 800;
@@ -11282,23 +11447,150 @@
     .nb-call-flash-btn:active { transform: scale(0.94); }
     .nb-call-flash-btn.hidden { display: none !important; }
     .nb-call-flash-btn.flash-warm {
-      background: rgba(255, 241, 224, 0.95);
+      background: rgba(255, 241, 224, 0.96);
       border-color: #fde68a;
       color: #78350f;
       box-shadow: 0 0 16px rgba(255, 241, 224, 0.65);
     }
     .nb-call-flash-btn.flash-max {
-      background: #fff8f0;
+      background: #ffffff;
       border-color: #ffffff;
       color: #0f172a;
-      box-shadow: 0 0 20px rgba(255, 248, 240, 0.85);
+      box-shadow: 0 0 20px rgba(255, 255, 255, 0.88);
     }
     .nb-call-flash-btn.flash-rose {
       background: rgba(255, 231, 237, 0.96);
       border-color: #fda4af;
       color: #881337;
-      box-shadow: 0 0 16px rgba(255, 212, 224, 0.7);
+      box-shadow: 0 0 16px rgba(255, 212, 224, 0.72);
     }
+    .nb-call-flash-btn.flash-cool {
+      background: rgba(224, 242, 254, 0.96);
+      border-color: #7dd3fc;
+      color: #0c4a6e;
+      box-shadow: 0 0 16px rgba(125, 211, 252, 0.7);
+    }
+    .nb-call-flash-btn.flash-torch {
+      background: linear-gradient(135deg, #fef08a, #facc15);
+      border-color: #fef9c3;
+      color: #422006;
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.85);
+    }
+    /* Pro Studio Flash Popover Menu */
+    .nb-call-flash-menu {
+      position: absolute;
+      bottom: calc(100% + 9px);
+      right: 0;
+      width: 224px;
+      padding: 10px 11px;
+      border-radius: 18px;
+      background: rgba(11, 17, 32, 0.96);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      z-index: 30;
+      animation: nbMiniActPop 0.14s ease-out;
+    }
+    .nb-call-flash-menu.hidden { display: none !important; }
+    .nb-flash-menu-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      color: #e2e8f0;
+      letter-spacing: 0.02em;
+    }
+    .nb-flash-menu-sub {
+      font-size: 10px;
+      font-weight: 700;
+      color: #7dd3fc;
+    }
+    .nb-flash-tones {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .nb-flash-tone-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 2px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .nb-flash-tone-btn:active { transform: scale(0.92); }
+    .nb-flash-tone-btn.is-selected {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.78);
+      color: #ffffff;
+    }
+    .nb-flash-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nb-flash-swatch.sw-off { background: #1e293b; color: #94a3b8; }
+    .nb-flash-swatch.sw-warm { background: linear-gradient(135deg, #fff5e4, #fed7aa); }
+    .nb-flash-swatch.sw-max { background: #ffffff; }
+    .nb-flash-swatch.sw-rose { background: linear-gradient(135deg, #fff1f2, #fda4af); }
+    .nb-flash-swatch.sw-cool { background: linear-gradient(135deg, #f0f9ff, #7dd3fc); }
+    .nb-flash-slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nb-flash-slider-lbl {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .nb-flash-range {
+      width: 100%;
+      accent-color: #38bdf8;
+      height: 4px;
+      cursor: pointer;
+    }
+    .nb-flash-torch-btn {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      background: rgba(250, 204, 21, 0.12);
+      color: #fef08a;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .nb-flash-torch-btn:active { transform: scale(0.97); }
+    .nb-flash-torch-btn.is-on {
+      background: linear-gradient(135deg, #facc15, #eab308);
+      border-color: #fef9c3;
+      color: #422006;
+      box-shadow: 0 4px 16px rgba(250, 204, 21, 0.45);
+    }
+    .nb-flash-torch-btn.hidden { display: none !important; }
     .nb-call-quality-menu {
       position: absolute;
       bottom: calc(100% + 8px);
@@ -12477,6 +12769,149 @@
       border-radius: 18px;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* =========================================================================
+       REMOTE CAMERA PAUSED — AUDIO-CALL STYLE AVATAR + BEAUTIFUL PAUSED UI
+       ========================================================================= */
+    .nb-call-overlay.is-video-mode.is-remote-cam-paused .nb-call-remote-video {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .nb-call-overlay.is-video-mode.is-remote-cam-paused .nb-call-center {
+      opacity: 1 !important;
+      pointer-events: auto;
+      transition: opacity 0.28s ease;
+    }
+    .nb-call-overlay.is-video-mode.is-remote-cam-paused:not(.has-call-flash) {
+      background:
+        radial-gradient(circle at 50% 24%, rgba(56, 189, 248, 0.24), transparent 54%),
+        radial-gradient(circle at 20% 80%, rgba(129, 140, 248, 0.22), transparent 50%),
+        linear-gradient(172deg, #071120 0%, #050a16 62%, #030712 100%);
+    }
+    .nb-call-overlay.is-remote-cam-paused .nb-call-avatar {
+      border-color: rgba(251, 191, 36, 0.58);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58), 0 0 0 6px rgba(251, 191, 36, 0.12), 0 0 32px rgba(56, 189, 248, 0.22);
+    }
+    .nb-call-remote-paused-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      animation: nbCallFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nb-call-remote-paused-card.hidden { display: none !important; }
+    .nb-call-remote-paused-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(251, 191, 36, 0.12));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      color: #fef3c7;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .nb-call-remote-paused-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.9);
+      animation: nbRecPulse 1.6s ease-in-out infinite;
+    }
+    .nb-call-remote-paused-msg {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(226, 232, 240, 0.92);
+      letter-spacing: 0.01em;
+      text-align: center;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      padding: 0 16px;
+    }
+    /* Minimized Video PiP Paused Badge */
+    .nb-mini-vid-paused-pill {
+      position: absolute;
+      left: 50%;
+      bottom: 42px;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2.5px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      z-index: 4;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    .nb-mini-vid-paused-pill.hidden { display: none !important; }
+    /* Group Video Tile Paused Overlay */
+    .nb-call-grp-paused {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 34%, rgba(56, 189, 248, 0.22), transparent 65%),
+        linear-gradient(165deg, rgba(15, 23, 42, 0.96), rgba(2, 6, 23, 0.98));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      z-index: 2;
+    }
+    .nb-call-grp-tile.is-paused .nb-call-grp-paused {
+      opacity: 1;
+    }
+    .nb-call-grp-tile.is-paused video {
+      opacity: 0;
+    }
+    .nb-call-grp-paused-avatar {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      font-size: 20px;
+      font-weight: 800;
+      border: 2px solid rgba(251, 191, 36, 0.5);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+    }
+    .nb-call-grp-paused-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fde68a;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .nb-call-overlay.is-low-ram .nb-call-flash-menu,
+    .nb-call-overlay.is-low-ram .nb-call-remote-paused-badge {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
     }
   </style>
 </head>
@@ -14659,6 +15094,7 @@
       <div class="nb-mini-vid-scrim"></div>
     </div>
     <div id="nb-call-mini-avatar" class="avatar nb-call-mini-avatar">N</div>
+    <span id="nb-mini-vid-paused-pill" class="nb-mini-vid-paused-pill hidden">Paused</span>
     <div class="nb-call-mini-caption">
       <span id="nb-call-mini-name" class="nb-call-mini-name">Peer</span>
       <span id="nb-call-mini-label" class="nb-call-mini-time">00:00</span>
@@ -14706,20 +15142,31 @@
     <div id="nb-call-local-pip" class="nb-call-local-pip hidden">
       <video id="nb-call-local-video" class="nb-call-local-video" autoplay playsinline muted></video>
       <div class="nb-call-local-paused">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"></path>
-          <line x1="1" y1="1" x2="23" y2="23"></line>
-        </svg>
-        <span>Paused</span>
+        <div id="nb-call-local-paused-avatar" class="avatar nb-call-local-paused-avatar">U</div>
+        <span class="nb-call-local-paused-badge">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          </svg>
+          <span>Paused</span>
+        </span>
       </div>
-      <button id="btn-call-flip-cam" type="button" class="nb-call-flip-btn" title="Switch camera" aria-label="Switch camera">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-          <path d="M3 3v5h5"></path>
-          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
-          <path d="M16 16h5v5"></path>
+      <button id="btn-call-pip-size" type="button" class="nb-call-pip-size-btn" title="Resize camera panel (S / M / L)" aria-label="Cycle self camera size">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <span id="nb-call-pip-size-lbl">M</span>
+      </button>
+      <button id="nb-call-pip-resize" type="button" class="nb-call-pip-resize-handle" title="Drag to resize camera panel" aria-label="Drag corner to resize self camera">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="21" y1="15" x2="15" y2="21"></line>
+          <line x1="21" y1="9" x2="9" y2="21"></line>
         </svg>
       </button>
+      <span id="nb-call-pip-size-tag" class="nb-call-pip-size-tag" aria-hidden="true">Medium</span>
     </div>
     <div class="nb-call-hud-scrim-top" aria-hidden="true"></div>
     <div class="nb-call-hud-scrim-bottom" aria-hidden="true"></div>
@@ -14753,13 +15200,25 @@
       <div style="width:42px;flex-shrink:0;" aria-hidden="true"></div>
     </div>
     <div class="nb-call-flash-wrap">
+      <button id="btn-call-flip-cam" type="button" class="nb-call-flip-btn hidden" title="Switch Front / Back Camera" aria-label="Switch camera">
+        <span class="nb-flip-ico" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"></path>
+            <path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="m18 22-3-3 3-3"></path>
+            <path d="m6 2 3 3-3 3"></path>
+          </svg>
+        </span>
+        <span id="nb-call-flip-label">Flip</span>
+      </button>
       <button id="btn-call-snap" type="button" class="nb-call-snap-btn hidden" title="Clean Snapshot (No UI)" aria-label="Take clean video call snapshot">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
           <circle cx="12" cy="13" r="3.2"></circle>
         </svg>
       </button>
-      <button id="btn-call-flash" type="button" class="nb-call-flash-btn hidden" title="Screen Ring-Light Flash" aria-label="Toggle screen beauty flash">
+      <button id="btn-call-flash" type="button" class="nb-call-flash-btn hidden" title="Pro Flash &amp; LED Torch" aria-label="Open flash and torch controls">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>
           <path d="M12 2v2"></path><path d="M12 20v2"></path>
@@ -14769,6 +15228,45 @@
         </svg>
         <span id="nb-call-flash-label">Flash</span>
       </button>
+      <div id="nb-call-flash-menu" class="nb-call-flash-menu hidden" role="menu" aria-label="Flash &amp; Ring-Light Studio">
+        <div class="nb-flash-menu-hdr">
+          <span>Studio Flash</span>
+          <span id="nb-call-flash-mode-sub" class="nb-flash-menu-sub">Screen Light</span>
+        </div>
+        <div class="nb-flash-tones">
+          <button type="button" class="nb-flash-tone-btn is-selected" data-flash-tone="off" role="menuitem">
+            <span class="nb-flash-swatch sw-off">✕</span>
+            <span>Off</span>
+          </button>
+          <button type="button" class="nb-flash-tone-btn" data-flash-tone="warm" role="menuitem">
+            <span class="nb-flash-swatch sw-warm"></span>
+            <span>Warm</span>
+          </button>
+          <button type="button" class="nb-flash-tone-btn" data-flash-tone="max" role="menuitem">
+            <span class="nb-flash-swatch sw-max"></span>
+            <span>Bright</span>
+          </button>
+          <button type="button" class="nb-flash-tone-btn" data-flash-tone="rose" role="menuitem">
+            <span class="nb-flash-swatch sw-rose"></span>
+            <span>Rose</span>
+          </button>
+          <button type="button" class="nb-flash-tone-btn" data-flash-tone="cool" role="menuitem">
+            <span class="nb-flash-swatch sw-cool"></span>
+            <span>Cool</span>
+          </button>
+        </div>
+        <div class="nb-flash-slider-row">
+          <div class="nb-flash-slider-lbl">
+            <span>Glow Brightness</span>
+            <span id="nb-call-flash-pct">85%</span>
+          </div>
+          <input id="nb-call-flash-range" class="nb-flash-range" type="range" min="35" max="100" step="5" value="85" aria-label="Flash brightness" />
+        </div>
+        <button id="btn-call-torch" type="button" class="nb-flash-torch-btn hidden">
+          <span>⚡ Rear LED Torch</span>
+          <span id="nb-call-torch-state">OFF</span>
+        </button>
+      </div>
     </div>
     <div class="nb-call-quality-wrap">
       <button id="btn-call-quality" type="button" class="nb-call-quality-btn q-auto hidden" title="Video quality" aria-label="Video quality">
@@ -14788,28 +15286,28 @@
         <button type="button" class="nb-call-q-opt" data-vid-q="ultralow" role="menuitem">
           <span class="nb-call-q-opt-main">
             <span class="nb-call-q-opt-title">2G / 3G Ultra-Low</span>
-            <span class="nb-call-q-opt-sub">240p · 150kbps · Zero Freeze</span>
+            <span class="nb-call-q-opt-sub">240p · 160kbps · Zero Freeze</span>
           </span>
           <span class="nb-call-q-check" aria-hidden="true">✓</span>
         </button>
         <button type="button" class="nb-call-q-opt" data-vid-q="saver" role="menuitem">
           <span class="nb-call-q-opt-main">
             <span class="nb-call-q-opt-title">Data Saver</span>
-            <span class="nb-call-q-opt-sub">360p · Low RAM &amp; Data</span>
+            <span class="nb-call-q-opt-sub">360p · Smooth &amp; Low Data</span>
           </span>
           <span class="nb-call-q-check" aria-hidden="true">✓</span>
         </button>
         <button type="button" class="nb-call-q-opt" data-vid-q="medium" role="menuitem">
           <span class="nb-call-q-opt-main">
             <span class="nb-call-q-opt-title">HD</span>
-            <span class="nb-call-q-opt-sub">540p · Smooth HD</span>
+            <span class="nb-call-q-opt-sub">540p · 30fps Smooth HD</span>
           </span>
           <span class="nb-call-q-check" aria-hidden="true">✓</span>
         </button>
         <button type="button" class="nb-call-q-opt" data-vid-q="ultra" role="menuitem">
           <span class="nb-call-q-opt-main">
             <span class="nb-call-q-opt-title">Ultra HD</span>
-            <span class="nb-call-q-opt-sub">720p · Max Sharp</span>
+            <span class="nb-call-q-opt-sub">720p · 30fps Crystal Clear</span>
           </span>
           <span class="nb-call-q-check" aria-hidden="true">✓</span>
         </button>
@@ -14825,6 +15323,17 @@
         <div id="nb-call-avatar" class="avatar nb-call-avatar">N</div>
       </div>
       <div id="nb-call-name" class="nb-call-name">Peer</div>
+      <div id="nb-call-remote-paused-card" class="nb-call-remote-paused-card hidden" role="status" aria-live="polite">
+        <div class="nb-call-remote-paused-badge">
+          <span class="nb-call-remote-paused-dot" aria-hidden="true"></span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          </svg>
+          <span>Paused</span>
+        </div>
+        <div id="nb-call-remote-paused-msg" class="nb-call-remote-paused-msg">Camera paused</div>
+      </div>
       <div class="nb-call-status-row">
         <span id="nb-call-live-dot" class="nb-call-live-dot hidden" aria-hidden="true"></span>
         <span id="nb-call-status" class="nb-call-status">Voice Room · Open</span>
@@ -14836,15 +15345,15 @@
         <button id="btn-rec-mode-video" type="button" class="nb-call-rec-opt" role="menuitem">
           <span class="nb-call-rec-opt-ico is-vid">🎬</span>
           <span class="nb-call-rec-opt-body">
-            <span class="nb-call-rec-opt-title">Video + Audio</span>
-            <span class="nb-call-rec-opt-sub">Adaptive smooth capture · Local only</span>
+            <span class="nb-call-rec-opt-title">HD Video + Audio</span>
+            <span class="nb-call-rec-opt-sub">Crisp 720p · 30fps · Studio audio · Local only</span>
           </span>
         </button>
         <button id="btn-rec-mode-audio" type="button" class="nb-call-rec-opt" role="menuitem">
           <span class="nb-call-rec-opt-ico is-aud">🎙️</span>
           <span class="nb-call-rec-opt-body">
             <span class="nb-call-rec-opt-title">Audio Only (Lite)</span>
-            <span class="nb-call-rec-opt-sub">90% less RAM &amp; storage · Ultra smooth</span>
+            <span class="nb-call-rec-opt-sub">90% less RAM &amp; storage · Crystal clear voice</span>
           </span>
         </button>
       </div>
@@ -38829,6 +39338,8 @@
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
         { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun3.l.google.com:19302" },
+        { urls: "stun:stun4.l.google.com:19302" },
         { urls: "stun:stun.cloudflare.com:3478" }
       ];
 
@@ -38841,6 +39352,7 @@
       const overlay = $("nb-call-overlay");
       const miniPill = $("nb-call-mini-pill");
       const miniAvatarEl = $("nb-call-mini-avatar");
+      const miniVidPausedPill = $("nb-mini-vid-paused-pill");
       const miniNameEl = $("nb-call-mini-name");
       const miniLabel = $("nb-call-mini-label");
       const miniRecDot = $("nb-call-mini-rec");
@@ -38861,6 +39373,8 @@
       const avatarRing = $("nb-call-avatar-ring");
       const avatarEl = $("nb-call-avatar");
       const nameEl = $("nb-call-name");
+      const remotePausedCard = $("nb-call-remote-paused-card");
+      const remotePausedMsg = $("nb-call-remote-paused-msg");
       const statusEl = $("nb-call-status");
       const netBarsEl = $("nb-call-net-bars");
       const videoPeerPill = $("nb-call-video-peer-pill");
@@ -38892,11 +39406,23 @@
       const remoteVideoEl = $("nb-call-remote-video");
       const localPipEl = $("nb-call-local-pip");
       const localVideoEl = $("nb-call-local-video");
+      const localPausedAvatarEl = $("nb-call-local-paused-avatar");
+      const btnPipSize = $("btn-call-pip-size");
+      const pipSizeLbl = $("nb-call-pip-size-lbl");
+      const pipResizeHandle = $("nb-call-pip-resize");
+      const pipSizeTag = $("nb-call-pip-size-tag");
       const btnFlipCam = $("btn-call-flip-cam");
+      const flipCamLabel = $("nb-call-flip-label");
       const btnCallQuality = $("btn-call-quality");
       const btnCallFlash = $("btn-call-flash");
       const callFlashLabel = $("nb-call-flash-label");
       const callFlashFrame = $("nb-call-flash-frame");
+      const callFlashMenu = $("nb-call-flash-menu");
+      const callFlashModeSub = $("nb-call-flash-mode-sub");
+      const callFlashRange = $("nb-call-flash-range");
+      const callFlashPct = $("nb-call-flash-pct");
+      const btnCallTorch = $("btn-call-torch");
+      const callTorchState = $("nb-call-torch-state");
       const btnCallSnap = $("btn-call-snap");
       const callSnapFx = $("nb-call-snap-fx");
       const callQualityLabel = $("nb-call-quality-label");
@@ -38937,7 +39463,7 @@
           if (conn) {
             if (conn.saveData) return true;
             if (/2g|3g/i.test(String(conn.effectiveType || ""))) return true;
-            if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 1.2) return true;
+            if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 1.35) return true;
           }
         } catch {}
         return false;
@@ -38947,6 +39473,10 @@
       let iceRestartTimer = 0;
       let reconnectGraceTimer = 0;
       let prevStatsSample = null;
+      let emaRttMs = 0;
+      let emaLossPct = 0;
+      let cleanUpgradeStreak = 0;
+      let prevVideoFreezes = 0;
       function setNetSignalLevel(lvl) {
         if (!netBarsEl) return;
         const clamped = Math.max(1, Math.min(4, Number(lvl) || 1));
@@ -38968,16 +39498,46 @@
       let callMode = "audio"; // "audio" | "video"
       let lastMiniLocalTrackId = "";
       const LOCAL_PIP_POS_KEY = "nb_call_local_pip_pos_v1";
+      const LOCAL_PIP_SIZE_KEY = "nb_call_local_pip_size_v1";
+      const LOCAL_PIP_ASPECT = 1.393; // portrait 112x156
+      const LOCAL_PIP_PRESETS = [
+        { key: "S", name: "Small",  w: 84  },
+        { key: "M", name: "Medium", w: 112 },
+        { key: "L", name: "Large",  w: 164 }
+      ];
       let localPipNormPos = { rx: 1, ry: 0 }; // 0..1 normalized across screen (default top-right)
+      let localPipWidth = 112;
+      try {
+        const savedPipW = Number(localStorage.getItem(LOCAL_PIP_SIZE_KEY) || 0);
+        if (savedPipW >= 74 && savedPipW <= 220) localPipWidth = Math.round(savedPipW);
+      } catch {}
       let isCamPaused = false;
+      let isRemoteCamPaused = false;
+      const groupPeerCamPaused = new Map(); // Map<memberUid, boolean>
       let camFacingMode = "user";
+      const cameraDeviceCache = { list: [], frontId: "", backId: "", warmed: false };
+      async function warmCameraDeviceCache(force = false) {
+        if (cameraDeviceCache.warmed && !force && cameraDeviceCache.list.length > 0) return cameraDeviceCache;
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") return cameraDeviceCache;
+        try {
+          const all = await navigator.mediaDevices.enumerateDevices();
+          const vids = all.filter((d) => d.kind === "videoinput" && d.deviceId);
+          cameraDeviceCache.list = vids;
+          const front = vids.find((d) => /front|user|selfie|facetime/i.test(d.label || ""));
+          const back = vids.find((d) => /back|rear|environment/i.test(d.label || ""));
+          cameraDeviceCache.frontId = front ? front.deviceId : (vids[0] ? vids[0].deviceId : "");
+          cameraDeviceCache.backId = back ? back.deviceId : (vids.length > 1 ? vids[vids.length - 1].deviceId : "");
+          cameraDeviceCache.warmed = vids.length > 0;
+        } catch {}
+        return cameraDeviceCache;
+      }
       const VIDEO_QUALITY_KEY = "nb_video_quality_v1";
       const VIDEO_QUALITY_PRESETS = {
-        auto:     { key: "auto",     shortLabel: "Auto",     name: "Auto",       width: 640,  height: 360, fps: 22, maxBitrate: 520000,  grpBitrate: 320000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-auto"     },
-        ultralow: { key: "ultralow", shortLabel: "2G/3G",    name: "Ultra-Low",  width: 320,  height: 240, fps: 14, maxBitrate: 155000,  grpBitrate: 110000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-ultralow" },
-        saver:    { key: "saver",    shortLabel: "Saver",    name: "Data Saver", width: 480,  height: 360, fps: 18, maxBitrate: 280000,  grpBitrate: 190000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-saver"    },
-        medium:   { key: "medium",   shortLabel: "HD",       name: "HD",         width: 960,  height: 540, fps: 24, maxBitrate: 820000,  grpBitrate: 480000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-medium"   },
-        ultra:    { key: "ultra",    shortLabel: "Ultra HD", name: "Ultra HD",   width: 1280, height: 720, fps: 24, maxBitrate: 1500000, grpBitrate: 880000,  scaleDown: 1.0, deg: "balanced",           cls: "q-ultra"    }
+        auto:     { key: "auto",     shortLabel: "Auto",     name: "Auto",       width: 960,  height: 540, fps: 28, maxBitrate: 850000,  grpBitrate: 420000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-auto"     },
+        ultralow: { key: "ultralow", shortLabel: "2G/3G",    name: "Ultra-Low",  width: 320,  height: 240, fps: 16, maxBitrate: 165000,  grpBitrate: 115000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-ultralow" },
+        saver:    { key: "saver",    shortLabel: "Saver",    name: "Data Saver", width: 480,  height: 360, fps: 22, maxBitrate: 340000,  grpBitrate: 220000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-saver"    },
+        medium:   { key: "medium",   shortLabel: "HD",       name: "HD",         width: 960,  height: 540, fps: 30, maxBitrate: 1150000, grpBitrate: 600000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-medium"   },
+        ultra:    { key: "ultra",    shortLabel: "Ultra HD", name: "Ultra HD",   width: 1280, height: 720, fps: 30, maxBitrate: 2000000, grpBitrate: 1050000, scaleDown: 1.0, deg: "balanced",           cls: "q-ultra"    }
       };
       let videoQualityKey = (localStorage.getItem(VIDEO_QUALITY_KEY) || "auto");
       if (!VIDEO_QUALITY_PRESETS[videoQualityKey]) videoQualityKey = "auto";
@@ -38986,30 +39546,121 @@
       function getVideoPreset() {
         return VIDEO_QUALITY_PRESETS[videoQualityKey] || VIDEO_QUALITY_PRESETS.auto;
       }
-      const CALL_FLASH_MODES = [
-        { key: "off",  cls: "",           label: "Flash" },
-        { key: "warm", cls: "flash-warm", label: "Warm" },
-        { key: "max",  cls: "flash-max",  label: "Max" },
-        { key: "rose", cls: "flash-rose", label: "Rose" }
-      ];
-      let callFlashIdx = 0;
+      const CALL_FLASH_PREF_KEY = "nb_call_flash_pref_v2";
+      const CALL_FLASH_TONES = {
+        off:  { key: "off",  cls: "",           label: "Flash"  },
+        warm: { key: "warm", cls: "flash-warm", label: "Warm"   },
+        max:  { key: "max",  cls: "flash-max",  label: "Bright" },
+        rose: { key: "rose", cls: "flash-rose", label: "Rose"   },
+        cool: { key: "cool", cls: "flash-cool", label: "Cool"   }
+      };
+      let callFlashTone = "off";
+      let callFlashBrightness = 85; // 35..100
+      let isHardwareTorchOn = false;
+      let hasHardwareTorch = false;
+      try {
+        const savedFlash = JSON.parse(localStorage.getItem(CALL_FLASH_PREF_KEY) || "null");
+        if (savedFlash && typeof savedFlash.brightness === "number") {
+          callFlashBrightness = Math.max(35, Math.min(100, Math.round(savedFlash.brightness)));
+        }
+      } catch {}
+      function persistFlashPref() {
+        try {
+          localStorage.setItem(CALL_FLASH_PREF_KEY, JSON.stringify({ brightness: callFlashBrightness }));
+        } catch {}
+      }
+      function checkTrackTorchSupport(track) {
+        hasHardwareTorch = false;
+        if (!track || typeof track.getCapabilities !== "function") return false;
+        try {
+          const caps = track.getCapabilities();
+          if (caps && caps.torch) hasHardwareTorch = true;
+        } catch {}
+        return hasHardwareTorch;
+      }
+      async function setHardwareTorch(enable) {
+        const vt = localStream ? localStream.getVideoTracks()[0] : null;
+        if (!vt || typeof vt.applyConstraints !== "function") {
+          isHardwareTorchOn = false;
+          syncCallFlashUi();
+          return false;
+        }
+        try {
+          await vt.applyConstraints({ advanced: [{ torch: Boolean(enable) }] });
+          isHardwareTorchOn = Boolean(enable);
+          syncCallFlashUi();
+          return true;
+        } catch {
+          isHardwareTorchOn = false;
+          syncCallFlashUi();
+          return false;
+        }
+      }
       function syncCallFlashUi() {
         const isVidActive = (callMode === "video" && callState !== "idle");
-        if (!isVidActive) callFlashIdx = 0;
-        const mode = CALL_FLASH_MODES[callFlashIdx] || CALL_FLASH_MODES[0];
+        if (!isVidActive) {
+          callFlashTone = "off";
+          isHardwareTorchOn = false;
+          hasHardwareTorch = false;
+          if (callFlashMenu) callFlashMenu.classList.add("hidden");
+        }
+        const tone = CALL_FLASH_TONES[callFlashTone] || CALL_FLASH_TONES.off;
+        const pct = Math.max(35, Math.min(100, Number(callFlashBrightness) || 85));
+        const ratio = (pct - 35) / 65; // 0..1
+        const padPx = Math.round(14 + ratio * 20);      // 14px..34px ring-light frame
+        const topPx = Math.round(62 + ratio * 18);      // 62px..80px
+        const botPx = Math.round(108 + ratio * 18);     // 108px..126px
+        const glowAlpha = (0.52 + ratio * 0.48).toFixed(2);
         if (overlay) {
-          overlay.classList.remove("has-call-flash", "has-flash-warm", "has-flash-max", "has-flash-rose");
-          if (isVidActive && mode.cls) {
-            overlay.classList.add("has-call-flash", "has-" + mode.cls);
+          overlay.style.setProperty("--nb-flash-pad", `${padPx}px`);
+          overlay.style.setProperty("--nb-flash-top", `${topPx}px`);
+          overlay.style.setProperty("--nb-flash-bottom", `${botPx}px`);
+          overlay.style.setProperty("--nb-flash-alpha", glowAlpha);
+          overlay.classList.remove("has-call-flash", "has-flash-warm", "has-flash-max", "has-flash-rose", "has-flash-cool");
+          if (isVidActive && tone.cls && !isHardwareTorchOn) {
+            overlay.classList.add("has-call-flash", "has-" + tone.cls);
           }
         }
         if (btnCallFlash) {
           btnCallFlash.classList.toggle("hidden", !isVidActive);
-          btnCallFlash.classList.remove("flash-warm", "flash-max", "flash-rose");
-          if (mode.cls) btnCallFlash.classList.add(mode.cls);
+          btnCallFlash.classList.remove("flash-warm", "flash-max", "flash-rose", "flash-cool", "flash-torch");
+          if (isVidActive && isHardwareTorchOn) {
+            btnCallFlash.classList.add("flash-torch");
+          } else if (isVidActive && tone.cls) {
+            btnCallFlash.classList.add(tone.cls);
+          }
         }
-        if (callFlashLabel) callFlashLabel.textContent = mode.label;
+        if (callFlashLabel) {
+          callFlashLabel.textContent = isHardwareTorchOn ? "Torch" : tone.label;
+        }
+        if (callFlashRange) callFlashRange.value = String(pct);
+        if (callFlashPct) callFlashPct.textContent = `${pct}%`;
+        if (callFlashModeSub) {
+          callFlashModeSub.textContent = isHardwareTorchOn
+            ? "Rear LED Active"
+            : (tone.key === "off" ? (hasHardwareTorch ? "Screen / LED" : "Screen Light") : `${tone.label} · ${pct}%`);
+        }
+        if (callFlashMenu) {
+          callFlashMenu.querySelectorAll("[data-flash-tone]").forEach((b) => {
+            b.classList.toggle("is-selected", b.getAttribute("data-flash-tone") === tone.key);
+          });
+        }
+        if (btnCallTorch) {
+          const showTorch = isVidActive && (hasHardwareTorch || camFacingMode === "environment");
+          btnCallTorch.classList.toggle("hidden", !showTorch);
+          btnCallTorch.classList.toggle("is-on", isHardwareTorchOn);
+        }
+        if (callTorchState) {
+          callTorchState.textContent = isHardwareTorchOn ? "ON" : "OFF";
+        }
         if (btnCallSnap) btnCallSnap.classList.toggle("hidden", !isVidActive);
+        if (btnFlipCam) {
+          btnFlipCam.classList.toggle("hidden", !isVidActive);
+          btnFlipCam.classList.toggle("is-back", camFacingMode === "environment");
+        }
+        if (flipCamLabel) {
+          flipCamLabel.textContent = camFacingMode === "environment" ? "Back" : "Front";
+        }
       }
       function syncQualityButtonUi() {
         const q = getVideoPreset();
@@ -39025,6 +39676,24 @@
           });
         }
         syncCallFlashUi();
+      }
+      function broadcastCamPausedState() {
+        if (callMode !== "video" || callState === "idle" || isDemoRoom) return;
+        if (isGroupCall && activeGroupId) {
+          for (const mUid of groupPeerPcs.keys()) {
+            sendCallSignal(mUid, {
+              type: "grp_call_cam_state",
+              groupId: activeGroupId,
+              paused: isCamPaused
+            });
+          }
+        } else if (peerUid && activeRoomId) {
+          sendCallSignal(peerUid, {
+            type: "call_cam_state",
+            callId: activeRoomId,
+            paused: isCamPaused
+          });
+        }
       }
       let callStartTs = 0;
       let callTimerInt = 0;
@@ -39172,8 +39841,10 @@
           if (m) { opusPt = m[1]; break; }
         }
         if (!opusPt) return sdp;
-        const opusBps = isWeakNetworkNow() ? 14000 : 22000;
-        const params = `minptime=20;ptime=40;useinbandfec=1;usedtx=1;stereo=0;sprop-stereo=0;maxaveragebitrate=${opusBps};maxplaybackrate=16000;cbr=0`;
+        const weak = isWeakNetworkNow();
+        const opusBps = weak ? 20000 : 38000;
+        const maxRate = weak ? 24000 : 48000;
+        const params = `minptime=10;ptime=20;useinbandfec=1;usedtx=1;stereo=0;sprop-stereo=0;maxaveragebitrate=${opusBps};maxplaybackrate=${maxRate};cbr=0`;
         let foundFmtp = false;
         const out = lines.map((l) => {
           if (l.startsWith(`a=fmtp:${opusPt} `)) {
@@ -39283,9 +39954,13 @@
         syncVoiceRoomBarForChat(state.activeChatUid);
         if (callState === "idle") {
           overlay.classList.add("hidden");
+          overlay.classList.remove("is-remote-cam-paused");
+          if (remotePausedCard) remotePausedCard.classList.add("hidden");
+          if (miniVidPausedPill) miniVidPausedPill.classList.add("hidden");
           miniPill.classList.add("hidden");
           if (miniActions) miniActions.classList.add("hidden");
           if (recMenu) recMenu.classList.add("hidden");
+          if (callFlashMenu) callFlashMenu.classList.add("hidden");
           recPrompt.classList.add("hidden");
           return;
         }
@@ -39300,13 +39975,35 @@
         if (vpNameEl) vpNameEl.textContent = displayName;
         setAvatar(avatarEl, peerInfo || { displayName, photoURL: "" });
         if (miniAvatarEl) setAvatar(miniAvatarEl, peerInfo || { displayName, photoURL: "" });
+        if (localPausedAvatarEl && state.user) {
+          setAvatar(localPausedAvatarEl, state.user);
+        }
 
         const isVid = callMode === "video";
+        const remotePausedNow = Boolean(isVid && !isGroupCall && isRemoteCamPaused && callState === "active");
         overlay.classList.toggle("is-live", callState === "active");
         overlay.classList.toggle("is-recording", isRecActive);
         overlay.classList.toggle("is-video-mode", isVid);
+        overlay.classList.toggle("is-remote-cam-paused", remotePausedNow);
+        if (remotePausedCard) {
+          remotePausedCard.classList.toggle("hidden", !remotePausedNow);
+        }
+        if (remotePausedMsg && remotePausedNow) {
+          remotePausedMsg.textContent = `${displayName} paused their camera`;
+        }
+        if (remotePausedNow) {
+          overlay.classList.remove("has-remote-video");
+          hudHidden = false;
+          overlay.classList.remove("is-hud-hidden");
+        } else if (isVid && !isGroupCall && remoteVideoEl && remoteVideoEl.srcObject) {
+          const hasLiveTrack = remoteVideoEl.srcObject.getVideoTracks().some((t) => t.readyState === "live" && !t.muted);
+          if (hasLiveTrack) {
+            remoteVideoEl.classList.remove("hidden");
+            overlay.classList.add("has-remote-video");
+          }
+        }
         if (videoPeerPill) {
-          videoPeerPill.classList.toggle("hidden", !(isVid && callState === "active"));
+          videoPeerPill.classList.toggle("hidden", !(isVid && callState === "active" && !remotePausedNow));
         }
         if (localPipEl) {
           localPipEl.classList.toggle("hidden", !isVid);
@@ -39317,6 +40014,7 @@
         if (groupVideoGridEl) groupVideoGridEl.classList.toggle("hidden", !(isVid && isGroupCall));
         syncQualityButtonUi();
         if (callQualityMenu && !isVid) callQualityMenu.classList.add("hidden");
+        if (callFlashMenu && !isVid) callFlashMenu.classList.add("hidden");
         if (recMenu && !isVid) recMenu.classList.add("hidden");
         const ICON_CAM_OFF = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
         const ICON_CAM_ON = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2.5" ry="2.5"></rect></svg>`;
@@ -39326,7 +40024,7 @@
           btnCam.title = isCamPaused ? "Resume video" : "Pause video";
           btnCam.setAttribute("aria-label", btnCam.title);
           if (camIconEl) camIconEl.innerHTML = isCamPaused ? ICON_CAM_OFF : ICON_CAM_ON;
-          if (camLabel) camLabel.textContent = isCamPaused ? "Cam Off" : "Video";
+          if (camLabel) camLabel.textContent = isCamPaused ? "Paused" : "Video";
         }
         if (miniPill) {
           miniPill.classList.toggle("is-video-pip", isVid);
@@ -39406,6 +40104,23 @@
         return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
       }
 
+      function tuneReceiverPlayoutSmoothness(targetPc, tierKey) {
+        if (!targetPc || typeof targetPc.getReceivers !== "function") return;
+        const delaySec = tierKey === "micro" ? 0.16 : (tierKey === "ultralow" ? 0.13 : (tierKey === "low" ? 0.09 : 0.055));
+        try {
+          targetPc.getReceivers().forEach((r) => {
+            if (!r) return;
+            if ("playoutDelayHint" in r) {
+              try { r.playoutDelayHint = delaySec; } catch {}
+            }
+            if ("jitterBufferTarget" in r) {
+              try { r.jitterBufferTarget = Math.round(delaySec * 1000); } catch {}
+            }
+          });
+        } catch {}
+      }
+
+      const ADAPTIVE_TIER_ORDER = ["micro", "ultralow", "low", "mid", "high"];
       async function applyAdaptiveNetworkTelemetry(targetPc, isGroup = false) {
         if (!targetPc || typeof targetPc.getStats !== "function") return;
         try {
@@ -39415,6 +40130,7 @@
           let packetsLost = 0;
           let packetsRecv = 0;
           let limitReason = "none";
+          let videoFreezes = 0;
 
           stats.forEach((r) => {
             if (r.type === "candidate-pair" && (r.state === "succeeded" || r.nominated)) {
@@ -39426,6 +40142,9 @@
             if (r.type === "inbound-rtp" && !r.isRemote) {
               if (typeof r.packetsLost === "number") packetsLost += Math.max(0, r.packetsLost);
               if (typeof r.packetsReceived === "number") packetsRecv += Math.max(0, r.packetsReceived);
+              if (r.kind === "video" && typeof r.freezeCount === "number") {
+                videoFreezes += r.freezeCount;
+              }
             }
             if (r.type === "outbound-rtp" && r.kind === "video" && r.qualityLimitationReason) {
               limitReason = r.qualityLimitationReason;
@@ -39436,45 +40155,80 @@
           if (prevStatsSample) {
             const dLost = Math.max(0, packetsLost - prevStatsSample.lost);
             const dRecv = Math.max(0, packetsRecv - prevStatsSample.recv);
-            if (dLost + dRecv > 5) lossPct = (dLost / (dLost + dRecv)) * 100;
+            if (dLost + dRecv > 4) lossPct = (dLost / (dLost + dRecv)) * 100;
           }
           prevStatsSample = { lost: packetsLost, recv: packetsRecv };
 
-          // 4-tier smart quality calculation (RTT + Packet Loss + Bandwidth + CPU Limitation)
-          let nextTier = "mid";
-          if (rttMs > 420 || lossPct > 7 || (availOutBps > 0 && availOutBps < 210000)) {
-            nextTier = "ultralow";
-          } else if (rttMs > 240 || lossPct > 3 || limitReason === "bandwidth" || limitReason === "cpu" || (availOutBps > 0 && availOutBps < 450000)) {
-            nextTier = "low";
-          } else if (rttMs > 0 && rttMs < 115 && lossPct < 1 && !isLowRamDeviceCached && (availOutBps === 0 || availOutBps > 950000)) {
-            nextTier = "high";
+          const freezeSpike = videoFreezes > prevVideoFreezes;
+          prevVideoFreezes = videoFreezes;
+
+          // Smooth RTT & packet-loss with EMA so brief jitter spikes don't cause quality yo-yoing
+          if (rttMs > 0) emaRttMs = emaRttMs > 0 ? (emaRttMs * 0.55 + rttMs * 0.45) : rttMs;
+          emaLossPct = emaLossPct * 0.5 + lossPct * 0.5;
+          const effRtt = emaRttMs || rttMs;
+          const effLoss = Math.max(lossPct, emaLossPct);
+
+          // 5-tier smooth adaptive quality (instant downshift on freeze/loss, hysteresis upshift)
+          let desiredTier = "mid";
+          if (effRtt > 560 || effLoss > 10 || (availOutBps > 0 && availOutBps < 145000)) {
+            desiredTier = "micro";
+          } else if (effRtt > 360 || effLoss > 5.5 || freezeSpike || (availOutBps > 0 && availOutBps < 260000)) {
+            desiredTier = "ultralow";
+          } else if (effRtt > 210 || effLoss > 2.5 || limitReason === "bandwidth" || limitReason === "cpu" || (availOutBps > 0 && availOutBps < 560000)) {
+            desiredTier = "low";
+          } else if (effRtt > 0 && effRtt < 115 && effLoss < 0.8 && !isLowRamDeviceCached && (availOutBps === 0 || availOutBps > 1100000)) {
+            desiredTier = "high";
+          }
+
+          const curIdx = Math.max(0, ADAPTIVE_TIER_ORDER.indexOf(autoLastTier));
+          const desIdx = Math.max(0, ADAPTIVE_TIER_ORDER.indexOf(desiredTier));
+          let nextTier = autoLastTier;
+          if (desIdx < curIdx) {
+            // Instant downshift prevents freezing immediately on low net!
+            cleanUpgradeStreak = 0;
+            nextTier = desiredTier;
+          } else if (desIdx > curIdx) {
+            // Require 2 clean samples before stepping up one tier at a time
+            cleanUpgradeStreak += 1;
+            if (cleanUpgradeStreak >= 2) {
+              cleanUpgradeStreak = 0;
+              nextTier = ADAPTIVE_TIER_ORDER[Math.min(ADAPTIVE_TIER_ORDER.length - 1, curIdx + 1)];
+            }
+          } else {
+            cleanUpgradeStreak = 0;
           }
 
           // Update live signal strength bars & compact pill text
-          const sigLevel = nextTier === "ultralow" ? 1 : (nextTier === "low" ? 2 : (nextTier === "mid" ? 3 : 4));
+          const sigLevel = (nextTier === "micro" || nextTier === "ultralow") ? 1 : (nextTier === "low" ? 2 : (nextTier === "mid" ? 3 : 4));
           setNetSignalLevel(sigLevel);
           if (netDot && netText && targetPc.connectionState === "connected") {
-            const rttBadge = rttMs > 0 ? `${Math.round(rttMs)}ms` : "P2P";
-            if (nextTier === "ultralow") {
+            const rttBadge = effRtt > 0 ? `${Math.round(effRtt)}ms` : "P2P";
+            if (nextTier === "micro" || nextTier === "ultralow") {
               netDot.style.background = "#f97316";
-              netText.textContent = callMode === "video" ? `2G/3G Smooth · ${rttBadge}` : `Low Net Audio · ${rttBadge}`;
+              netText.textContent = callMode === "video" ? `Low-Net Smooth · ${rttBadge}` : `Low-Net Clear · ${rttBadge}`;
             } else if (nextTier === "low") {
               netDot.style.background = "#facc15";
-              netText.textContent = callMode === "video" ? `Saver Video · ${rttBadge}` : `Low-Net HD · ${rttBadge}`;
+              netText.textContent = callMode === "video" ? `Smooth Saver · ${rttBadge}` : `Clear Audio · ${rttBadge}`;
             } else {
               netDot.style.background = "#22c55e";
               netText.textContent = callMode === "video"
-                ? (nextTier === "high" ? `HD Video · ${rttBadge}` : `Smooth Video · ${rttBadge}`)
-                : `HD Audio · ${rttBadge}`;
+                ? (nextTier === "high" ? `HD Smooth · ${rttBadge}` : `Clear Video · ${rttBadge}`)
+                : `Crystal HD · ${rttBadge}`;
             }
           }
 
-          // Adapt audio bitrate smoothly (12–26 kbps with priority high)
+          // Tune receiver jitter buffer / playout delay for buttery smooth playback
+          const pcsAll = isGroup ? Array.from(groupPeerPcs.values()) : [targetPc];
+          for (const pConn of pcsAll) {
+            tuneReceiverPlayoutSmoothness(pConn, nextTier);
+          }
+
+          // Adapt audio bitrate smoothly (18–44 kbps with priority high for crystal-clear voice)
           const audioSender = targetPc.getSenders().find((s) => s.track && s.track.kind === "audio");
           if (audioSender && typeof audioSender.getParameters === "function") {
             const ap = audioSender.getParameters();
             if (!ap.encodings || ap.encodings.length === 0) ap.encodings = [{}];
-            const targetAudioBps = nextTier === "ultralow" ? 12000 : (nextTier === "low" ? 15000 : (nextTier === "high" ? 26000 : 20000));
+            const targetAudioBps = nextTier === "micro" ? 18000 : (nextTier === "ultralow" ? 22000 : (nextTier === "low" ? 28000 : (nextTier === "high" ? 44000 : 36000)));
             if (ap.encodings[0].maxBitrate !== targetAudioBps) {
               ap.encodings[0].maxBitrate = targetAudioBps;
               audioSender.setParameters(ap).catch(() => {});
@@ -39486,21 +40240,21 @@
             autoLastTier = nextTier;
             const grpFactor = isGroup ? Math.max(1, groupPeerPcs.size * 0.65) : 1;
             const tierCfg = {
-              ultralow: { bps: Math.round(145000 / grpFactor), fps: 12, scale: 2.0 },
-              low:      { bps: Math.round(265000 / grpFactor), fps: 16, scale: 1.5 },
-              mid:      { bps: Math.round(540000 / grpFactor), fps: isLowRamDeviceCached ? 18 : 22, scale: 1.0 },
-              high:     { bps: Math.round(1050000 / grpFactor), fps: 24, scale: 1.0 }
+              micro:    { bps: Math.round(115000 / grpFactor),  fps: 15, scale: 2.5, deg: "maintain-framerate" },
+              ultralow: { bps: Math.round(195000 / grpFactor),  fps: 18, scale: 2.0, deg: "maintain-framerate" },
+              low:      { bps: Math.round(370000 / grpFactor),  fps: 22, scale: 1.5, deg: "maintain-framerate" },
+              mid:      { bps: Math.round(760000 / grpFactor),  fps: isLowRamDeviceCached ? 22 : 26, scale: 1.0, deg: "maintain-framerate" },
+              high:     { bps: Math.round(1450000 / grpFactor), fps: 30, scale: 1.0, deg: "balanced" }
             }[nextTier];
-            const pcsToTune = isGroup ? Array.from(groupPeerPcs.values()) : [targetPc];
-            for (const pConn of pcsToTune) {
+            for (const pConn of pcsAll) {
               const vs = pConn.getSenders().find((s) => s.track && s.track.kind === "video");
               if (vs && typeof vs.getParameters === "function") {
                 const vp = vs.getParameters();
                 if (!vp.encodings || vp.encodings.length === 0) vp.encodings = [{}];
-                vp.encodings[0].maxBitrate = Math.max(100000, tierCfg.bps);
+                vp.encodings[0].maxBitrate = Math.max(95000, tierCfg.bps);
                 vp.encodings[0].maxFramerate = tierCfg.fps;
                 vp.encodings[0].scaleResolutionDownBy = tierCfg.scale;
-                vp.degradationPreference = "maintain-framerate";
+                vp.degradationPreference = tierCfg.deg;
                 vs.setParameters(vp).catch(() => {});
               }
             }
@@ -39522,14 +40276,14 @@
           if (hdrCallLabel && state.activeChatUid === peerUid) hdrCallLabel.textContent = elapsed;
           if (callMode === "video") {
             const isMin = miniPill && !miniPill.classList.contains("hidden");
-            if (!isMin && remoteVideoEl && remoteVideoEl.srcObject && remoteVideoEl.paused) {
+            if (!isMin && !isRemoteCamPaused && remoteVideoEl && remoteVideoEl.srcObject && remoteVideoEl.paused) {
               remoteVideoEl.play().catch(() => {});
-            } else if (isMin && miniRemoteVideoEl && miniRemoteVideoEl.srcObject && miniRemoteVideoEl.paused) {
+            } else if (isMin && !isRemoteCamPaused && miniRemoteVideoEl && miniRemoteVideoEl.srcObject && miniRemoteVideoEl.paused) {
               miniRemoteVideoEl.play().catch(() => {});
             }
           }
-          // Run multi-metric adaptive network & low-RAM controller every 3 seconds (for 1:1 and Group calls)
-          if (++autoNetTick % 3 === 0) {
+          // Run multi-metric EMA adaptive network controller every 2 seconds (fast low-net recovery!)
+          if (++autoNetTick % 2 === 0) {
             if (!isGroupCall && pc) {
               applyAdaptiveNetworkTelemetry(pc, false);
             } else if (isGroupCall && groupPeerPcs.size > 0) {
@@ -39573,16 +40327,22 @@
           if (!AC || !rawMicStream || rawMicStream.getAudioTracks().length === 0) return rawMicStream;
           aecDspCtx = new AC();
           const src = aecDspCtx.createMediaStreamSource(rawMicStream);
-          // 145Hz high-pass cuts phone speaker body resonance & room boom that triggers echo
+          // 95Hz high-pass removes rumble & mic handling noise while preserving natural warm voice
           const hpf = aecDspCtx.createBiquadFilter();
           hpf.type = "highpass";
-          hpf.frequency.value = 145;
+          hpf.frequency.value = 95;
           hpf.Q.value = 0.7;
-          // Gentle speech compressor keeps voice clear even at 12 kbps low-net
+          // Gentle vocal clarity presence boost (+2.2 dB @ 2.8 kHz) makes speech crisp on phone speakers & low net
+          const presence = aecDspCtx.createBiquadFilter();
+          presence.type = "peaking";
+          presence.frequency.value = 2800;
+          presence.Q.value = 1.1;
+          presence.gain.value = 2.2;
+          // Gentle speech compressor keeps voice evenly intelligible even on weak networks
           const comp = aecDspCtx.createDynamicsCompressor();
           comp.threshold.value = -24;
           comp.knee.value = 18;
-          comp.ratio.value = 3.5;
+          comp.ratio.value = 3.2;
           comp.attack.value = 0.005;
           comp.release.value = 0.14;
           // Smart anti-echo ducking gain (never routes to speakers — 100% zero sidetone!)
@@ -39590,7 +40350,8 @@
           aecTxGain.gain.value = isMuted ? 0 : 1.0;
           const dest = aecDspCtx.createMediaStreamDestination();
           src.connect(hpf);
-          hpf.connect(comp);
+          hpf.connect(presence);
+          presence.connect(comp);
           comp.connect(aecTxGain);
           aecTxGain.connect(dest);
           aecProcessedStream = dest.stream;
@@ -39603,9 +40364,6 @@
       function startRemoteAntiEchoDuckMonitor(stream) {
         if (aecDuckTimer) { clearInterval(aecDuckTimer); aecDuckTimer = 0; }
         if (aecRemoteMeterCtx) { try { aecRemoteMeterCtx.close(); } catch {} aecRemoteMeterCtx = null; }
-        if (isLowRamDeviceCached && callMode === "video" && !aecTxGain && !isDemoRoom) {
-          return;
-        }
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return;
@@ -39637,7 +40395,7 @@
           };
           let smoothWave = 0;
           const pollMs = callMode === "video"
-            ? (isLowRamDeviceCached ? 180 : 120)
+            ? (isLowRamDeviceCached ? 150 : 95)
             : (isLowRamDeviceCached ? 75 : 48);
           aecDuckTimer = setInterval(() => {
             const remoteRms = calcRms(remoteAnalyser, rBuf);
@@ -39663,9 +40421,9 @@
               aecTxGain.gain.setTargetAtTime(0, now, 0.015);
               return;
             }
-            // When remote voice is coming out of speaker loudly, softly duck mic to stop acoustic feedback loop
-            const targetGain = remoteRms > 0.04 ? 0.22 : 1.0;
-            aecTxGain.gain.setTargetAtTime(targetGain, now, remoteRms > 0.04 ? 0.025 : 0.14);
+            // Gentle full-duplex ducking when remote loudspeaker is loud (keeps natural double-talk clear)
+            const targetGain = remoteRms > 0.065 ? 0.42 : 1.0;
+            aecTxGain.gain.setTargetAtTime(targetGain, now, remoteRms > 0.065 ? 0.03 : 0.14);
           }, pollMs);
         } catch {}
       }
@@ -39678,8 +40436,8 @@
               noiseSuppression: { ideal: true },
               autoGainControl: { ideal: true },
               voiceIsolation: true,
-              channelCount: 1,
-              sampleRate: 16000,
+              channelCount: { ideal: 1 },
+              sampleRate: { ideal: 48000 },
               googEchoCancellation: true,
               googEchoCancellation2: true,
               googDAEchoCancellation: true,
@@ -39704,8 +40462,8 @@
           noiseSuppression: { ideal: true },
           autoGainControl: { ideal: true },
           voiceIsolation: true,
-          channelCount: 1,
-          sampleRate: 16000,
+          channelCount: { ideal: 1 },
+          sampleRate: { ideal: 48000 },
           googEchoCancellation: true,
           googEchoCancellation2: true,
           googDAEchoCancellation: true,
@@ -39716,9 +40474,9 @@
         };
         const q = getVideoPreset();
         const weakNet = isWeakNetworkNow();
-        const capW = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 480 : q.width;
-        const capH = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 270 : q.height;
-        const capFps = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 18 : q.fps;
+        const capW = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 640 : q.width;
+        const capH = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 360 : q.height;
+        const capFps = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 22 : q.fps;
         try {
           return await navigator.mediaDevices.getUserMedia({
             audio: audioCfg,
@@ -39746,8 +40504,14 @@
           // Brand-new MediaStream forces Android Chrome to refresh immediately on camera flip or quality switch
           localVideoEl.srcObject = new MediaStream(vTracks);
           localVideoEl.play().catch(() => {});
+          checkTrackTorchSupport(vTracks[0]);
+          warmCameraDeviceCache(false);
+          syncCallFlashUi();
         } else {
           localVideoEl.srcObject = null;
+          hasHardwareTorch = false;
+          isHardwareTorchOn = false;
+          syncCallFlashUi();
         }
       }
 
@@ -39763,21 +40527,21 @@
           let targetFps = q.fps;
           let targetScale = q.scaleDown;
           if (q.key === "auto" && weakNet) {
-            targetBps = isGroup ? 140000 : 220000;
-            targetFps = 15;
+            targetBps = isGroup ? 160000 : 250000;
+            targetFps = 18;
             targetScale = 1.5;
           }
           if (isGroup && grpPeers >= 3) {
             targetBps = Math.min(targetBps, Math.round(targetBps * (2.2 / grpPeers)));
-            targetFps = Math.min(targetFps, 16);
+            targetFps = Math.min(targetFps, 18);
             targetScale = Math.max(targetScale, 1.5);
           }
           if (isLowRamDeviceCached && q.key === "auto") {
-            targetBps = Math.min(targetBps, isGroup ? 240000 : 420000);
-            targetFps = Math.min(targetFps, 18);
+            targetBps = Math.min(targetBps, isGroup ? 280000 : 520000);
+            targetFps = Math.min(targetFps, 22);
           }
-          vp.encodings[0].maxBitrate = Math.max(110000, targetBps);
-          vp.encodings[0].maxFramerate = Math.max(10, targetFps);
+          vp.encodings[0].maxBitrate = Math.max(100000, targetBps);
+          vp.encodings[0].maxFramerate = Math.max(12, targetFps);
           vp.encodings[0].scaleResolutionDownBy = targetScale;
           try {
             // Keep video priority below audio ("high") so voice NEVER breaks during weak network spikes
@@ -39821,7 +40585,7 @@
               localStream.removeTrack(ot);
               try { ot.stop(); } catch {}
             });
-            await new Promise((r) => setTimeout(r, 120));
+            await new Promise((r) => setTimeout(r, 45));
             const vConstraint = curDevId
               ? { deviceId: { exact: curDevId }, width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: q.fps, max: q.fps } }
               : { facingMode: { ideal: camFacingMode }, width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: q.fps, max: q.fps } };
@@ -39864,27 +40628,33 @@
         const isMiniVisible = !miniPill.classList.contains("hidden");
         if (!isVid || !isMiniVisible) {
           miniPill.classList.remove("has-mini-remote-video");
+          if (miniVidPausedPill) miniVidPausedPill.classList.add("hidden");
           if (miniRemoteVideoEl) { miniRemoteVideoEl.srcObject = null; miniRemoteVideoEl.classList.add("hidden"); }
           if (miniLocalVideoEl) { miniLocalVideoEl.srcObject = null; miniLocalVideoEl.classList.add("hidden"); }
           lastMiniLocalTrackId = "";
           return;
         }
-        // Pick active remote video stream (1-on-1 or first active group tile)
+        // Pick active remote video stream (1-on-1 or first active unpaused group tile)
         let rStream = null;
-        if (!isGroupCall && remoteVideoEl && remoteVideoEl.srcObject) {
+        if (!isGroupCall && !isRemoteCamPaused && remoteVideoEl && remoteVideoEl.srcObject) {
           rStream = remoteVideoEl.srcObject;
         } else if (isGroupCall && groupVideoGridEl) {
-          const vids = groupVideoGridEl.querySelectorAll("video");
-          for (const v of vids) {
-            if (v.srcObject && v.srcObject.getVideoTracks().some((t) => t.readyState === "live" && t.enabled && !t.muted)) {
+          const tiles = groupVideoGridEl.querySelectorAll(".nb-call-grp-tile:not(.is-paused)");
+          for (const tile of tiles) {
+            const v = tile.querySelector("video");
+            if (v && v.srcObject && v.srcObject.getVideoTracks().some((t) => t.readyState === "live" && t.enabled && !t.muted)) {
               rStream = v.srcObject;
               break;
             }
           }
         }
         const hasLiveRemote = Boolean(
+          !(!isGroupCall && isRemoteCamPaused) &&
           rStream && rStream.getVideoTracks().some((t) => t.readyState === "live" && t.enabled && !t.muted)
         );
+        if (miniVidPausedPill) {
+          miniVidPausedPill.classList.toggle("hidden", !(!isGroupCall && isRemoteCamPaused && callState === "active"));
+        }
         if (miniRemoteVideoEl) {
           if (hasLiveRemote) {
             if (miniRemoteVideoEl.srcObject !== rStream) {
@@ -39919,17 +40689,22 @@
         const vTracks = stream.getVideoTracks();
         if (!vTracks || vTracks.length === 0) return;
         remoteVideoEl.srcObject = stream;
-        remoteVideoEl.classList.remove("hidden");
-        overlay.classList.add("has-remote-video");
+        if (!isRemoteCamPaused) {
+          remoteVideoEl.classList.remove("hidden");
+          overlay.classList.add("has-remote-video");
+        }
         remoteVideoEl.play().catch(() => {});
-        syncMiniVideoStreams();
+        syncCallUi();
         vTracks.forEach((vt) => {
           vt.onmute = () => {
             overlay.classList.remove("has-remote-video");
             syncMiniVideoStreams();
           };
           vt.onunmute = () => {
-            if (callMode === "video") overlay.classList.add("has-remote-video");
+            if (callMode === "video" && !isRemoteCamPaused) {
+              remoteVideoEl.classList.remove("hidden");
+              overlay.classList.add("has-remote-video");
+            }
             syncMiniVideoStreams();
           };
           vt.onended = () => {
@@ -39937,6 +40712,15 @@
             syncMiniVideoStreams();
           };
         });
+      }
+
+      function updateGroupTilePausedUi(memberUid) {
+        if (!groupVideoGridEl || !memberUid) return;
+        const tile = groupVideoGridEl.querySelector(`[data-grp-vid="${memberUid}"]`);
+        if (!tile) return;
+        const paused = Boolean(groupPeerCamPaused.get(memberUid));
+        tile.classList.toggle("is-paused", paused);
+        syncMiniVideoStreams();
       }
 
       function renderGroupVideoTile(memberUid, memberName, stream) {
@@ -39949,13 +40733,29 @@
           const vid = document.createElement("video");
           vid.autoplay = true;
           vid.playsInline = true;
+
+          const pausedBox = document.createElement("div");
+          pausedBox.className = "nb-call-grp-paused";
+          const pausedAv = document.createElement("div");
+          pausedAv.className = "avatar nb-call-grp-paused-avatar";
+          const grpMembers = activeGroupId ? getGroupMemberList(activeGroupId) : [];
+          const memberObj = grpMembers.find((m) => m && m.uid === memberUid) || { uid: memberUid, displayName: memberName || "Member", photoURL: "" };
+          setAvatar(pausedAv, memberObj);
+          const pausedBadge = document.createElement("span");
+          pausedBadge.className = "nb-call-grp-paused-badge";
+          pausedBadge.textContent = "Paused";
+          pausedBox.appendChild(pausedAv);
+          pausedBox.appendChild(pausedBadge);
+
           const lbl = document.createElement("span");
           lbl.className = "nb-call-grp-tile-name";
           lbl.textContent = memberName || "Member";
           tile.appendChild(vid);
+          tile.appendChild(pausedBox);
           tile.appendChild(lbl);
           groupVideoGridEl.appendChild(tile);
         }
+        tile.classList.toggle("is-paused", Boolean(groupPeerCamPaused.get(memberUid)));
         const vidEl = tile.querySelector("video");
         if (vidEl) {
           vidEl.srcObject = stream;
@@ -40041,10 +40841,15 @@
         if (iceRestartTimer) { clearTimeout(iceRestartTimer); iceRestartTimer = 0; }
         if (reconnectGraceTimer) { clearTimeout(reconnectGraceTimer); reconnectGraceTimer = 0; }
         prevStatsSample = null;
-        const conn = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 2, bundlePolicy: "max-bundle", rtcpMuxPolicy: "require" });
+        emaRttMs = 0;
+        emaLossPct = 0;
+        cleanUpgradeStreak = 0;
+        prevVideoFreezes = 0;
+        autoLastTier = isWeakNetworkNow() ? "low" : "mid";
+        const conn = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 4, bundlePolicy: "max-bundle", rtcpMuxPolicy: "require" });
         if (localStream) {
           const txStream = buildAntiEchoOutgoingStream(localStream);
-          const initAudioBps = isWeakNetworkNow() ? 14000 : 22000;
+          const initAudioBps = isWeakNetworkNow() ? 20000 : 36000;
           txStream.getAudioTracks().forEach((t) => {
             const sender = conn.addTrack(t, txStream);
             try {
@@ -40072,8 +40877,9 @@
                 if (caps && Array.isArray(caps.codecs) && caps.codecs.length > 0) {
                   const h264 = caps.codecs.filter((c) => /h264/i.test(c.mimeType));
                   const vp8 = caps.codecs.filter((c) => /vp8/i.test(c.mimeType));
-                  const rest = caps.codecs.filter((c) => !/h264|vp8/i.test(c.mimeType));
-                  const ordered = [...h264, ...vp8, ...rest];
+                  const vp9 = caps.codecs.filter((c) => /vp9/i.test(c.mimeType));
+                  const rest = caps.codecs.filter((c) => !/h264|vp8|vp9/i.test(c.mimeType));
+                  const ordered = [...h264, ...vp8, ...vp9, ...rest];
                   const vTrans = conn.getTransceivers().find((tr) => tr.sender && tr.sender.track && tr.sender.track.kind === "video");
                   if (vTrans && typeof vTrans.setCodecPreferences === "function" && ordered.length > 0) {
                     vTrans.setCodecPreferences(ordered);
@@ -40093,6 +40899,13 @@
           }
         };
         conn.ontrack = (ev) => {
+          try {
+            if (ev.receiver) {
+              const initDelay = isWeakNetworkNow() ? 0.11 : 0.055;
+              if ("playoutDelayHint" in ev.receiver) ev.receiver.playoutDelayHint = initDelay;
+              if ("jitterBufferTarget" in ev.receiver) ev.receiver.jitterBufferTarget = Math.round(initDelay * 1000);
+            }
+          } catch {}
           const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
           if (ev.track && ev.track.kind === "video") {
             attachRemoteVideo(stream);
@@ -40112,9 +40925,10 @@
             callState = "active";
             setNetSignalLevel(4);
             netDot.style.background = "#22c55e";
-            netText.textContent = callMode === "video" ? "Smooth Video · Live" : "HD Audio · Live";
+            netText.textContent = callMode === "video" ? "Clear Video · Live" : "Crystal HD · Live";
             startCallTimer();
             syncCallUi();
+            if (callMode === "video") broadcastCamPausedState();
           } else if (st === "disconnected") {
             setNetSignalLevel(1);
             netDot.style.background = "#f59e0b";
@@ -40127,7 +40941,7 @@
                 if (conn === pc && (conn.connectionState === "disconnected" || conn.connectionState === "failed")) {
                   triggerSeamlessIceRestart(conn);
                 }
-              }, 2200);
+              }, 1800);
             }
           } else if (st === "failed") {
             setNetSignalLevel(1);
@@ -40140,7 +40954,7 @@
                 if (conn === pc && conn.connectionState === "failed" && (callState === "active" || callState === "connecting")) {
                   leaveVoiceRoom(false, "Voice Room ended (connection lost).");
                 }
-              }, 7500);
+              }, 8500);
             }
           } else if (st === "closed") {
             if (callState === "active" || callState === "connecting") {
@@ -40159,22 +40973,25 @@
         }
       }
 
-      // ---- Mutual-Consent Local-Only Call Recording (Audio + Video · Zero DB / Zero Bandwidth) ----
+      // ---- Mutual-Consent Local-Only HD Call Recording (Audio + Video · Zero DB / Zero Bandwidth) ----
       let recVideoTimer = 0;
+      let recRafId = 0;
       let recCanvasStream = null;
 
       function pickRecMime(isVideoRec = false) {
         const list = isVideoRec
           ? [
+              "video/mp4;codecs=avc1.640028,mp4a.40.2",
+              "video/mp4;codecs=avc1.4D401F,mp4a.40.2",
+              "video/webm;codecs=vp9,opus",
+              "video/webm;codecs=h264,opus",
               "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
               "video/mp4;codecs=avc1,mp4a",
-              "video/webm;codecs=h264,opus",
               "video/webm;codecs=vp8,opus",
-              "video/webm;codecs=vp9,opus",
               "video/mp4",
               "video/webm"
             ]
-          : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+          : ["audio/webm;codecs=opus", "audio/mp4;codecs=mp4a.40.2", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
         for (const m of list) {
           try { if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) return m; } catch {}
         }
@@ -40189,7 +41006,7 @@
         const safePeer = String((peerInfo && (peerInfo.displayName || peerInfo.username)) || "Room")
           .replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 24);
         const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 16);
-        const prefix = isVideoRec ? "Niribili_VideoCall" : "Niribili_Call";
+        const prefix = isVideoRec ? "Niribili_VideoCall_HD" : "Niribili_Call";
         const filename = `${prefix}_${safePeer}_${stamp}.${ext}`;
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -40204,7 +41021,7 @@
         const sizeLabel = blob.size >= 1024 * 1024
           ? `${(blob.size / (1024 * 1024)).toFixed(1)} MB`
           : `${Math.max(1, Math.round(blob.size / 1024))} KB`;
-        showToast(`${isVideoRec ? "Video" : "Call"} recording saved (${sizeLabel} · Local Only)`);
+        showToast(`${isVideoRec ? "HD Video" : "Call"} recording saved (${sizeLabel} · Local Only)`);
       }
 
       function drawCoverVideo(ctx, vidEl, x, y, w, h, mirror = false) {
@@ -40229,6 +41046,86 @@
         }
         ctx.restore();
         return true;
+      }
+
+      function drawRemotePausedCanvasCard(ctx, w, h, peerLabel, avatarImg) {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#0b1930");
+        grad.addColorStop(0.55, "#060d1c");
+        grad.addColorStop(1, "#030712");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h * 0.44;
+        const r = Math.round(Math.min(w, h) * 0.14);
+
+        // Soft ambient glow ring
+        const glow = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 2.2);
+        glow.addColorStop(0, "rgba(56, 189, 248, 0.28)");
+        glow.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Avatar circle
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        if (avatarImg && avatarImg.complete && avatarImg.naturalWidth > 0) {
+          const s = Math.max((r * 2) / avatarImg.naturalWidth, (r * 2) / avatarImg.naturalHeight);
+          const dw = avatarImg.naturalWidth * s;
+          const dh = avatarImg.naturalHeight * s;
+          ctx.drawImage(avatarImg, cx - dw / 2, cy - dh / 2, dw, dh);
+        } else {
+          ctx.fillStyle = "#1e3a5f";
+          ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = `800 ${Math.round(r * 0.72)}px system-ui, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(peerLabel || "F").slice(0, 2).toUpperCase(), cx, cy);
+        }
+        ctx.restore();
+
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.75)";
+        ctx.lineWidth = Math.max(3, Math.round(r * 0.06));
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Name & Paused Pill
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 ${Math.round(Math.min(w, h) * 0.052)}px system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(String(peerLabel || "Friend"), cx, cy + r + Math.round(r * 0.34));
+
+        const pillW = Math.round(Math.min(w, h) * 0.32);
+        const pillH = Math.round(Math.min(w, h) * 0.068);
+        const pillX = cx - pillW / 2;
+        const pillY = cy + r + Math.round(r * 0.92);
+        const pr = pillH / 2;
+        ctx.fillStyle = "rgba(245, 158, 11, 0.24)";
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.72)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pillX + pr, pillY);
+        ctx.arcTo(pillX + pillW, pillY, pillX + pillW, pillY + pillH, pr);
+        ctx.arcTo(pillX + pillW, pillY + pillH, pillX, pillY + pillH, pr);
+        ctx.arcTo(pillX, pillY + pillH, pillX, pillY, pr);
+        ctx.arcTo(pillX, pillY, pillX + pillW, pillY, pr);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#fef3c7";
+        ctx.font = `800 ${Math.round(pillH * 0.46)}px system-ui, sans-serif`;
+        ctx.textBaseline = "middle";
+        ctx.fillText("CAMERA PAUSED", cx, pillY + pillH / 2);
       }
 
       let recPaused = false;
@@ -40268,12 +41165,12 @@
         recRamWarned = false;
         recStartTs = Date.now();
         const recordWithVideo = (callMode === "video") && !audioOnlyOverride;
-        recTimerEl.textContent = recordWithVideo ? "REC 0:00" : "AUD 0:00";
+        recTimerEl.textContent = recordWithVideo ? "REC HD 0:00" : "AUD 0:00";
         if (recTimerInt) clearInterval(recTimerInt);
         recTimerInt = setInterval(() => {
           if (!isRecActive) return;
           const activeMs = (recPaused && recPausedAt > 0 ? recPausedAt : Date.now()) - recStartTs - recPausedAccumMs;
-          const prefix = recPaused ? "PAUSED" : (recordWithVideo ? "REC" : "AUD");
+          const prefix = recPaused ? "PAUSED" : (recordWithVideo ? "REC HD" : "AUD");
           const sz = recTotalBytes > 0 ? ` · ${fmtRecSize(recTotalBytes)}` : "";
           recTimerEl.textContent = `${prefix} ${fmtSec(activeMs / 1000)}${sz}`;
         }, 1000);
@@ -40285,22 +41182,23 @@
             recAudioCtx = new AC();
             if (recAudioCtx.state === "suspended") recAudioCtx.resume().catch(() => {});
             const dest = recAudioCtx.createMediaStreamDestination();
+            // Warm studio recording chain: 80Hz sub-rumble filter + gentle mastering compressor
             const mixHpf = recAudioCtx.createBiquadFilter();
             mixHpf.type = "highpass";
-            mixHpf.frequency.value = 115;
+            mixHpf.frequency.value = 80;
             const mixComp = recAudioCtx.createDynamicsCompressor();
-            mixComp.threshold.value = -22;
-            mixComp.knee.value = 16;
-            mixComp.ratio.value = 3.8;
-            mixComp.attack.value = 0.005;
-            mixComp.release.value = 0.18;
+            mixComp.threshold.value = -20;
+            mixComp.knee.value = 18;
+            mixComp.ratio.value = 3.2;
+            mixComp.attack.value = 0.004;
+            mixComp.release.value = 0.16;
             mixHpf.connect(mixComp);
             mixComp.connect(dest);
 
             const localRecSrcStream = aecProcessedStream || localStream;
             if (localRecSrcStream && localRecSrcStream.getAudioTracks().length > 0) {
               const localGain = recAudioCtx.createGain();
-              localGain.gain.value = 0.96;
+              localGain.gain.value = 0.98;
               recAudioCtx.createMediaStreamSource(localRecSrcStream).connect(localGain);
               localGain.connect(mixHpf);
             }
@@ -40323,34 +41221,34 @@
 
             let streamToRecord = dest.stream;
             const lowRam = isLowRamDeviceCached;
-            let nativeRecBps = lowRam ? 780000 : 1800000;
+            let nativeRecBps = lowRam ? 1600000 : 4200000;
             if (recordWithVideo) {
               const isMinStart = miniPill && !miniPill.classList.contains("hidden");
               const probeRem = (isMinStart && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : remoteVideoEl;
               const probeLoc = (isMinStart && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : localVideoEl;
               const srcVid = (probeRem && probeRem.videoWidth > 0) ? probeRem : ((probeLoc && probeLoc.videoWidth > 0) ? probeLoc : null);
-              const maxRecEdge = lowRam ? 512 : 854;
-              const recFps = lowRam ? 13 : 20;
-              const recFrameGapMs = Math.round(1000 / recFps);
+              const targetLongEdge = lowRam ? 960 : 1280;
+              const recFps = lowRam ? 24 : 30;
+              const recFrameGapMs = 1000 / recFps;
 
-              let cw = lowRam ? 360 : 540;
-              let ch = lowRam ? 640 : 960;
+              let cw = lowRam ? 540 : 720;
+              let ch = lowRam ? 960 : 1280;
               if (!isGroupCall && srcVid && srcVid.videoWidth > 0 && srcVid.videoHeight > 0) {
-                cw = srcVid.videoWidth;
-                ch = srcVid.videoHeight;
-                const longEdge = Math.max(cw, ch);
-                if (longEdge > maxRecEdge) {
-                  const s = maxRecEdge / longEdge;
-                  cw = Math.round(cw * s);
-                  ch = Math.round(ch * s);
+                const ar = srcVid.videoWidth / srcVid.videoHeight;
+                if (ar >= 1) {
+                  cw = targetLongEdge;
+                  ch = Math.round(targetLongEdge / ar);
+                } else {
+                  ch = targetLongEdge;
+                  cw = Math.round(targetLongEdge * ar);
                 }
-                cw = Math.max(240, cw - (cw % 2));
-                ch = Math.max(240, ch - (ch % 2));
+                cw = Math.max(480, cw - (cw % 2));
+                ch = Math.max(480, ch - (ch % 2));
               }
               const pxCount = cw * ch;
               nativeRecBps = lowRam
-                ? (pxCount >= 200000 ? 850000 : 620000)
-                : (pxCount >= 420000 ? 2100000 : 1450000);
+                ? (pxCount >= 450000 ? 1850000 : 1450000)
+                : (pxCount >= 800000 ? 4500000 : 3200000);
 
               const canvas = document.createElement("canvas");
               canvas.width = cw;
@@ -40358,18 +41256,25 @@
               const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d");
               if (ctx) {
                 ctx.imageSmoothingEnabled = true;
-                if (!lowRam) {
-                  try { ctx.imageSmoothingQuality = "medium"; } catch {}
-                }
+                try { ctx.imageSmoothingQuality = "high"; } catch {}
+              }
+              const peerLabelForRec = (peerInfo && (peerInfo.nickname || peerInfo.displayName || peerInfo.username)) || "Friend";
+              let recAvatarImg = null;
+              if (peerInfo && peerInfo.photoURL) {
+                try {
+                  recAvatarImg = new Image();
+                  recAvatarImg.crossOrigin = "anonymous";
+                  recAvatarImg.src = peerInfo.photoURL;
+                } catch {}
               }
               const drawFrame = () => {
-                if (!ctx || document.hidden || recPaused) return;
+                if (!ctx || recPaused) return;
                 ctx.fillStyle = "#08121f";
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
                 // Group video call recording: composite all live group tiles cleanly!
                 const grpVids = (isGroupCall && groupVideoGridEl)
-                  ? Array.from(groupVideoGridEl.querySelectorAll("video")).filter((v) => v.videoWidth > 0 && v.videoHeight > 0)
+                  ? Array.from(groupVideoGridEl.querySelectorAll(".nb-call-grp-tile:not(.is-paused) video")).filter((v) => v.videoWidth > 0 && v.videoHeight > 0)
                   : [];
                 if (grpVids.length > 0) {
                   const cols = grpVids.length === 1 ? 1 : 2;
@@ -40387,19 +41292,41 @@
                 const isMin = miniPill && !miniPill.classList.contains("hidden");
                 const activeRemote = (isMin && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : remoteVideoEl;
                 const activeLocal = (isMin && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : localVideoEl;
-                const drewRemote = drawCoverVideo(ctx, activeRemote, 0, 0, canvas.width, canvas.height, false);
+                let drewRemote = false;
+                if (isRemoteCamPaused) {
+                  drawRemotePausedCanvasCard(ctx, canvas.width, canvas.height, peerLabelForRec, recAvatarImg);
+                  drewRemote = true;
+                } else {
+                  drewRemote = drawCoverVideo(ctx, activeRemote, 0, 0, canvas.width, canvas.height, false);
+                }
                 if (!drewRemote && activeLocal && !isCamPaused) {
                   drawCoverVideo(ctx, activeLocal, 0, 0, canvas.width, canvas.height, camFacingMode === "user");
-                } else if (drewRemote && activeLocal && !isCamPaused) {
-                  const pw = Math.round(Math.min(canvas.width, canvas.height) * 0.255);
-                  const ph = Math.round(pw * (146 / 104));
+                } else if (drewRemote && activeLocal && !isCamPaused && activeLocal.videoWidth > 0) {
+                  const pipFrac = Math.max(0.18, Math.min(0.36, (localPipWidth / 112) * 0.255));
+                  const pw = Math.round(Math.min(canvas.width, canvas.height) * pipFrac);
+                  const ph = Math.round(pw * LOCAL_PIP_ASPECT);
                   const padX = Math.round(canvas.width * 0.032);
                   const padY = Math.round(canvas.height * 0.032);
                   const rx = Math.max(0, Math.min(1, Number(localPipNormPos.rx) || 0));
                   const ry = Math.max(0, Math.min(1, Number(localPipNormPos.ry) || 0));
                   const px = Math.round(padX + rx * Math.max(0, canvas.width - pw - padX * 2));
                   const py = Math.round(padY + ry * Math.max(0, canvas.height - ph - padY * 2));
-                  const r = Math.max(8, Math.round(pw * 0.12));
+                  const r = Math.max(10, Math.round(pw * 0.13));
+                  ctx.save();
+                  ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+                  ctx.shadowBlur = Math.round(pw * 0.12);
+                  ctx.shadowOffsetY = Math.round(pw * 0.04);
+                  ctx.fillStyle = "#0f172a";
+                  ctx.beginPath();
+                  ctx.moveTo(px + r, py);
+                  ctx.arcTo(px + pw, py, px + pw, py + ph, r);
+                  ctx.arcTo(px + pw, py + ph, px, py + ph, r);
+                  ctx.arcTo(px, py + ph, px, py, r);
+                  ctx.arcTo(px, py, px + pw, py, r);
+                  ctx.closePath();
+                  ctx.fill();
+                  ctx.restore();
+
                   ctx.save();
                   ctx.beginPath();
                   ctx.moveTo(px + r, py);
@@ -40411,8 +41338,8 @@
                   ctx.clip();
                   drawCoverVideo(ctx, activeLocal, px, py, pw, ph, camFacingMode === "user");
                   ctx.restore();
-                  ctx.strokeStyle = "rgba(255,255,255,0.42)";
-                  ctx.lineWidth = Math.max(1.5, Math.round(pw * 0.016));
+                  ctx.strokeStyle = "rgba(255,255,255,0.48)";
+                  ctx.lineWidth = Math.max(2, Math.round(pw * 0.015));
                   ctx.beginPath();
                   ctx.moveTo(px + r, py);
                   ctx.arcTo(px + pw, py, px + pw, py + ph, r);
@@ -40423,21 +41350,18 @@
                   ctx.stroke();
                 }
               };
-              // Self-paced non-overlapping frame loop (prevents frame pile-up on 2GB-3GB RAM phones)
-              const tickRecFrame = () => {
-                if (!isRecActive) { recVideoTimer = 0; return; }
-                if (recPaused) {
-                  recVideoTimer = setTimeout(tickRecFrame, 250);
-                  return;
+              // Silky-smooth rAF-paced frame capture (steady 30fps / 24fps without setTimeout jitter!)
+              let lastDrawTs = 0;
+              const tickRecRaf = (nowTs) => {
+                if (!isRecActive) { recRafId = 0; return; }
+                if (!recPaused && !document.hidden && (nowTs - lastDrawTs) >= (recFrameGapMs - 2)) {
+                  lastDrawTs = nowTs;
+                  try { drawFrame(); } catch {}
                 }
-                const t0 = performance.now();
-                try { drawFrame(); } catch {}
-                const elapsed = performance.now() - t0;
-                const nextDelay = Math.max(24, recFrameGapMs - elapsed);
-                recVideoTimer = setTimeout(tickRecFrame, nextDelay);
+                recRafId = requestAnimationFrame(tickRecRaf);
               };
               drawFrame();
-              recVideoTimer = setTimeout(tickRecFrame, recFrameGapMs);
+              recRafId = requestAnimationFrame(tickRecRaf);
               recCanvasStream = canvas.captureStream(recFps);
               const tracks = [...recCanvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()];
               streamToRecord = new MediaStream(tracks);
@@ -40446,8 +41370,8 @@
             recChunks = [];
             recMime = pickRecMime(recordWithVideo) || (recordWithVideo ? "video/webm" : "audio/webm");
             const bitrateOnlyOpts = recordWithVideo
-              ? { videoBitsPerSecond: nativeRecBps, audioBitsPerSecond: lowRam ? 48000 : 80000 }
-              : { audioBitsPerSecond: lowRam ? 36000 : 64000 };
+              ? { videoBitsPerSecond: nativeRecBps, audioBitsPerSecond: lowRam ? 96000 : 128000 }
+              : { audioBitsPerSecond: lowRam ? 64000 : 128000 };
             const opts = recMime ? { ...bitrateOnlyOpts, mimeType: recMime } : { ...bitrateOnlyOpts };
             try {
               recMediaRecorder = new MediaRecorder(streamToRecord, opts);
@@ -40463,8 +41387,8 @@
               if (ev.data && ev.data.size > 0) {
                 recChunks.push(ev.data);
                 recTotalBytes += ev.data.size;
-                // Low-RAM safety warning at 60 MB (120 MB on normal phones) so memory never overflows
-                const warnLimit = lowRam ? 60 * 1024 * 1024 : 140 * 1024 * 1024;
+                // Safety memory notice at 95 MB (200 MB on normal devices)
+                const warnLimit = lowRam ? 95 * 1024 * 1024 : 200 * 1024 * 1024;
                 if (!recRamWarned && recTotalBytes >= warnLimit) {
                   recRamWarned = true;
                   showToast("Recording size is getting large — stop soon to save safely on this device.");
@@ -40472,6 +41396,7 @@
               }
             };
             recMediaRecorder.onstop = () => {
+              if (recRafId) { cancelAnimationFrame(recRafId); recRafId = 0; }
               if (recVideoTimer) { clearTimeout(recVideoTimer); clearInterval(recVideoTimer); recVideoTimer = 0; }
               if (recCanvasStream) {
                 try { recCanvasStream.getTracks().forEach((t) => t.stop()); } catch {}
@@ -40483,7 +41408,7 @@
               if (recAudioCtx) { try { recAudioCtx.close(); } catch {} recAudioCtx = null; }
               saveRecordedBlobToPhone(blob, recMime, recordWithVideo);
             };
-            recMediaRecorder.start(2500);
+            recMediaRecorder.start(1000);
           } catch (err) {
             console.warn("Local call rec error:", err);
             showToast("Could not start local recording on this browser.");
@@ -40494,7 +41419,7 @@
         syncCallUi();
         syncRecPauseUi();
         showToast(asInitiator
-          ? (recordWithVideo ? "Video recording started (smooth low-RAM · local only)." : "Audio recording started (ultra-light · local only).")
+          ? (recordWithVideo ? "HD Video recording started (local only)." : "Studio audio recording started (local only).")
           : "Call is being recorded (mutual consent).");
       }
 
@@ -40508,6 +41433,7 @@
         recPausedAccumMs = 0;
         if (recConsentTimer) { clearTimeout(recConsentTimer); recConsentTimer = 0; }
         if (recTimerInt) { clearInterval(recTimerInt); recTimerInt = 0; }
+        if (recRafId) { cancelAnimationFrame(recRafId); recRafId = 0; }
         if (recVideoTimer) { clearTimeout(recVideoTimer); clearInterval(recVideoTimer); recVideoTimer = 0; }
         if (recMediaRecorder && recMediaRecorder.state !== "inactive") {
           try { recMediaRecorder.stop(); } catch {}
@@ -40540,6 +41466,7 @@
         groupPeerStreams.clear();
         groupPeerIceQueues.clear();
         groupPeerNames.clear();
+        groupPeerCamPaused.clear();
         for (const ael of groupPeerAudioEls.values()) {
           try { ael.pause(); ael.srcObject = null; ael.remove(); } catch {}
         }
@@ -40622,18 +41549,29 @@
         if (memberName) groupPeerNames.set(memberUid, memberName);
         if (groupPeerPcs.has(memberUid)) return groupPeerPcs.get(memberUid);
 
-        const gpc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+        const gpc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 4, bundlePolicy: "max-bundle", rtcpMuxPolicy: "require" });
         groupPeerPcs.set(memberUid, gpc);
         if (!groupPeerIceQueues.has(memberUid)) groupPeerIceQueues.set(memberUid, []);
 
         const txStream = aecProcessedStream || localStream;
         if (txStream) {
+          const grpAudioBps = isWeakNetworkNow() ? 18000 : 30000;
           txStream.getAudioTracks().forEach((t) => {
-            gpc.addTrack(t, txStream);
+            const gs = gpc.addTrack(t, txStream);
+            try {
+              if (gs && typeof gs.getParameters === "function") {
+                const gp = gs.getParameters();
+                if (!gp.encodings || gp.encodings.length === 0) gp.encodings = [{}];
+                gp.encodings[0].maxBitrate = grpAudioBps;
+                try { gp.encodings[0].priority = "high"; gp.encodings[0].networkPriority = "high"; } catch {}
+                gs.setParameters(gp).catch(() => {});
+              }
+            } catch {}
           });
         }
         if (callMode === "video" && localStream) {
           localStream.getVideoTracks().forEach((vt) => {
+            try { if ("contentHint" in vt) vt.contentHint = "motion"; } catch {}
             const gvs = gpc.addTrack(vt, localStream);
             applyVideoSenderEncoding(gvs, true);
           });
@@ -40650,6 +41588,13 @@
         };
 
         gpc.ontrack = (ev) => {
+          try {
+            if (ev.receiver) {
+              const initDelay = isWeakNetworkNow() ? 0.12 : 0.06;
+              if ("playoutDelayHint" in ev.receiver) ev.receiver.playoutDelayHint = initDelay;
+              if ("jitterBufferTarget" in ev.receiver) ev.receiver.jitterBufferTarget = Math.round(initDelay * 1000);
+            }
+          } catch {}
           const stream = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
           if (ev.track && ev.track.kind === "video") {
             renderGroupVideoTile(memberUid, groupPeerNames.get(memberUid) || "Member", stream);
@@ -40676,6 +41621,9 @@
         };
 
         gpc.onconnectionstatechange = () => {
+          if (gpc.connectionState === "connected" && callMode === "video") {
+            sendCallSignal(memberUid, { type: "grp_call_cam_state", groupId: activeGroupId, paused: isCamPaused });
+          }
           if (gpc.connectionState === "failed" || gpc.connectionState === "closed") {
             removeGroupPeer(memberUid);
           } else {
@@ -40706,6 +41654,7 @@
         if (gpc) { try { gpc.close(); } catch {} groupPeerPcs.delete(memberUid); }
         groupPeerStreams.delete(memberUid);
         groupPeerIceQueues.delete(memberUid);
+        groupPeerCamPaused.delete(memberUid);
         const ael = groupPeerAudioEls.get(memberUid);
         if (ael) { try { ael.pause(); ael.srcObject = null; ael.remove(); } catch {} groupPeerAudioEls.delete(memberUid); }
         if (groupVideoGridEl) {
@@ -40735,6 +41684,8 @@
         const effectiveMode = requestedMode || (existingHasVid ? "video" : "audio");
         callMode = effectiveMode === "video" ? "video" : "audio";
         isCamPaused = false;
+        isRemoteCamPaused = false;
+        groupPeerCamPaused.clear();
         camFacingMode = "user";
         try {
           localStream = await getLocalMediaStream(callMode);
@@ -40805,6 +41756,7 @@
         const isJoiningExisting = Boolean(existingRoom && (Date.now() - existingRoom.openedAt) <= 30 * 60 * 1000);
         callMode = (requestedMode === "video" || (!requestedMode && isJoiningExisting && existingRoom.mode === "video")) ? "video" : "audio";
         isCamPaused = false;
+        isRemoteCamPaused = false;
         camFacingMode = "user";
 
         try {
@@ -40953,8 +41905,14 @@
         if (iceRestartTimer) { clearTimeout(iceRestartTimer); iceRestartTimer = 0; }
         if (reconnectGraceTimer) { clearTimeout(reconnectGraceTimer); reconnectGraceTimer = 0; }
         prevStatsSample = null;
+        emaRttMs = 0;
+        emaLossPct = 0;
+        cleanUpgradeStreak = 0;
+        prevVideoFreezes = 0;
         hudHidden = false;
         if (recMenu) recMenu.classList.add("hidden");
+        if (callFlashMenu) callFlashMenu.classList.add("hidden");
+        if (isHardwareTorchOn) setHardwareTorch(false);
         clearMyRoomPresence();
         if (callTimerInt) { clearInterval(callTimerInt); callTimerInt = 0; }
         if (isGroupCall) {
@@ -40996,7 +41954,7 @@
         if (miniLocalVideoEl) { miniLocalVideoEl.srcObject = null; miniLocalVideoEl.classList.add("hidden"); }
         lastMiniLocalTrackId = "";
         if (miniPill) miniPill.classList.remove("is-video-pip", "has-mini-remote-video");
-        overlay.classList.remove("is-video-mode", "has-remote-video", "is-hud-hidden");
+        overlay.classList.remove("is-video-mode", "has-remote-video", "is-hud-hidden", "is-remote-cam-paused");
         activeRoomId = "";
         peerUid = "";
         peerInfo = null;
@@ -41007,6 +41965,11 @@
         isBoosted = false;
         callMode = "audio";
         isCamPaused = false;
+        isRemoteCamPaused = false;
+        groupPeerCamPaused.clear();
+        callFlashTone = "off";
+        isHardwareTorchOn = false;
+        hasHardwareTorch = false;
         camFacingMode = "user";
         callState = "idle";
         window.__niribiliVoiceRecordingActive = false;
@@ -41038,6 +42001,11 @@
           }
           if (isGroupCall && activeGroupId === gid) removeGroupPeer(env.senderUid);
           syncVoiceRoomBarForChat(state.activeChatUid);
+          return;
+        }
+        if (type === "grp_call_cam_state" && env.groupId && isGroupCall && activeGroupId === env.groupId) {
+          groupPeerCamPaused.set(env.senderUid, Boolean(env.paused));
+          updateGroupTilePausedUi(env.senderUid);
           return;
         }
         if (type === "grp_call_offer" && env.groupId && env.sdp && isGroupCall && activeGroupId === env.groupId) {
@@ -41200,6 +42168,21 @@
         if (callState === "idle" || !peerUid || env.senderUid !== peerUid) return;
         if (env.callId && activeRoomId && env.callId !== activeRoomId) return;
 
+        if (type === "call_cam_state") {
+          const nextPaused = Boolean(env.paused);
+          const changed = nextPaused !== isRemoteCamPaused;
+          isRemoteCamPaused = nextPaused;
+          syncCallUi();
+          if (!isRemoteCamPaused && remoteVideoEl && remoteVideoEl.srcObject) {
+            remoteVideoEl.play().catch(() => {});
+          }
+          if (changed && callState === "active") {
+            const who = (peerInfo && (peerInfo.nickname || peerInfo.displayName)) || "Friend";
+            showToast(isRemoteCamPaused ? `${who} paused their camera` : `${who} resumed camera`);
+          }
+          return;
+        }
+
         if (type === "call_ice_restart_offer" && pc && env.sdp) {
           try {
             await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: env.sdp }));
@@ -41347,105 +42330,202 @@
           if (callMode !== "video" || !localStream) return;
           isCamPaused = !isCamPaused;
           localStream.getVideoTracks().forEach((vt) => { vt.enabled = !isCamPaused; });
+          if (isCamPaused && isHardwareTorchOn) setHardwareTorch(false);
+          broadcastCamPausedState();
           syncCallUi();
-          showToast(isCamPaused ? "Video paused" : "Video resumed");
+          showToast(isCamPaused ? "Camera paused" : "Camera resumed");
         });
       }
+      // ---- Completely Redesigned Zero-Lag Smooth Camera Switch (Cached DeviceId + Seamless Swap + 3D Flip) ----
       let isFlippingCam = false;
-      if (btnFlipCam) {
-        btnFlipCam.addEventListener("click", async (e) => {
-          e.stopPropagation();
-          if (callMode !== "video" || !localStream || isFlippingCam) return;
-          isFlippingCam = true;
-          const nextFacing = camFacingMode === "user" ? "environment" : "user";
-          const q = getVideoPreset();
-          const hdCfg = {
-            width: { ideal: q.width },
-            height: { ideal: q.height },
-            frameRate: { ideal: q.fps, max: q.fps }
-          };
+      async function switchCameraSmoothly() {
+        if (callMode !== "video" || !localStream || isFlippingCam) return;
+        isFlippingCam = true;
+        const nextFacing = camFacingMode === "user" ? "environment" : "user";
+        const q = getVideoPreset();
+        const weakNet = isWeakNetworkNow();
+        const capW = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 640 : q.width;
+        const capH = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 360 : q.height;
+        const capFps = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 22 : q.fps;
+        const hdCfg = {
+          width: { ideal: capW, max: Math.max(capW, q.width) },
+          height: { ideal: capH, max: Math.max(capH, q.height) },
+          frameRate: { ideal: capFps, max: q.fps }
+        };
+
+        // Instant visual feedback — smooth 3D flip & pill spin before hardware responds
+        if (localPipEl) localPipEl.classList.add("is-flipping");
+        if (btnFlipCam) btnFlipCam.classList.add("is-switching");
+        if (isHardwareTorchOn) {
+          await setHardwareTorch(false);
+        }
+
+        const oldTracks = localStream.getVideoTracks();
+        const currentDevId = (oldTracks[0] && oldTracks[0].getSettings) ? (oldTracks[0].getSettings().deviceId || "") : "";
+        let targetDevId = nextFacing === "environment" ? cameraDeviceCache.backId : cameraDeviceCache.frontId;
+        if (targetDevId && targetDevId === currentDevId && cameraDeviceCache.list.length > 1) {
+          const idx = cameraDeviceCache.list.findIndex((d) => d.deviceId === currentDevId);
+          targetDevId = cameraDeviceCache.list[(idx + 1) % cameraDeviceCache.list.length].deviceId;
+        }
+
+        const buildConstraint = (useDevId, exactFacing) => {
+          if (useDevId && targetDevId && targetDevId !== currentDevId) {
+            return { video: { deviceId: { exact: targetDevId }, ...hdCfg } };
+          }
+          return { video: { facingMode: exactFacing ? { exact: nextFacing } : { ideal: nextFacing }, ...hdCfg } };
+        };
+
+        let newCam = null;
+        let releasedOld = false;
+        const releaseOldTracks = async () => {
+          if (releasedOld) return;
+          releasedOld = true;
+          oldTracks.forEach((ot) => {
+            localStream.removeTrack(ot);
+            try { ot.stop(); } catch {}
+          });
+          await new Promise((r) => setTimeout(r, 32));
+        };
+
+        try {
+          // Fast Path A: Seamless live swap WITHOUT dropping old track first (0ms black frame on iOS / Desktop / dual-pipeline Android!)
           try {
-            const oldTracks = localStream.getVideoTracks();
-            const currentDevId = (oldTracks[0] && oldTracks[0].getSettings) ? (oldTracks[0].getSettings().deviceId || "") : "";
-            let videoDevices = [];
-            try {
-              const allDevs = await navigator.mediaDevices.enumerateDevices();
-              videoDevices = allDevs.filter((d) => d.kind === "videoinput" && d.deviceId);
-            } catch {}
+            const candidate = await navigator.mediaDevices.getUserMedia(
+              targetDevId && targetDevId !== currentDevId ? buildConstraint(true, false) : buildConstraint(false, true)
+            );
+            const cTrack = candidate.getVideoTracks()[0];
+            const cId = (cTrack && cTrack.getSettings) ? (cTrack.getSettings().deviceId || "") : "";
+            if (cTrack && (!currentDevId || cId !== currentDevId)) {
+              newCam = candidate;
+            } else if (candidate) {
+              candidate.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+            }
+          } catch {}
 
-            // CRITICAL for Android Chrome: release current camera hardware FIRST before opening the other lens
-            oldTracks.forEach((ot) => {
-              localStream.removeTrack(ot);
-              try { ot.stop(); } catch {}
-            });
-            await new Promise((r) => setTimeout(r, 140));
-
-            let newCam = null;
-            // Tier 1: exact facingMode with HD constraints
-            try {
-              newCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: nextFacing }, ...hdCfg } });
-            } catch {}
-            // Tier 2: ideal facingMode
-            if (!newCam) {
+          // Fast Path B: Single-camera lock fallback (Android Chrome) — ultra-short 32ms release + direct cached deviceId
+          if (!newCam) {
+            await releaseOldTracks();
+            if (!cameraDeviceCache.warmed) await warmCameraDeviceCache(true);
+            if (!targetDevId || targetDevId === currentDevId) {
+              const vids = cameraDeviceCache.list;
+              if (vids.length > 1) {
+                const curIdx = vids.findIndex((d) => d.deviceId === currentDevId);
+                const picked = vids.find((d) =>
+                  d.deviceId !== currentDevId &&
+                  (nextFacing === "environment" ? /back|rear|environment/i.test(d.label || "") : /front|user|selfie/i.test(d.label || ""))
+                ) || vids[(curIdx + 1) % vids.length];
+                if (picked) targetDevId = picked.deviceId;
+              }
+            }
+            const tries = [];
+            if (targetDevId && targetDevId !== currentDevId) {
+              tries.push({ video: { deviceId: { exact: targetDevId }, ...hdCfg } });
+              tries.push({ video: { deviceId: { exact: targetDevId } } });
+            }
+            tries.push({ video: { facingMode: { exact: nextFacing }, ...hdCfg } });
+            tries.push({ video: { facingMode: { ideal: nextFacing }, ...hdCfg } });
+            for (const c of tries) {
               try {
-                newCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: nextFacing }, ...hdCfg } });
+                const cand = await navigator.mediaDevices.getUserMedia(c);
+                const ct = cand.getVideoTracks()[0];
+                const cid = (ct && ct.getSettings) ? (ct.getSettings().deviceId || "") : "";
+                if (ct && (!currentDevId || cid !== currentDevId || tries.length === 1)) {
+                  newCam = cand;
+                  break;
+                }
+                cand.getTracks().forEach((t) => { try { t.stop(); } catch {} });
               } catch {}
             }
-            // Tier 3: explicit next deviceId fallback (fixes multi-lens Android phones that ignore facingMode)
-            const pickedId = newCam && newCam.getVideoTracks()[0] && newCam.getVideoTracks()[0].getSettings
-              ? newCam.getVideoTracks()[0].getSettings().deviceId : "";
-            if ((!newCam || (currentDevId && pickedId === currentDevId)) && videoDevices.length > 1) {
-              if (newCam) { try { newCam.getTracks().forEach((t) => t.stop()); } catch {} newCam = null; }
-              const curIdx = videoDevices.findIndex((d) => d.deviceId === currentDevId);
-              const targetDev = videoDevices.find((d) =>
-                d.deviceId !== currentDevId &&
-                (nextFacing === "environment" ? /back|rear|environment/i.test(d.label || "") : /front|user|selfie/i.test(d.label || ""))
-              ) || videoDevices[(curIdx + 1) % videoDevices.length];
-              if (targetDev) {
-                try {
-                  newCam = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: targetDev.deviceId }, ...hdCfg } });
-                } catch {
-                  newCam = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: targetDev.deviceId } } });
-                }
-              }
-            }
-            // Safety restore if switch failed completely
-            if (!newCam) {
-              newCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: camFacingMode } } });
-              showToast("Could not switch camera on this device.");
-            } else {
-              camFacingMode = nextFacing;
-            }
-            const newTrack = newCam.getVideoTracks()[0];
-            if (newTrack) {
-              newTrack.enabled = !isCamPaused;
-              localStream.addTrack(newTrack);
-              attachLocalVideoPreview(localStream);
-              if (pc) {
-                const vs = pc.getSenders().find((s) => (s.track && s.track.kind === "video") || (s.dtmf === null && !s.track));
-                if (vs) {
-                  await vs.replaceTrack(newTrack).catch(() => {});
-                  applyVideoSenderEncoding(vs, false);
-                }
-              }
-              for (const gpc of groupPeerPcs.values()) {
-                const gvs = gpc.getSenders().find((s) => s.track && s.track.kind === "video");
-                if (gvs) await gvs.replaceTrack(newTrack).catch(() => {});
-              }
-            }
-            syncCallUi();
-          } catch {
-            showToast("Could not switch camera on this device.");
-          } finally {
-            isFlippingCam = false;
           }
+
+          // Safety restore if device has only 1 camera
+          if (!newCam) {
+            if (releasedOld) {
+              newCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: camFacingMode } } }).catch(() => null);
+            }
+            showToast("Only one camera available on this device.");
+          } else {
+            camFacingMode = nextFacing;
+            // Remember resolved deviceId for instant future flips!
+            const nt = newCam.getVideoTracks()[0];
+            const nId = (nt && nt.getSettings) ? (nt.getSettings().deviceId || "") : "";
+            if (nId) {
+              if (camFacingMode === "environment") cameraDeviceCache.backId = nId;
+              else cameraDeviceCache.frontId = nId;
+            }
+            if (!releasedOld) {
+              oldTracks.forEach((ot) => {
+                localStream.removeTrack(ot);
+                try { ot.stop(); } catch {}
+              });
+            }
+          }
+
+          const newTrack = newCam ? newCam.getVideoTracks()[0] : null;
+          if (newTrack) {
+            newTrack.enabled = !isCamPaused;
+            try { if ("contentHint" in newTrack) newTrack.contentHint = "motion"; } catch {}
+            localStream.addTrack(newTrack);
+            attachLocalVideoPreview(localStream);
+
+            // Replace track on all active RTCPeerConnections in parallel for zero stall
+            const swaps = [];
+            if (pc) {
+              const vs = pc.getSenders().find((s) => (s.track && s.track.kind === "video") || (s.dtmf === null && !s.track));
+              if (vs) {
+                swaps.push(vs.replaceTrack(newTrack).then(() => applyVideoSenderEncoding(vs, false)).catch(() => {}));
+              }
+            }
+            for (const gpc of groupPeerPcs.values()) {
+              const gvs = gpc.getSenders().find((s) => s.track && s.track.kind === "video");
+              if (gvs) {
+                swaps.push(gvs.replaceTrack(newTrack).then(() => applyVideoSenderEncoding(gvs, true)).catch(() => {}));
+              }
+            }
+            await Promise.all(swaps);
+          }
+
+          // Smoothly complete 3D flip right as the first frame decodes
+          await new Promise((resolve) => {
+            let done = false;
+            const finish = () => { if (!done) { done = true; resolve(); } };
+            if (localVideoEl) {
+              localVideoEl.addEventListener("loadeddata", finish, { once: true });
+            }
+            setTimeout(finish, 180);
+          });
+          syncCallUi();
+        } catch {
+          showToast("Could not switch camera on this device.");
+        } finally {
+          if (localPipEl) localPipEl.classList.remove("is-flipping");
+          if (btnFlipCam) setTimeout(() => btnFlipCam.classList.remove("is-switching"), 160);
+          isFlippingCam = false;
+        }
+      }
+      if (btnFlipCam) {
+        btnFlipCam.addEventListener("click", (e) => {
+          e.stopPropagation();
+          switchCameraSmoothly();
         });
       }
-      // Freely draggable self-camera PiP (position syncs live into video call recording!)
+
+      // ---- Freely Draggable & Resizable Self-Camera PiP (Drag Corner + Pinch + S/M/L Cycle) ----
       if (localPipEl) {
+        let pipSizeTagTimer = 0;
+        const getPipSizeBounds = () => {
+          const minW = 74;
+          const maxW = Math.max(132, Math.min(220, Math.round(window.innerWidth * 0.54)));
+          return { minW, maxW };
+        };
+        const getPipPresetLabel = (w) => {
+          if (w <= 96) return { key: "S", name: "Small" };
+          if (w <= 136) return { key: "M", name: "Medium" };
+          return { key: "L", name: "Large" };
+        };
         const getLocalPipBounds = () => {
-          const w = localPipEl.offsetWidth || 104;
-          const h = localPipEl.offsetHeight || 146;
+          const w = localPipEl.offsetWidth || localPipWidth || 112;
+          const h = localPipEl.offsetHeight || Math.round(w * LOCAL_PIP_ASPECT);
           const minX = 10;
           const maxX = Math.max(minX, window.innerWidth - w - 10);
           const minY = 66;
@@ -41468,7 +42548,33 @@
             try { localStorage.setItem(LOCAL_PIP_POS_KEY, JSON.stringify(localPipNormPos)); } catch {}
           }
         };
+        const applyLocalPipSize = (nextW, persist = false, flashTag = false) => {
+          const { minW, maxW } = getPipSizeBounds();
+          const cw = Math.round(Math.min(maxW, Math.max(minW, Number(nextW) || 112)));
+          const ch = Math.round(cw * LOCAL_PIP_ASPECT);
+          localPipWidth = cw;
+          localPipEl.style.setProperty("--nb-pip-w", `${cw}px`);
+          localPipEl.style.setProperty("--nb-pip-h", `${ch}px`);
+          localPipEl.style.borderRadius = `${Math.max(14, Math.min(24, Math.round(cw * 0.175)))}px`;
+          const info = getPipPresetLabel(cw);
+          if (pipSizeLbl) pipSizeLbl.textContent = info.key;
+          if (pipSizeTag) pipSizeTag.textContent = `${info.name}`;
+          if (flashTag) {
+            localPipEl.classList.add("show-size-tag");
+            clearTimeout(pipSizeTagTimer);
+            pipSizeTagTimer = setTimeout(() => localPipEl.classList.remove("show-size-tag"), 850);
+          }
+          if (persist) {
+            try { localStorage.setItem(LOCAL_PIP_SIZE_KEY, String(cw)); } catch {}
+          }
+          // Re-clamp position so enlarging never pushes the PiP outside the screen
+          const rect = localPipEl.getBoundingClientRect();
+          if (rect.width > 0) {
+            applyLocalPipPos(rect.left, rect.top, false);
+          }
+        };
         const restoreLocalPipPos = () => {
+          applyLocalPipSize(localPipWidth, false, false);
           const b = getLocalPipBounds();
           let saved = null;
           try { saved = JSON.parse(localStorage.getItem(LOCAL_PIP_POS_KEY) || "null"); } catch {}
@@ -41483,16 +42589,90 @@
         restoreLocalPipPos();
         window.addEventListener("resize", () => {
           if (!localPipEl.classList.contains("hidden")) {
+            applyLocalPipSize(localPipWidth, false, false);
             const b = getLocalPipBounds();
             const x = b.minX + localPipNormPos.rx * (b.maxX - b.minX);
             const y = b.minY + localPipNormPos.ry * (b.maxY - b.minY);
             applyLocalPipPos(x, y, false);
           }
         });
+
+        // 1-tap S / M / L Size Preset Cycle Button
+        if (btnPipSize) {
+          btnPipSize.addEventListener("pointerdown", (e) => e.stopPropagation());
+          btnPipSize.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const cur = getPipPresetLabel(localPipWidth).key;
+            const nextPreset = cur === "S" ? LOCAL_PIP_PRESETS[1] : (cur === "M" ? LOCAL_PIP_PRESETS[2] : LOCAL_PIP_PRESETS[0]);
+            applyLocalPipSize(nextPreset.w, true, true);
+            const b = getLocalPipBounds();
+            const x = b.minX + localPipNormPos.rx * (b.maxX - b.minX);
+            const y = b.minY + localPipNormPos.ry * (b.maxY - b.minY);
+            applyLocalPipPos(x, y, true);
+          });
+        }
+
+        // Smooth Corner Drag-to-Resize Handle
+        if (pipResizeHandle) {
+          let rszActive = false, rszPtrId = null, rszStartX = 0, rszStartY = 0, rszOrigW = 112;
+          pipResizeHandle.addEventListener("pointerdown", (e) => {
+            e.stopPropagation();
+            if (e.button !== undefined && e.button !== 0) return;
+            rszActive = true;
+            rszPtrId = e.pointerId;
+            rszStartX = e.clientX;
+            rszStartY = e.clientY;
+            rszOrigW = localPipEl.offsetWidth || localPipWidth || 112;
+            localPipEl.classList.add("is-resizing");
+            try { pipResizeHandle.setPointerCapture(e.pointerId); } catch {}
+          });
+          pipResizeHandle.addEventListener("pointermove", (e) => {
+            if (!rszActive || e.pointerId !== rszPtrId) return;
+            e.stopPropagation();
+            const dx = e.clientX - rszStartX;
+            const dy = (e.clientY - rszStartY) / LOCAL_PIP_ASPECT;
+            const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+            applyLocalPipSize(rszOrigW + delta, false, false);
+          });
+          const endPipResize = (e) => {
+            if (!rszActive || (e && rszPtrId !== null && e.pointerId !== rszPtrId)) return;
+            if (e) e.stopPropagation();
+            rszActive = false;
+            rszPtrId = null;
+            localPipEl.classList.remove("is-resizing");
+            try { if (e) pipResizeHandle.releasePointerCapture(e.pointerId); } catch {}
+            applyLocalPipSize(localPipWidth, true, true);
+            const rect = localPipEl.getBoundingClientRect();
+            applyLocalPipPos(rect.left, rect.top, true);
+          };
+          pipResizeHandle.addEventListener("pointerup", endPipResize);
+          pipResizeHandle.addEventListener("pointercancel", endPipResize);
+          pipResizeHandle.addEventListener("click", (e) => e.stopPropagation());
+        }
+
+        // Single-finger Drag + Two-finger Pinch-to-Resize directly on Local PiP
         let pipDrag = false, pipPtrId = null, pipStartX = 0, pipStartY = 0, pipOrigL = 0, pipOrigT = 0;
+        const activePipPointers = new Map();
+        let pinchStartDist = 0, pinchOrigW = 112;
+
         localPipEl.addEventListener("pointerdown", (e) => {
           if (e.button !== undefined && e.button !== 0) return;
-          if (btnFlipCam && (e.target === btnFlipCam || btnFlipCam.contains(e.target))) return;
+          if (
+            (btnPipSize && (e.target === btnPipSize || btnPipSize.contains(e.target))) ||
+            (pipResizeHandle && (e.target === pipResizeHandle || pipResizeHandle.contains(e.target)))
+          ) return;
+          activePipPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (activePipPointers.size === 2) {
+            pipDrag = false;
+            pipPtrId = null;
+            localPipEl.classList.remove("is-dragging");
+            localPipEl.classList.add("is-resizing");
+            const pts = Array.from(activePipPointers.values());
+            pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+            pinchOrigW = localPipEl.offsetWidth || localPipWidth || 112;
+            try { localPipEl.setPointerCapture(e.pointerId); } catch {}
+            return;
+          }
           pipDrag = true;
           pipPtrId = e.pointerId;
           const rect = localPipEl.getBoundingClientRect();
@@ -41504,10 +42684,27 @@
           try { localPipEl.setPointerCapture(e.pointerId); } catch {}
         });
         localPipEl.addEventListener("pointermove", (e) => {
+          if (activePipPointers.has(e.pointerId)) {
+            activePipPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          }
+          if (activePipPointers.size === 2 && pinchStartDist > 0) {
+            const pts = Array.from(activePipPointers.values());
+            const curDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            applyLocalPipSize(pinchOrigW * (curDist / pinchStartDist), false, false);
+            return;
+          }
           if (!pipDrag || e.pointerId !== pipPtrId) return;
           applyLocalPipPos(pipOrigL + (e.clientX - pipStartX), pipOrigT + (e.clientY - pipStartY), false);
         });
         const endPipDrag = (e) => {
+          if (e) activePipPointers.delete(e.pointerId);
+          if (pinchStartDist > 0 && activePipPointers.size < 2) {
+            pinchStartDist = 0;
+            localPipEl.classList.remove("is-resizing");
+            applyLocalPipSize(localPipWidth, true, true);
+            const rect = localPipEl.getBoundingClientRect();
+            applyLocalPipPos(rect.left, rect.top, true);
+          }
           if (!pipDrag || (e && pipPtrId !== null && e.pointerId !== pipPtrId)) return;
           pipDrag = false;
           pipPtrId = null;
@@ -41530,13 +42727,16 @@
         const activeRemote = (isMin && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : remoteVideoEl;
         const activeLocal = (isMin && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : localVideoEl;
         const groupVids = (isGroupCall && groupVideoGridEl)
-          ? Array.from(groupVideoGridEl.querySelectorAll("video")).filter((v) => v.videoWidth > 0 && v.videoHeight > 0)
+          ? Array.from(groupVideoGridEl.querySelectorAll(".nb-call-grp-tile:not(.is-paused) video")).filter((v) => v.videoWidth > 0 && v.videoHeight > 0)
           : [];
 
         let cw = 0, ch = 0;
         if (groupVids.length > 0) {
           cw = 720;
           ch = 960;
+        } else if (isRemoteCamPaused) {
+          cw = 720;
+          ch = 1280;
         } else {
           const primaryVid = (activeRemote && activeRemote.videoWidth > 0) ? activeRemote
             : ((activeLocal && !isCamPaused && activeLocal.videoWidth > 0) ? activeLocal : null);
@@ -41547,8 +42747,8 @@
           cw = primaryVid.videoWidth;
           ch = primaryVid.videoHeight;
           const longEdge = Math.max(cw, ch);
-          if (longEdge > 1080) {
-            const s = 1080 / longEdge;
+          if (longEdge > 1280) {
+            const s = 1280 / longEdge;
             cw = Math.round(cw * s);
             ch = Math.round(ch * s);
           }
@@ -41560,6 +42760,7 @@
         const ctx = canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d");
         if (!ctx) return;
         ctx.imageSmoothingEnabled = true;
+        try { ctx.imageSmoothingQuality = "high"; } catch {}
         ctx.fillStyle = "#08121f";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -41574,19 +42775,27 @@
             drawCoverVideo(ctx, v, col * cellW, row * cellH, cellW, cellH, false);
           });
         } else {
-          const drewRemote = drawCoverVideo(ctx, activeRemote, 0, 0, canvas.width, canvas.height, false);
+          let drewRemote = false;
+          if (isRemoteCamPaused) {
+            const peerLabel = (peerInfo && (peerInfo.nickname || peerInfo.displayName || peerInfo.username)) || "Friend";
+            drawRemotePausedCanvasCard(ctx, canvas.width, canvas.height, peerLabel, null);
+            drewRemote = true;
+          } else {
+            drewRemote = drawCoverVideo(ctx, activeRemote, 0, 0, canvas.width, canvas.height, false);
+          }
           if (!drewRemote && activeLocal && !isCamPaused) {
             drawCoverVideo(ctx, activeLocal, 0, 0, canvas.width, canvas.height, camFacingMode === "user");
           } else if (drewRemote && activeLocal && !isCamPaused && activeLocal.videoWidth > 0) {
-            const pw = Math.round(Math.min(canvas.width, canvas.height) * 0.255);
-            const ph = Math.round(pw * (146 / 104));
+            const pipFrac = Math.max(0.18, Math.min(0.36, (localPipWidth / 112) * 0.255));
+            const pw = Math.round(Math.min(canvas.width, canvas.height) * pipFrac);
+            const ph = Math.round(pw * LOCAL_PIP_ASPECT);
             const padX = Math.round(canvas.width * 0.032);
             const padY = Math.round(canvas.height * 0.032);
             const rx = Math.max(0, Math.min(1, Number(localPipNormPos.rx) || 0));
             const ry = Math.max(0, Math.min(1, Number(localPipNormPos.ry) || 0));
             const px = Math.round(padX + rx * Math.max(0, canvas.width - pw - padX * 2));
             const py = Math.round(padY + ry * Math.max(0, canvas.height - ph - padY * 2));
-            const r = Math.max(10, Math.round(pw * 0.12));
+            const r = Math.max(10, Math.round(pw * 0.13));
             ctx.save();
             ctx.beginPath();
             ctx.moveTo(px + r, py);
@@ -41614,7 +42823,7 @@
         // Synchronous JPEG save inside click gesture (guaranteed Android Chrome download, ~15ms fast, 0 freeze)
         let blobUrl = "";
         try {
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.93);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
           const binStr = atob(dataUrl.split(",")[1]);
           const bytes = new Uint8Array(binStr.length);
           for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
@@ -41650,16 +42859,70 @@
           captureCleanCallSnapshot();
         });
       }
-      if (btnCallFlash) {
+      // ---- Pro Studio Flash Popover & Real Rear LED Torch ----
+      if (btnCallFlash && callFlashMenu) {
         btnCallFlash.addEventListener("click", (e) => {
           e.stopPropagation();
-          callFlashIdx = (callFlashIdx + 1) % CALL_FLASH_MODES.length;
-          syncCallFlashUi();
+          if (callQualityMenu) callQualityMenu.classList.add("hidden");
+          callFlashMenu.classList.toggle("hidden");
+        });
+        callFlashMenu.addEventListener("click", (e) => e.stopPropagation());
+        callFlashMenu.querySelectorAll("[data-flash-tone]").forEach((toneBtn) => {
+          toneBtn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            const toneKey = toneBtn.getAttribute("data-flash-tone") || "off";
+            if (isHardwareTorchOn && toneKey !== "off") {
+              await setHardwareTorch(false);
+            }
+            callFlashTone = CALL_FLASH_TONES[toneKey] ? toneKey : "off";
+            syncCallFlashUi();
+          });
+        });
+        if (callFlashRange) {
+          callFlashRange.addEventListener("input", (e) => {
+            e.stopPropagation();
+            callFlashBrightness = Math.max(35, Math.min(100, Number(callFlashRange.value) || 85));
+            if (callFlashTone === "off" && !isHardwareTorchOn) {
+              callFlashTone = "warm";
+            }
+            persistFlashPref();
+            syncCallFlashUi();
+          });
+        }
+        if (btnCallTorch) {
+          btnCallTorch.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            if (isCamPaused) {
+              showToast("Resume camera first to use Rear LED Torch.");
+              return;
+            }
+            if (!hasHardwareTorch) {
+              const vt = localStream ? localStream.getVideoTracks()[0] : null;
+              checkTrackTorchSupport(vt);
+            }
+            const nextState = !isHardwareTorchOn;
+            const ok = await setHardwareTorch(nextState);
+            if (!ok && nextState) {
+              showToast("Hardware LED torch not supported on this lens/browser — using Studio Screen Light.");
+              callFlashTone = "max";
+              syncCallFlashUi();
+            } else {
+              if (nextState) callFlashTone = "off";
+              syncCallFlashUi();
+              showToast(nextState ? "Rear LED Torch ON" : "Rear LED Torch OFF");
+            }
+          });
+        }
+        document.addEventListener("pointerdown", (e) => {
+          if (callFlashMenu.classList.contains("hidden")) return;
+          if (callFlashMenu.contains(e.target) || btnCallFlash.contains(e.target)) return;
+          callFlashMenu.classList.add("hidden");
         });
       }
       if (btnCallQuality && callQualityMenu) {
         btnCallQuality.addEventListener("click", (e) => {
           e.stopPropagation();
+          if (callFlashMenu) callFlashMenu.classList.add("hidden");
           callQualityMenu.classList.toggle("hidden");
         });
         callQualityMenu.querySelectorAll("[data-vid-q]").forEach((optBtn) => {
@@ -42047,7 +43310,7 @@
       // Cinema Mode: tap remote video / background in video call to cleanly toggle HUD
       if (overlay) {
         overlay.addEventListener("click", (e) => {
-          if (callMode !== "video" || callState !== "active") return;
+          if (callMode !== "video" || callState !== "active" || isRemoteCamPaused) return;
           const t = e.target;
           if (!t) return;
           if (
@@ -42070,7 +43333,7 @@
           const now = Date.now();
           if (now - lastPipTapTs < 340) {
             lastPipTapTs = 0;
-            if (btnFlipCam) btnFlipCam.click();
+            switchCameraSmoothly();
           } else {
             lastPipTapTs = now;
           }
