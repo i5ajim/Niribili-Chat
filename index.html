@@ -133,6 +133,8 @@
       border: none;
       background: none;
       color: inherit;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
 
     input, textarea {
@@ -607,6 +609,9 @@
     .chat-list {
       flex: 1;
       overflow-y: auto;
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
+      contain: layout style;
       padding: 8px;
       display: flex;
       flex-direction: column;
@@ -641,6 +646,9 @@
       display: flex;
       align-items: center;
       border-radius: var(--radius-md);
+      contain: layout style;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 66px;
       transition: background var(--transition-fast);
     }
     .chat-card-row:hover {
@@ -2660,6 +2668,7 @@
       width: 100%;
       margin-top: 6px;
       overflow: visible;
+      contain: layout style;
     }
     .msg-row.grouped {
       margin-top: 1px;
@@ -10523,8 +10532,6 @@
         radial-gradient(circle at 20% 18%, rgba(99, 102, 241, 0.34), transparent 52%),
         radial-gradient(circle at 82% 76%, rgba(14, 165, 233, 0.22), transparent 54%),
         linear-gradient(180deg, #0b1020 0%, #070a14 100%);
-      backdrop-filter: blur(28px) saturate(1.3);
-      -webkit-backdrop-filter: blur(28px) saturate(1.3);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -10532,8 +10539,9 @@
       padding: max(22px, env(safe-area-inset-top)) 20px max(30px, env(safe-area-inset-bottom));
       color: #f8fafc;
       overflow: hidden;
+      contain: layout style;
       transition: background 0.45s ease;
-      animation: nbCallFadeIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: nbCallFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .nb-call-overlay.is-live {
       background:
@@ -11034,7 +11042,10 @@
     .nb-call-overlay.is-video-mode .nb-call-net-pill,
     .nb-call-overlay.is-video-mode .nb-call-min-btn,
     .nb-call-overlay.is-video-mode .nb-call-quality-btn,
-    .nb-call-overlay.is-video-mode .nb-call-flip-btn {
+    .nb-call-overlay.is-video-mode .nb-call-flip-btn,
+    .nb-call-overlay.is-video-mode .nb-call-status-row,
+    .nb-call-overlay.is-video-mode .nb-call-grp-tile-name,
+    .nb-call-overlay.is-video-mode .nb-call-remote-paused-badge {
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
       background: rgba(15, 23, 42, 0.78);
@@ -11053,6 +11064,7 @@
       transform: scaleX(-1) translateZ(0);
     }
     .nb-call-remote-video.is-flipping {
+      will-change: filter, opacity;
       filter: blur(8px) brightness(1.06);
       opacity: 0.55;
     }
@@ -11088,6 +11100,7 @@
       -webkit-user-select: none;
       -webkit-touch-callout: none;
       perspective: 720px;
+      contain: layout style paint;
       transition: box-shadow 0.16s ease, border-color 0.16s ease, transform 0.14s ease, width 0.22s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.2s ease;
     }
     .nb-call-local-pip.is-dragging {
@@ -11109,18 +11122,19 @@
       transform: scaleX(-1) translateZ(0);
       display: block;
       transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, opacity 0.18s ease;
-      will-change: transform, filter, opacity;
     }
     .nb-call-local-pip.is-back-cam .nb-call-local-video,
     .nb-call-local-pip.is-showing-remote .nb-call-local-video {
       transform: translateZ(0);
     }
     .nb-call-local-pip.is-flipping:not(.is-showing-remote) .nb-call-local-video {
+      will-change: transform, filter, opacity;
       transform: scaleX(-1) rotateY(72deg) scale(0.92);
       filter: blur(8px) brightness(1.08);
       opacity: 0.48;
     }
     .nb-call-local-pip.is-back-cam.is-flipping:not(.is-showing-remote) .nb-call-local-video {
+      will-change: transform, filter, opacity;
       transform: rotateY(-72deg) scale(0.92);
       filter: blur(8px) brightness(1.08);
       opacity: 0.48;
@@ -18037,15 +18051,29 @@
     }
 
     function setAvatar(el, userObj) {
+      if (!el) return;
+      const uid = (userObj && userObj.uid) ? String(userObj.uid) : "";
+      const photo = (userObj && userObj.photoURL) ? String(userObj.photoURL) : "";
+      const isGrp = Boolean(userObj && (userObj.isGroup || uid.startsWith("grp_")));
+      const grpSig = (isGrp && !photo && Array.isArray(userObj.groupMembers))
+        ? userObj.groupMembers.slice(0, 3).map((m) => `${m.uid || ""}:${m.photoURL || ""}:${m.displayName || ""}`).join(",")
+        : "";
+      const initialsSig = photo ? "" : getInitials(userObj?.displayName, userObj?.username);
+      const avKey = `${uid}|${photo}|${isGrp ? 1 : 0}|${grpSig}|${initialsSig}`;
+      if (el.dataset && el.dataset.nbAvKey === avKey && el.childNodes.length > 0) {
+        return;
+      }
+      if (el.dataset) el.dataset.nbAvKey = avKey;
+
       el.innerHTML = "";
-      el.classList.remove("saved-avatar", "grad-av");
+      el.classList.remove("saved-avatar", "grad-av", "grp-composite-av");
       el.style.background = "";
       if (userObj && userObj.uid === SAVED_CHAT_UID) {
         el.classList.add("saved-avatar");
         el.innerHTML = `<svg width="48%" height="48%" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`;
         return;
       }
-      if (userObj && (userObj.isGroup || String(userObj.uid || "").startsWith("grp_")) && !userObj.photoURL) {
+      if (isGrp && !photo) {
         const members = Array.isArray(userObj.groupMembers) ? userObj.groupMembers.slice(0, 3) : [];
         if (members.length >= 2) {
           el.classList.add("grp-composite-av");
@@ -18061,6 +18089,7 @@
               im.alt = "";
               im.referrerPolicy = "no-referrer";
               im.decoding = "async";
+              im.loading = "lazy";
               im.onerror = () => { tile.textContent = getInitials(m.displayName, m.username); };
               tile.appendChild(im);
             } else {
@@ -18076,13 +18105,15 @@
         }
         return;
       }
-      if (userObj && userObj.photoURL) {
+      if (photo) {
         const img = document.createElement("img");
         img.referrerPolicy = "no-referrer";
         img.decoding = "async";
-        img.src = userObj.photoURL;
+        img.loading = "lazy";
+        img.src = photo;
         img.alt = userObj.displayName || userObj.username || "Avatar";
         img.onerror = () => {
+          if (el.dataset) el.dataset.nbAvKey = "";
           el.innerHTML = "";
           el.classList.add("grad-av");
           el.style.background = pickAvatarGradient(userObj?.uid || userObj?.username || userObj?.displayName);
@@ -20029,8 +20060,12 @@
           }
         }, 15000);
         setInterval(() => {
-          if (document.visibilityState === "visible") {
-            if (state.activeChatUid) updateActivePeerStatus();
+          if (document.visibilityState !== "visible") return;
+          // Avoid tearing down/rebuilding the chat list during active calls or while sidebar is offscreen on mobile
+          if (window.__niribiliVoiceRecordingActive) return;
+          if (state.activeChatUid) updateActivePeerStatus();
+          const sidebarHiddenMobile = Boolean(state.activeChatUid && window.innerWidth <= 860);
+          if (!sidebarHiddenMobile) {
             renderChatList();
           }
         }, 10000);
@@ -23591,6 +23626,7 @@
         els.chatList.appendChild(archRow);
       }
 
+      const chatListFrag = document.createDocumentFragment();
       for (const contact of list) {
         const isDeletedAcct = !(contact.isGroup || String(contact.uid || "").startsWith("grp_")) && Boolean(contact.deletedAccount);
         const row = document.createElement("div");
@@ -23937,8 +23973,9 @@
         } else {
           row.append(btn);
         }
-        els.chatList.appendChild(row);
+        chatListFrag.appendChild(row);
       }
+      els.chatList.appendChild(chatListFrag);
     }
 
     let activeOpenChatToken = 0;
@@ -26468,17 +26505,17 @@
     els.messagesContainer.addEventListener("pointerdown", cancelPendingAutoPin, { passive: true });
 
     els.messagesContainer.addEventListener("scroll", () => {
-      closeFloatingReactionBar();
-      if (!isProgrammaticChatScroll) {
-        const el = els.messagesContainer;
-        const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-        lastObservedScrollHeight = el.scrollHeight;
-        chatStickToBottom = distFromBottom <= 72;
-        if (!chatStickToBottom) cancelPendingAutoPin();
-      }
+      if (state.activeActionMsg) closeFloatingReactionBar();
       if (scrollFabRaf) return;
       scrollFabRaf = requestAnimationFrame(() => {
         scrollFabRaf = 0;
+        if (!isProgrammaticChatScroll) {
+          const el = els.messagesContainer;
+          const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+          lastObservedScrollHeight = el.scrollHeight;
+          chatStickToBottom = distFromBottom <= 72;
+          if (!chatStickToBottom) cancelPendingAutoPin();
+        }
         updateScrollBottomBtn();
       });
     }, { passive: true });
@@ -27443,15 +27480,23 @@
         wasKeyboardOpen = kbOpen;
       }
 
+      let vpSyncRaf = 0;
+      const scheduleSyncViewport = () => {
+        if (vpSyncRaf) return;
+        vpSyncRaf = requestAnimationFrame(() => {
+          vpSyncRaf = 0;
+          syncViewport();
+        });
+      };
       syncViewport();
       if (window.visualViewport) {
-        window.visualViewport.addEventListener("resize", syncViewport);
-        window.visualViewport.addEventListener("scroll", syncViewport);
+        window.visualViewport.addEventListener("resize", scheduleSyncViewport, { passive: true });
+        window.visualViewport.addEventListener("scroll", scheduleSyncViewport, { passive: true });
       }
-      window.addEventListener("resize", syncViewport);
+      window.addEventListener("resize", scheduleSyncViewport, { passive: true });
       window.addEventListener("orientationchange", () => {
         baseHeight = window.innerHeight;
-        setTimeout(syncViewport, 120);
+        setTimeout(scheduleSyncViewport, 120);
       });
     })();
 
@@ -40234,6 +40279,11 @@
         if (callQualityMenu && !isVid) callQualityMenu.classList.add("hidden");
         if (callFlashMenu && !isVid) callFlashMenu.classList.add("hidden");
         if (recMenu && !isVid) recMenu.classList.add("hidden");
+        const setIconIfChanged = (el, key, svgHtml) => {
+          if (!el || el.dataset.icoKey === key) return;
+          el.dataset.icoKey = key;
+          el.innerHTML = svgHtml;
+        };
         const ICON_CAM_OFF = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
         const ICON_CAM_ON = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2.5" ry="2.5"></rect></svg>`;
         if (btnCam) {
@@ -40241,7 +40291,7 @@
           btnCam.classList.toggle("is-active", isCamPaused);
           btnCam.title = isCamPaused ? "Resume video" : "Pause video";
           btnCam.setAttribute("aria-label", btnCam.title);
-          if (camIconEl) camIconEl.innerHTML = isCamPaused ? ICON_CAM_OFF : ICON_CAM_ON;
+          setIconIfChanged(camIconEl, isCamPaused ? "cam_off" : "cam_on", isCamPaused ? ICON_CAM_OFF : ICON_CAM_ON);
           if (camLabel) camLabel.textContent = isCamPaused ? "Paused" : "Video";
         }
         if (miniPill) {
@@ -40251,7 +40301,7 @@
         if (btnMiniCam) {
           btnMiniCam.classList.toggle("hidden", !isVid);
           btnMiniCam.classList.toggle("is-active", isCamPaused);
-          btnMiniCam.innerHTML = isCamPaused ? ICON_CAM_OFF : ICON_CAM_ON;
+          setIconIfChanged(btnMiniCam, isCamPaused ? "cam_off" : "cam_on", isCamPaused ? ICON_CAM_OFF : ICON_CAM_ON);
           btnMiniCam.title = isCamPaused ? "Resume video" : "Pause video";
         }
         if (miniVidMutedBadge) miniVidMutedBadge.classList.toggle("hidden", !isMuted);
@@ -40274,11 +40324,11 @@
         btnMute.title = isMuted ? "Unmute microphone" : "Mute microphone";
         btnMute.setAttribute("aria-label", btnMute.title);
         const muteIconEl = $("nb-call-mute-icon");
-        if (muteIconEl) muteIconEl.innerHTML = isMuted ? ICON_MIC_OFF : ICON_MIC_ON;
+        setIconIfChanged(muteIconEl, isMuted ? "mic_off" : "mic_on", isMuted ? ICON_MIC_OFF : ICON_MIC_ON);
         if (muteLabel) muteLabel.textContent = isMuted ? "Unmute" : "Mute";
         if (btnMiniMute) {
           btnMiniMute.classList.toggle("is-active", isMuted);
-          btnMiniMute.innerHTML = isMuted ? ICON_MIC_OFF : ICON_MIC_ON;
+          setIconIfChanged(btnMiniMute, isMuted ? "mic_off" : "mic_on", isMuted ? ICON_MIC_OFF : ICON_MIC_ON);
           btnMiniMute.title = isMuted ? "Unmute microphone" : "Mute microphone";
         }
 
@@ -40286,7 +40336,7 @@
         btnSpeaker.title = isBoosted ? "Speaker ON (tap for normal)" : "Normal Phone (tap for Speaker)";
         btnSpeaker.setAttribute("aria-label", btnSpeaker.title);
         const spkIconEl = $("nb-call-speaker-icon");
-        if (spkIconEl) spkIconEl.innerHTML = isBoosted ? ICON_SPEAKER_ON : ICON_EARPIECE;
+        setIconIfChanged(spkIconEl, isBoosted ? "spk_on" : "spk_ear", isBoosted ? ICON_SPEAKER_ON : ICON_EARPIECE);
         if (speakerLabel) speakerLabel.textContent = isBoosted ? "Speaker" : "Phone";
 
         btnRecord.classList.toggle("is-recording", isRecActive);
@@ -40294,7 +40344,7 @@
         btnRecord.title = isRecActive ? "Stop recording" : (isRecWaiting ? "Tap to cancel request" : "Record call");
         btnRecord.setAttribute("aria-label", btnRecord.title);
         const recIconEl = $("nb-call-rec-icon");
-        if (recIconEl) recIconEl.innerHTML = isRecActive ? ICON_REC_STOP : ICON_REC_IDLE;
+        setIconIfChanged(recIconEl, isRecActive ? "rec_stop" : "rec_idle", isRecActive ? ICON_REC_STOP : ICON_REC_IDLE);
         if (recLabel) recLabel.textContent = isRecActive ? "Stop" : (isRecWaiting ? "Asking..." : "Record");
         recBadge.classList.toggle("hidden", !isRecActive);
         miniRecDot.classList.toggle("hidden", !isRecActive);
@@ -40306,7 +40356,7 @@
           statusEl.textContent = "Joining Voice Room...";
           miniLabel.textContent = "Joining...";
         } else if (callState === "active") {
-          const elapsed = fmtCallClock((Date.now() - callStartTs) / 1000);
+          const elapsed = fmtCallClock((Date.now() - (callStartTs || Date.now())) / 1000);
           statusEl.textContent = elapsed;
           miniLabel.textContent = elapsed;
           if (vpTimeEl) vpTimeEl.textContent = elapsed;
@@ -40482,9 +40532,10 @@
 
       function startCallTimer() {
         if (callTimerInt) clearInterval(callTimerInt);
-        callStartTs = Date.now();
-        if (statusEl) statusEl.textContent = "00:00";
-        if (vpTimeEl) vpTimeEl.textContent = "00:00";
+        if (!callStartTs) callStartTs = Date.now();
+        const initElapsed = fmtCallClock((Date.now() - callStartTs) / 1000);
+        if (statusEl) statusEl.textContent = initElapsed;
+        if (vpTimeEl) vpTimeEl.textContent = initElapsed;
         callTimerInt = setInterval(() => {
           if (callState !== "active") return;
           const elapsed = fmtCallClock((Date.now() - callStartTs) / 1000);
@@ -40492,7 +40543,7 @@
           miniLabel.textContent = elapsed;
           if (vpTimeEl) vpTimeEl.textContent = elapsed;
           if (hdrCallLabel && state.activeChatUid === peerUid) hdrCallLabel.textContent = elapsed;
-          if (callMode === "video") {
+          if (callMode === "video" && !document.hidden) {
             const isMin = miniPill && !miniPill.classList.contains("hidden");
             const mainPausedNow = (!isGroupCall && isVideoSwapped) ? isCamPaused : isRemoteCamPaused;
             const pipPausedNow = (!isGroupCall && isVideoSwapped) ? isRemoteCamPaused : isCamPaused;
@@ -40527,10 +40578,13 @@
 
       function teardownAntiEchoDsp() {
         if (aecDuckTimer) { clearInterval(aecDuckTimer); aecDuckTimer = 0; }
+        if (aecProcessedStream) {
+          try { aecProcessedStream.getTracks().forEach((t) => t.stop()); } catch {}
+          aecProcessedStream = null;
+        }
         if (aecDspCtx) { try { aecDspCtx.close(); } catch {} aecDspCtx = null; }
         if (aecRemoteMeterCtx) { try { aecRemoteMeterCtx.close(); } catch {} aecRemoteMeterCtx = null; }
         aecTxGain = null;
-        aecProcessedStream = null;
         if (avatarRing) {
           avatarRing.style.setProperty("--nb-voice-level", "0");
           avatarRing.classList.remove("is-speaking");
@@ -40551,6 +40605,7 @@
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC || !rawMicStream || rawMicStream.getAudioTracks().length === 0) return rawMicStream;
           aecDspCtx = new AC();
+          if (aecDspCtx.state === "suspended") aecDspCtx.resume().catch(() => {});
           const src = aecDspCtx.createMediaStreamSource(rawMicStream);
           // 95Hz high-pass removes rumble & mic handling noise while preserving natural warm voice
           const hpf = aecDspCtx.createBiquadFilter();
@@ -40593,6 +40648,7 @@
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return;
           aecRemoteMeterCtx = new AC();
+          if (aecRemoteMeterCtx.state === "suspended") aecRemoteMeterCtx.resume().catch(() => {});
           let remoteAnalyser = null;
           let localAnalyser = null;
           if (stream && stream.getAudioTracks().length > 0) {
@@ -40619,36 +40675,53 @@
             return Math.sqrt(sum / buf.length);
           };
           let smoothWave = 0;
+          let lastWaveStr = "";
+          let lastSpeaking = false;
+          let lastDuckGain = -1;
           const pollMs = callMode === "video"
-            ? (isLowRamDeviceCached ? 150 : 95)
-            : (isLowRamDeviceCached ? 75 : 48);
+            ? (isLowRamDeviceCached ? 160 : 100)
+            : (isLowRamDeviceCached ? 80 : 55);
           aecDuckTimer = setInterval(() => {
+            if (document.hidden && !aecTxGain) return;
             const remoteRms = calcRms(remoteAnalyser, rBuf);
-            // In real calls, ONLY the remote peer's voice drives the wave around their avatar (so your voice waves your avatar on their screen, and their voice waves their avatar on your screen). In Solo Demo mode, local mic drives it for preview.
-            const waveSourceRms = isDemoRoom ? (isMuted ? 0 : calcRms(localAnalyser, lBuf)) : remoteRms;
-            const rawLvl = waveSourceRms < 0.016 ? 0 : Math.min(1, (waveSourceRms - 0.012) * 6.0);
-            smoothWave = rawLvl > smoothWave
-              ? smoothWave * 0.45 + rawLvl * 0.55
-              : smoothWave * 0.78 + rawLvl * 0.22;
-            if (smoothWave < 0.012) smoothWave = 0;
-            const isPeerSpeaking = smoothWave > 0.06;
-            if (avatarRing && overlay && !overlay.classList.contains("hidden") && !overlay.classList.contains("has-remote-video")) {
-              avatarRing.style.setProperty("--nb-voice-level", smoothWave.toFixed(3));
-              avatarRing.classList.toggle("is-speaking", isPeerSpeaking);
-            }
-            if (miniPill && !miniPill.classList.contains("hidden")) {
-              miniPill.style.setProperty("--nb-voice-level", smoothWave.toFixed(3));
-              miniPill.classList.toggle("is-speaking", isPeerSpeaking);
+            if (!document.hidden) {
+              // In real calls, ONLY the remote peer's voice drives the wave around their avatar. In Solo Demo mode, local mic drives it for preview.
+              const waveSourceRms = isDemoRoom ? (isMuted ? 0 : calcRms(localAnalyser, lBuf)) : remoteRms;
+              const rawLvl = waveSourceRms < 0.016 ? 0 : Math.min(1, (waveSourceRms - 0.012) * 6.0);
+              smoothWave = rawLvl > smoothWave
+                ? smoothWave * 0.45 + rawLvl * 0.55
+                : smoothWave * 0.78 + rawLvl * 0.22;
+              if (smoothWave < 0.012) smoothWave = 0;
+              const isPeerSpeaking = smoothWave > 0.06;
+              const waveStr = smoothWave === 0 ? "0" : smoothWave.toFixed(2);
+              if (waveStr !== lastWaveStr || isPeerSpeaking !== lastSpeaking) {
+                lastWaveStr = waveStr;
+                lastSpeaking = isPeerSpeaking;
+                if (avatarRing && overlay && !overlay.classList.contains("hidden") && !overlay.classList.contains("has-remote-video")) {
+                  avatarRing.style.setProperty("--nb-voice-level", waveStr);
+                  avatarRing.classList.toggle("is-speaking", isPeerSpeaking);
+                }
+                if (miniPill && !miniPill.classList.contains("hidden")) {
+                  miniPill.style.setProperty("--nb-voice-level", waveStr);
+                  miniPill.classList.toggle("is-speaking", isPeerSpeaking);
+                }
+              }
             }
             if (!aecTxGain || !aecDspCtx) return;
             const now = aecDspCtx.currentTime;
             if (isMuted) {
-              aecTxGain.gain.setTargetAtTime(0, now, 0.015);
+              if (lastDuckGain !== 0) {
+                lastDuckGain = 0;
+                aecTxGain.gain.setTargetAtTime(0, now, 0.015);
+              }
               return;
             }
             // Gentle full-duplex ducking when remote loudspeaker is loud (keeps natural double-talk clear)
             const targetGain = remoteRms > 0.065 ? 0.42 : 1.0;
-            aecTxGain.gain.setTargetAtTime(targetGain, now, remoteRms > 0.065 ? 0.03 : 0.14);
+            if (targetGain !== lastDuckGain) {
+              lastDuckGain = targetGain;
+              aecTxGain.gain.setTargetAtTime(targetGain, now, targetGain < 1 ? 0.03 : 0.14);
+            }
           }, pollMs);
         } catch {}
       }
@@ -40951,6 +41024,7 @@
           const vid = document.createElement("video");
           vid.autoplay = true;
           vid.playsInline = true;
+          vid.muted = true; // Group member audio plays exclusively via groupPeerAudioEls (prevents double-audio echo!)
 
           const pausedBox = document.createElement("div");
           pausedBox.className = "nb-call-grp-paused";
@@ -41154,12 +41228,13 @@
             hudHidden = false;
             if (overlay) overlay.classList.remove("is-hud-hidden");
             if (!iceRestartTimer) {
+              const restartDelayMs = roomRole === "host" ? 1400 : 3400;
               iceRestartTimer = setTimeout(() => {
                 iceRestartTimer = 0;
                 if (conn === pc && (conn.connectionState === "disconnected" || conn.connectionState === "failed")) {
                   triggerSeamlessIceRestart(conn);
                 }
-              }, 1800);
+              }, restartDelayMs);
             }
           } else if (st === "failed") {
             setNetSignalLevel(1);
@@ -41723,20 +41798,29 @@
         if (groupWaveTimer) { clearInterval(groupWaveTimer); groupWaveTimer = 0; }
         if (groupWaveCtx) { try { groupWaveCtx.close(); } catch {} groupWaveCtx = null; }
         groupWaveAnalysers.clear();
+        if (groupPeerStreams.size === 0) return;
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return;
           groupWaveCtx = new AC();
+          if (groupWaveCtx.state === "suspended") groupWaveCtx.resume().catch(() => {});
           for (const [uid, st] of groupPeerStreams.entries()) {
             if (st && st.getAudioTracks().length > 0) {
               const an = groupWaveCtx.createAnalyser();
-              an.fftSize = 256;
+              an.fftSize = isLowRamDeviceCached ? 128 : 256;
               groupWaveCtx.createMediaStreamSource(st).connect(an);
               groupWaveAnalysers.set(uid, { an, buf: new Uint8Array(an.frequencyBinCount) });
             }
           }
+          if (groupWaveAnalysers.size === 0) return;
           let smoothWave = 0;
+          let lastWaveStr = "";
+          let lastSpeaking = false;
+          const pollMs = callMode === "video"
+            ? (isLowRamDeviceCached ? 150 : 100)
+            : (isLowRamDeviceCached ? 95 : 65);
           groupWaveTimer = setInterval(() => {
+            if (document.hidden) return;
             let maxRms = 0;
             for (const entry of groupWaveAnalysers.values()) {
               entry.an.getByteTimeDomainData(entry.buf);
@@ -41754,15 +41838,20 @@
               : smoothWave * 0.78 + rawLvl * 0.22;
             if (smoothWave < 0.012) smoothWave = 0;
             const speaking = smoothWave > 0.06;
-            if (avatarRing) {
-              avatarRing.style.setProperty("--nb-voice-level", smoothWave.toFixed(3));
-              avatarRing.classList.toggle("is-speaking", speaking);
+            const waveStr = smoothWave === 0 ? "0" : smoothWave.toFixed(2);
+            if (waveStr !== lastWaveStr || speaking !== lastSpeaking) {
+              lastWaveStr = waveStr;
+              lastSpeaking = speaking;
+              if (avatarRing && overlay && !overlay.classList.contains("hidden") && callMode !== "video") {
+                avatarRing.style.setProperty("--nb-voice-level", waveStr);
+                avatarRing.classList.toggle("is-speaking", speaking);
+              }
+              if (miniPill && !miniPill.classList.contains("hidden")) {
+                miniPill.style.setProperty("--nb-voice-level", waveStr);
+                miniPill.classList.toggle("is-speaking", speaking);
+              }
             }
-            if (miniPill) {
-              miniPill.style.setProperty("--nb-voice-level", smoothWave.toFixed(3));
-              miniPill.classList.toggle("is-speaking", speaking);
-            }
-          }, 50);
+          }, pollMs);
         } catch {}
       }
 
@@ -41797,6 +41886,22 @@
             const gvs = gpc.addTrack(vt, localStream);
             applyVideoSenderEncoding(gvs, true);
           });
+          try {
+            if (typeof RTCRtpSender !== "undefined" && typeof RTCRtpSender.getCapabilities === "function") {
+              const caps = RTCRtpSender.getCapabilities("video");
+              if (caps && Array.isArray(caps.codecs) && caps.codecs.length > 0) {
+                const h264 = caps.codecs.filter((c) => /h264/i.test(c.mimeType));
+                const vp8 = caps.codecs.filter((c) => /vp8/i.test(c.mimeType));
+                const vp9 = caps.codecs.filter((c) => /vp9/i.test(c.mimeType));
+                const rest = caps.codecs.filter((c) => !/h264|vp8|vp9/i.test(c.mimeType));
+                const ordered = [...h264, ...vp8, ...vp9, ...rest];
+                const vTrans = gpc.getTransceivers().find((tr) => tr.sender && tr.sender.track && tr.sender.track.kind === "video");
+                if (vTrans && typeof vTrans.setCodecPreferences === "function" && ordered.length > 0) {
+                  vTrans.setCodecPreferences(ordered);
+                }
+              }
+            }
+          } catch {}
         }
 
         gpc.onicecandidate = (ev) => {
@@ -41804,7 +41909,7 @@
             sendCallSignal(memberUid, {
               type: "grp_call_ice",
               groupId: activeGroupId,
-              candidate: ev.candidate
+              candidate: ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate
             });
           }
         };
@@ -41859,10 +41964,11 @@
             const offer = await gpc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: callMode === "video" });
             offer.sdp = mungeLowBandwidthOpusSdp(offer.sdp);
             await gpc.setLocalDescription(offer);
+            const ld = gpc.localDescription;
             await sendCallSignal(memberUid, {
               type: "grp_call_offer",
               groupId: activeGroupId,
-              sdp: gpc.localDescription
+              sdp: ld ? { type: ld.type, sdp: ld.sdp } : offer
             });
           } catch (err) {
             console.warn("Group call offer error:", err);
@@ -41889,11 +41995,28 @@
         }
       }
 
+      let isOpeningRoom = false;
+      let callWakeLock = null;
+      async function acquireCallWakeLock() {
+        try {
+          if (callState === "idle" || callWakeLock || !navigator.wakeLock || typeof navigator.wakeLock.request !== "function") return;
+          callWakeLock = await navigator.wakeLock.request("screen");
+          callWakeLock.addEventListener("release", () => { callWakeLock = null; });
+        } catch {}
+      }
+      function releaseCallWakeLock() {
+        if (!callWakeLock) return;
+        const wl = callWakeLock;
+        callWakeLock = null;
+        try { wl.release().catch(() => {}); } catch {}
+      }
+
       async function openOrJoinGroupVoiceRoom(groupId, requestedMode) {
         if (!groupId || !state.user || state.mode !== "firebase" || !state.firebase) {
           showToast("Sign in online to start a Group Call.");
           return;
         }
+        if (isOpeningRoom) return;
         const grp = state.contacts.find((c) => c.uid === groupId) || await db.contacts.get(groupId);
         if (!grp) return;
         if (callState !== "idle") {
@@ -41901,62 +42024,69 @@
           miniPill.classList.add("hidden");
           return;
         }
-        const existingGMap = openGroupRoomsMap.get(groupId);
-        const existingHasVid = Boolean(existingGMap && Array.from(existingGMap.values()).some((v) => v && v.mode === "video"));
-        const effectiveMode = requestedMode || (existingHasVid ? "video" : "audio");
-        callMode = effectiveMode === "video" ? "video" : "audio";
-        isCamPaused = false;
-        isRemoteCamPaused = false;
-        isVideoSwapped = false;
-        remoteVideoStream = null;
-        lastMainStageTrackId = "";
-        lastPipStageTrackId = "";
-        groupPeerCamPaused.clear();
-        camFacingMode = "user";
+        isOpeningRoom = true;
         try {
-          localStream = await getLocalMediaStream(callMode);
-        } catch {
-          showToast("Microphone/camera permission is required for Group Call.");
-          return;
-        }
-        if (callMode === "video") attachLocalVideoPreview(localStream);
-        buildAntiEchoOutgoingStream(localStream);
-        isGroupCall = true;
-        activeGroupId = groupId;
-        activeRoomId = "gcall_" + groupId;
-        peerUid = groupId;
-        peerInfo = grp;
-        isMuted = false;
-        isBoosted = false;
-        callState = "active";
-        callStartTs = Date.now();
-        window.__niribiliVoiceRecordingActive = true;
-
-        overlay.classList.remove("hidden");
-        miniPill.classList.add("hidden");
-        if (netDot) netDot.style.background = "#22c55e";
-        if (callTimerInt) clearInterval(callTimerInt);
-        callTimerInt = setInterval(() => {
-          if (callState === "active" && isGroupCall) updateGroupStatusText();
-        }, 1000);
-        syncCallUi();
-        updateGroupStatusText();
-
-        await publishMyRoomPresence(groupId, activeRoomId, callMode);
-        const members = getGroupMemberList(groupId);
-        const gMap = openGroupRoomsMap.get(groupId);
-        for (const m of members) {
-          sendCallSignal(m.uid, {
-            type: "grp_call_join",
-            groupId,
-            mode: callMode,
-            senderName: state.user.displayName || state.user.username || "Member"
-          });
-          if (gMap && gMap.has(m.uid)) {
-            ensureGroupPeerConnection(m.uid, gMap.get(m.uid).peerName || m.displayName || "Member", String(state.user.uid) > String(m.uid));
+          const existingGMap = openGroupRoomsMap.get(groupId);
+          const existingHasVid = Boolean(existingGMap && Array.from(existingGMap.values()).some((v) => v && v.mode === "video"));
+          const effectiveMode = requestedMode || (existingHasVid ? "video" : "audio");
+          callMode = effectiveMode === "video" ? "video" : "audio";
+          isCamPaused = false;
+          isRemoteCamPaused = false;
+          isVideoSwapped = false;
+          remoteVideoStream = null;
+          lastMainStageTrackId = "";
+          lastPipStageTrackId = "";
+          callStartTs = 0;
+          groupPeerCamPaused.clear();
+          camFacingMode = "user";
+          try {
+            localStream = await getLocalMediaStream(callMode);
+          } catch {
+            showToast("Microphone/camera permission is required for Group Call.");
+            return;
           }
+          if (callMode === "video") attachLocalVideoPreview(localStream);
+          buildAntiEchoOutgoingStream(localStream);
+          isGroupCall = true;
+          activeGroupId = groupId;
+          activeRoomId = "gcall_" + groupId;
+          peerUid = groupId;
+          peerInfo = grp;
+          isMuted = false;
+          isBoosted = false;
+          callState = "active";
+          callStartTs = Date.now();
+          window.__niribiliVoiceRecordingActive = true;
+          acquireCallWakeLock();
+
+          overlay.classList.remove("hidden");
+          miniPill.classList.add("hidden");
+          if (netDot) netDot.style.background = "#22c55e";
+          if (callTimerInt) clearInterval(callTimerInt);
+          callTimerInt = setInterval(() => {
+            if (callState === "active" && isGroupCall) updateGroupStatusText();
+          }, 1000);
+          syncCallUi();
+          updateGroupStatusText();
+
+          await publishMyRoomPresence(groupId, activeRoomId, callMode);
+          const members = getGroupMemberList(groupId);
+          const gMap = openGroupRoomsMap.get(groupId);
+          for (const m of members) {
+            sendCallSignal(m.uid, {
+              type: "grp_call_join",
+              groupId,
+              mode: callMode,
+              senderName: state.user.displayName || state.user.username || "Member"
+            });
+            if (gMap && gMap.has(m.uid)) {
+              ensureGroupPeerConnection(m.uid, gMap.get(m.uid).peerName || m.displayName || "Member", String(state.user.uid) > String(m.uid));
+            }
+          }
+          showToast("Group Voice Room opened!");
+        } finally {
+          isOpeningRoom = false;
         }
-        showToast("Group Voice Room opened!");
       }
 
       // ---- Telegram-Style Room Create / Join / Leave (Zero Notifications, Zero Ringtones) ----
@@ -41964,6 +42094,7 @@
         if (targetUid && String(targetUid).startsWith("grp_")) {
           return openOrJoinGroupVoiceRoom(targetUid, requestedMode);
         }
+        if (isOpeningRoom) return;
         const existingRoom = openRoomsMap.get(targetUid);
         const isJoiningDemo = Boolean(existingRoom && existingRoom.isDemo);
 
@@ -41976,42 +42107,46 @@
           miniPill.classList.add("hidden");
           return;
         }
-        const contact = state.contacts.find((c) => c.uid === targetUid) || await db.contacts.get(targetUid);
-        if (!contact || contact.isGroup || targetUid === SAVED_CHAT_UID || contact.blocked || contact.deletedAccount) return;
-
-        const isJoiningExisting = Boolean(existingRoom && (Date.now() - existingRoom.openedAt) <= 30 * 60 * 1000);
-        callMode = (requestedMode === "video" || (!requestedMode && isJoiningExisting && existingRoom.mode === "video")) ? "video" : "audio";
-        isCamPaused = false;
-        isRemoteCamPaused = false;
-        isVideoSwapped = false;
-        remoteVideoStream = null;
-        lastMainStageTrackId = "";
-        lastPipStageTrackId = "";
-        camFacingMode = "user";
-
+        isOpeningRoom = true;
         try {
-          localStream = await getLocalMediaStream(callMode);
-        } catch {
-          showToast(callMode === "video" ? "Camera/mic permission is required for Video Call." : "Microphone permission is required for Voice Call.");
-          return;
-        }
-        if (callMode === "video") attachLocalVideoPreview(localStream);
+          const contact = state.contacts.find((c) => c.uid === targetUid) || await db.contacts.get(targetUid);
+          if (!contact || contact.isGroup || targetUid === SAVED_CHAT_UID || contact.blocked || contact.deletedAccount) return;
 
-        peerUid = targetUid;
-        peerInfo = contact;
-        isMuted = false;
-        isBoosted = false;
-        isDemoRoom = isJoiningDemo;
-        pendingIceQueue = [];
-        window.__niribiliVoiceRecordingActive = true;
+          const isJoiningExisting = Boolean(existingRoom && (Date.now() - existingRoom.openedAt) <= 30 * 60 * 1000);
+          callMode = (requestedMode === "video" || (!requestedMode && isJoiningExisting && existingRoom.mode === "video")) ? "video" : "audio";
+          isCamPaused = false;
+          isRemoteCamPaused = false;
+          isVideoSwapped = false;
+          remoteVideoStream = null;
+          lastMainStageTrackId = "";
+          lastPipStageTrackId = "";
+          callStartTs = 0;
+          camFacingMode = "user";
 
-        glareRebroadcastedRoomId = "";
-        if (isJoiningDemo) {
-          activeRoomId = existingRoom.roomId;
-          roomRole = "joiner";
-          callState = "active";
-          callStartTs = Date.now();
-          openRoomsMap.delete(targetUid);
+          try {
+            localStream = await getLocalMediaStream(callMode);
+          } catch {
+            showToast(callMode === "video" ? "Camera/mic permission is required for Video Call." : "Microphone permission is required for Voice Call.");
+            return;
+          }
+          if (callMode === "video") attachLocalVideoPreview(localStream);
+
+          peerUid = targetUid;
+          peerInfo = contact;
+          isMuted = false;
+          isBoosted = false;
+          isDemoRoom = isJoiningDemo;
+          pendingIceQueue = [];
+          window.__niribiliVoiceRecordingActive = true;
+          acquireCallWakeLock();
+
+          glareRebroadcastedRoomId = "";
+          if (isJoiningDemo) {
+            activeRoomId = existingRoom.roomId;
+            roomRole = "joiner";
+            callState = "active";
+            callStartTs = Date.now();
+            openRoomsMap.delete(targetUid);
           if (typeof renderChatList === "function") renderChatList();
           overlay.classList.remove("hidden");
           miniPill.classList.add("hidden");
@@ -42063,6 +42198,9 @@
               mode: callMode
             })
           ]);
+        }
+        } finally {
+          isOpeningRoom = false;
         }
       }
 
@@ -42212,11 +42350,40 @@
         isHardwareTorchOn = false;
         hasHardwareTorch = false;
         camFacingMode = "user";
+        callStartTs = 0;
         callState = "idle";
+        releaseCallWakeLock();
         window.__niribiliVoiceRecordingActive = false;
         syncCallUi();
         if (toastMsg) showToast(toastMsg);
       }
+
+      document.addEventListener("visibilitychange", () => {
+        if (callState === "idle") return;
+        if (document.visibilityState === "visible") {
+          acquireCallWakeLock();
+          if (aecDspCtx && aecDspCtx.state === "suspended") aecDspCtx.resume().catch(() => {});
+          if (aecRemoteMeterCtx && aecRemoteMeterCtx.state === "suspended") aecRemoteMeterCtx.resume().catch(() => {});
+          if (groupWaveCtx && groupWaveCtx.state === "suspended") groupWaveCtx.resume().catch(() => {});
+          if (remoteAudioEl && remoteAudioEl.srcObject && remoteAudioEl.paused) remoteAudioEl.play().catch(() => {});
+          if (callMode === "video") {
+            const isMin = miniPill && !miniPill.classList.contains("hidden");
+            if (!isMin) {
+              if (remoteVideoEl && remoteVideoEl.srcObject && remoteVideoEl.paused) remoteVideoEl.play().catch(() => {});
+              if (localVideoEl && localVideoEl.srcObject && localVideoEl.paused) localVideoEl.play().catch(() => {});
+            } else {
+              if (miniRemoteVideoEl && miniRemoteVideoEl.srcObject && miniRemoteVideoEl.paused) miniRemoteVideoEl.play().catch(() => {});
+              if (miniLocalVideoEl && miniLocalVideoEl.srcObject && miniLocalVideoEl.paused) miniLocalVideoEl.play().catch(() => {});
+            }
+          }
+        }
+      });
+
+      window.addEventListener("pagehide", () => {
+        if (callState !== "idle") {
+          try { leaveVoiceRoom(true, ""); } catch {}
+        }
+      });
 
       async function handleSignal(env) {
         if (!env || !env.type || !env.senderUid || !state.user) return;
@@ -42262,10 +42429,11 @@
             const ans = await gpc.createAnswer();
             ans.sdp = mungeLowBandwidthOpusSdp(ans.sdp);
             await gpc.setLocalDescription(ans);
+            const ld = gpc.localDescription;
             await sendCallSignal(env.senderUid, {
               type: "grp_call_answer",
               groupId: activeGroupId,
-              sdp: gpc.localDescription
+              sdp: ld ? { type: ld.type, sdp: ld.sdp } : ans
             });
           } catch (err) {
             console.warn("Group call answer error:", err);
@@ -42426,6 +42594,11 @@
 
         if (type === "call_ice_restart_offer" && pc && env.sdp) {
           try {
+            if (pc.signalingState !== "stable") {
+              const isPolite = String(state.user.uid) < String(peerUid);
+              if (!isPolite) return;
+              await pc.setLocalDescription({ type: "rollback" }).catch(() => {});
+            }
             await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: env.sdp }));
             await flushPendingIce();
             const ans = await pc.createAnswer();
