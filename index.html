@@ -11046,17 +11046,31 @@
       transform: translateZ(0);
       backface-visibility: hidden;
     }
+    .nb-call-remote-video {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, opacity 0.24s ease;
+    }
+    .nb-call-remote-video.is-mirrored {
+      transform: scaleX(-1) translateZ(0);
+    }
+    .nb-call-remote-video.is-flipping {
+      filter: blur(8px) brightness(1.06);
+      opacity: 0.55;
+    }
     .nb-call-local-video,
     .nb-mini-vid-local {
       transform: scaleX(-1) translateZ(0);
     }
     .nb-call-local-pip.is-back-cam .nb-call-local-video,
+    .nb-call-local-pip.is-showing-remote .nb-call-local-video,
     .nb-mini-vid-local.is-back-cam {
       transform: translateZ(0);
     }
     .nb-call-local-pip {
       --nb-pip-w: 112px;
       --nb-pip-h: 156px;
+      --nb-pip-av: 48px;
+      --nb-pip-badge-fs: 9.5px;
+      --nb-pip-badge-px: 8px;
       position: absolute;
       top: max(76px, calc(env(safe-area-inset-top) + 64px));
       right: 14px;
@@ -11094,18 +11108,19 @@
       object-fit: cover;
       transform: scaleX(-1) translateZ(0);
       display: block;
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease, opacity 0.2s ease;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, opacity 0.18s ease;
       will-change: transform, filter, opacity;
     }
-    .nb-call-local-pip.is-back-cam .nb-call-local-video {
+    .nb-call-local-pip.is-back-cam .nb-call-local-video,
+    .nb-call-local-pip.is-showing-remote .nb-call-local-video {
       transform: translateZ(0);
     }
-    .nb-call-local-pip.is-flipping .nb-call-local-video {
+    .nb-call-local-pip.is-flipping:not(.is-showing-remote) .nb-call-local-video {
       transform: scaleX(-1) rotateY(72deg) scale(0.92);
       filter: blur(8px) brightness(1.08);
       opacity: 0.48;
     }
-    .nb-call-local-pip.is-back-cam.is-flipping .nb-call-local-video {
+    .nb-call-local-pip.is-back-cam.is-flipping:not(.is-showing-remote) .nb-call-local-video {
       transform: rotateY(-72deg) scale(0.92);
       filter: blur(8px) brightness(1.08);
       opacity: 0.48;
@@ -11120,73 +11135,60 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      padding: 8px;
+      gap: clamp(5px, 7%, 11px);
+      padding: 8px 6px;
       color: #f1f5f9;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease;
       z-index: 2;
+      box-sizing: border-box;
     }
     .nb-call-local-pip.is-cam-paused .nb-call-local-paused {
       opacity: 1;
     }
     .nb-call-local-paused-avatar {
-      width: clamp(36px, 40%, 66px);
+      width: var(--nb-pip-av, 48px) !important;
+      height: var(--nb-pip-av, 48px) !important;
+      min-width: var(--nb-pip-av, 48px);
+      min-height: var(--nb-pip-av, 48px);
       aspect-ratio: 1 / 1;
       border-radius: 50%;
-      font-size: 16px;
+      font-size: calc(var(--nb-pip-av, 48px) * 0.36);
       font-weight: 800;
-      border: 2px solid rgba(255, 255, 255, 0.28);
+      border: 2px solid rgba(255, 255, 255, 0.3);
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(56, 189, 248, 0.16);
       overflow: hidden;
       flex-shrink: 0;
     }
+    .nb-call-local-paused-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
     .nb-call-local-paused-badge {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 4px;
-      padding: 3px 8px;
+      max-width: calc(100% - 10px);
+      padding: 3px var(--nb-pip-badge-px, 8px);
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(251, 191, 36, 0.52);
       color: #fde68a;
-      font-size: 9.5px;
+      font-size: var(--nb-pip-badge-fs, 9.5px);
       font-weight: 800;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       white-space: nowrap;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
     }
-    /* Local PiP Quick Size Toggle (S / M / L) & Smooth Drag-to-Resize Handle */
-    .nb-call-pip-size-btn {
-      position: absolute;
-      top: 6px;
-      left: 6px;
-      height: 22px;
-      min-width: 24px;
-      padding: 0 6px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(15, 23, 42, 0.72);
-      color: #e2e8f0;
-      font-size: 9.5px;
-      font-weight: 800;
-      letter-spacing: 0.03em;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      cursor: pointer;
-      z-index: 5;
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
-      transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease, opacity 0.18s ease;
-    }
-    .nb-call-pip-size-btn:active {
-      transform: scale(0.9);
-      background: rgba(56, 189, 248, 0.35);
-      border-color: rgba(56, 189, 248, 0.8);
-      color: #ffffff;
+    .nb-call-local-paused-badge svg {
+      flex-shrink: 0;
     }
     .nb-call-pip-resize-handle {
       position: absolute;
@@ -12782,6 +12784,8 @@
     .nb-call-overlay.is-video-mode.is-remote-cam-paused .nb-call-center {
       opacity: 1 !important;
       pointer-events: auto;
+      position: relative;
+      z-index: 4;
       transition: opacity 0.28s ease;
     }
     .nb-call-overlay.is-video-mode.is-remote-cam-paused:not(.has-call-flash) {
@@ -12789,6 +12793,27 @@
         radial-gradient(circle at 50% 24%, rgba(56, 189, 248, 0.24), transparent 54%),
         radial-gradient(circle at 20% 80%, rgba(129, 140, 248, 0.22), transparent 50%),
         linear-gradient(172deg, #071120 0%, #050a16 62%, #030712 100%);
+    }
+    /* Keep Audio-Call Paused / Waiting UI rich dark & 100% readable even when Studio Bright Flash is ON */
+    .nb-call-overlay.is-video-mode.has-call-flash:not(.has-remote-video)::before {
+      content: "";
+      position: absolute;
+      top: var(--nb-flash-top);
+      left: var(--nb-flash-pad);
+      right: var(--nb-flash-pad);
+      bottom: var(--nb-flash-bottom);
+      border-radius: 26px;
+      background:
+        radial-gradient(circle at 50% 28%, rgba(56, 189, 248, 0.24), transparent 56%),
+        radial-gradient(circle at 22% 78%, rgba(129, 140, 248, 0.20), transparent 52%),
+        linear-gradient(172deg, #071120 0%, #050a16 65%, #030712 100%);
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.36), 0 0 0 2px rgba(255, 255, 255, 0.65);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .nb-call-overlay.is-video-mode.has-call-flash .nb-call-center {
+      position: relative;
+      z-index: 4;
     }
     .nb-call-overlay.is-remote-cam-paused .nb-call-avatar {
       border-color: rgba(251, 191, 36, 0.58);
@@ -12809,10 +12834,10 @@
       gap: 7px;
       padding: 6px 14px;
       border-radius: 999px;
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(251, 191, 36, 0.12));
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(251, 191, 36, 0.14));
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(251, 191, 36, 0.55);
+      border: 1px solid rgba(251, 191, 36, 0.6);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
       color: #fef3c7;
       font-size: 12px;
@@ -12831,7 +12856,7 @@
     .nb-call-remote-paused-msg {
       font-size: 13px;
       font-weight: 600;
-      color: rgba(226, 232, 240, 0.92);
+      color: rgba(226, 232, 240, 0.94);
       letter-spacing: 0.01em;
       text-align: center;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
@@ -12885,8 +12910,8 @@
       opacity: 0;
     }
     .nb-call-grp-paused-avatar {
-      width: 58px;
-      height: 58px;
+      width: 58px !important;
+      height: 58px !important;
       border-radius: 50%;
       font-size: 20px;
       font-weight: 800;
@@ -12912,6 +12937,34 @@
     .nb-call-overlay.is-low-ram .nb-call-remote-paused-badge {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
+    }
+    /* Settings Segmented Control (Default Self-Camera Panel Size) */
+    .nb-settings-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+      flex-shrink: 0;
+    }
+    .nb-settings-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted, #94a3b8);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+    .nb-settings-seg-btn:active { transform: scale(0.94); }
+    .nb-settings-seg-btn.is-active {
+      background: var(--accent, #38bdf8);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(56, 189, 248, 0.35);
     }
   </style>
 </head>
@@ -14351,6 +14404,42 @@
                 <span class="settings-switch-slider"></span>
               </span>
             </label>
+            <label class="settings-row" for="toggle-call-flash-enabled">
+              <span class="settings-row-icon" style="color:#fbbf24;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <path d="M12 2v2"></path><path d="M12 20v2"></path>
+                  <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+                  <path d="M2 12h2"></path><path d="M20 12h2"></path>
+                  <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+                </svg>
+              </span>
+              <span class="settings-row-text">
+                <div class="settings-row-title">Video Call Flash Button</div>
+                <div class="settings-row-sub">Show or hide Studio Flash &amp; LED Torch UI during video calls</div>
+              </span>
+              <span class="settings-switch">
+                <input id="toggle-call-flash-enabled" type="checkbox" checked />
+                <span class="settings-switch-slider"></span>
+              </span>
+            </label>
+            <div class="settings-row">
+              <span class="settings-row-icon" style="color:#38bdf8;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+                  <rect x="11" y="10" width="7" height="7" rx="1.5"></rect>
+                </svg>
+              </span>
+              <span class="settings-row-text">
+                <div class="settings-row-title">Default Camera Panel Size</div>
+                <div class="settings-row-sub">Starting size of your self-view panel (corner drag still works)</div>
+              </span>
+              <div id="nb-settings-pip-size" class="nb-settings-seg" role="group" aria-label="Default self-camera panel size">
+                <button type="button" class="nb-settings-seg-btn" data-pip-default="small">Small</button>
+                <button type="button" class="nb-settings-seg-btn is-active" data-pip-default="medium">Med</button>
+                <button type="button" class="nb-settings-seg-btn" data-pip-default="large">Large</button>
+              </div>
+            </div>
             <button id="btn-demo-voice-room" type="button" class="settings-row" style="width:100%;text-align:left;cursor:pointer;">
               <span class="settings-row-icon" style="color:#4ade80;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -15151,15 +15240,6 @@
           <span>Paused</span>
         </span>
       </div>
-      <button id="btn-call-pip-size" type="button" class="nb-call-pip-size-btn" title="Resize camera panel (S / M / L)" aria-label="Cycle self camera size">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="15 3 21 3 21 9"></polyline>
-          <polyline points="9 21 3 21 3 15"></polyline>
-          <line x1="21" y1="3" x2="14" y2="10"></line>
-          <line x1="3" y1="21" x2="10" y2="14"></line>
-        </svg>
-        <span id="nb-call-pip-size-lbl">M</span>
-      </button>
       <button id="nb-call-pip-resize" type="button" class="nb-call-pip-resize-handle" title="Drag to resize camera panel" aria-label="Drag corner to resize self camera">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
           <line x1="21" y1="15" x2="15" y2="21"></line>
@@ -39334,6 +39414,8 @@
        ========================================================================= */
     (function initNiribiliVoiceCalling() {
       const CALL_REC_SETTING_KEY = "niribili_allow_call_rec_v1";
+      const CALL_FLASH_ENABLED_KEY = "niribili_show_call_flash_v1";
+      const LOCAL_PIP_DEFAULT_KEY = "nb_call_pip_default_v1";
       const ICE_SERVERS = [
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
@@ -39345,6 +39427,8 @@
 
       const btnStartCall = $("btn-start-voice-call");
       const toggleAllowCallRec = $("toggle-allow-call-recording");
+      const toggleCallFlashEnabled = $("toggle-call-flash-enabled");
+      const settingsPipSizeWrap = $("nb-settings-pip-size");
       const roomBar = $("nb-voice-room-bar");
       const roomTitleEl = $("nb-voice-room-title");
       const roomSubEl = $("nb-voice-room-sub");
@@ -39407,8 +39491,6 @@
       const localPipEl = $("nb-call-local-pip");
       const localVideoEl = $("nb-call-local-video");
       const localPausedAvatarEl = $("nb-call-local-paused-avatar");
-      const btnPipSize = $("btn-call-pip-size");
-      const pipSizeLbl = $("nb-call-pip-size-lbl");
       const pipResizeHandle = $("nb-call-pip-resize");
       const pipSizeTag = $("nb-call-pip-size-tag");
       const btnFlipCam = $("btn-call-flip-cam");
@@ -39434,6 +39516,9 @@
 
       function isCallRecordingAllowedBySetting() {
         return localStorage.getItem(CALL_REC_SETTING_KEY) !== "0";
+      }
+      function isCallFlashUiEnabled() {
+        return localStorage.getItem(CALL_FLASH_ENABLED_KEY) !== "0";
       }
       if (toggleAllowCallRec) {
         toggleAllowCallRec.checked = isCallRecordingAllowedBySetting();
@@ -39487,6 +39572,8 @@
       let pc = null;
       let localStream = null;
       let remoteStream = null;
+      let remoteVideoStream = null;
+      let isVideoSwapped = false;
       let activeRoomId = "";
       let peerUid = "";
       let peerInfo = null;
@@ -39500,17 +39587,43 @@
       const LOCAL_PIP_POS_KEY = "nb_call_local_pip_pos_v1";
       const LOCAL_PIP_SIZE_KEY = "nb_call_local_pip_size_v1";
       const LOCAL_PIP_ASPECT = 1.393; // portrait 112x156
-      const LOCAL_PIP_PRESETS = [
-        { key: "S", name: "Small",  w: 84  },
-        { key: "M", name: "Medium", w: 112 },
-        { key: "L", name: "Large",  w: 164 }
-      ];
+      const LOCAL_PIP_DEFAULT_MAP = { small: 84, medium: 112, large: 162 };
+      let localPipDefaultKey = localStorage.getItem(LOCAL_PIP_DEFAULT_KEY) || "medium";
+      if (!LOCAL_PIP_DEFAULT_MAP[localPipDefaultKey]) localPipDefaultKey = "medium";
       let localPipNormPos = { rx: 1, ry: 0 }; // 0..1 normalized across screen (default top-right)
-      let localPipWidth = 112;
+      let localPipWidth = LOCAL_PIP_DEFAULT_MAP[localPipDefaultKey];
       try {
         const savedPipW = Number(localStorage.getItem(LOCAL_PIP_SIZE_KEY) || 0);
         if (savedPipW >= 74 && savedPipW <= 220) localPipWidth = Math.round(savedPipW);
       } catch {}
+      let applyLocalPipSizeExternal = null;
+      function syncPipDefaultSettingsUi() {
+        if (!settingsPipSizeWrap) return;
+        settingsPipSizeWrap.querySelectorAll("[data-pip-default]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-pip-default") === localPipDefaultKey);
+        });
+      }
+      if (settingsPipSizeWrap) {
+        syncPipDefaultSettingsUi();
+        settingsPipSizeWrap.querySelectorAll("[data-pip-default]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const k = btn.getAttribute("data-pip-default");
+            if (!LOCAL_PIP_DEFAULT_MAP[k]) return;
+            localPipDefaultKey = k;
+            localPipWidth = LOCAL_PIP_DEFAULT_MAP[k];
+            try {
+              localStorage.setItem(LOCAL_PIP_DEFAULT_KEY, k);
+              localStorage.setItem(LOCAL_PIP_SIZE_KEY, String(localPipWidth));
+            } catch {}
+            syncPipDefaultSettingsUi();
+            if (typeof applyLocalPipSizeExternal === "function") {
+              applyLocalPipSizeExternal(localPipWidth, true, false);
+            }
+            const lbl = k === "small" ? "Small" : (k === "large" ? "Large" : "Medium");
+            showToast(`Default camera panel size: ${lbl}`);
+          });
+        });
+      }
       let isCamPaused = false;
       let isRemoteCamPaused = false;
       const groupPeerCamPaused = new Map(); // Map<memberUid, boolean>
@@ -39523,10 +39636,13 @@
           const all = await navigator.mediaDevices.enumerateDevices();
           const vids = all.filter((d) => d.kind === "videoinput" && d.deviceId);
           cameraDeviceCache.list = vids;
-          const front = vids.find((d) => /front|user|selfie|facetime/i.test(d.label || ""));
-          const back = vids.find((d) => /back|rear|environment/i.test(d.label || ""));
-          cameraDeviceCache.frontId = front ? front.deviceId : (vids[0] ? vids[0].deviceId : "");
-          cameraDeviceCache.backId = back ? back.deviceId : (vids.length > 1 ? vids[vids.length - 1].deviceId : "");
+          const isAuxLens = (lbl) => /macro|depth|tof|ir\b|infrared|mono|tele|wide|ultra|virtual|obs/i.test(lbl || "");
+          const front = vids.find((d) => /front|user|selfie|facetime/i.test(d.label || "") && !isAuxLens(d.label))
+            || vids.find((d) => /front|user|selfie|facetime/i.test(d.label || ""));
+          const back = vids.find((d) => /back|rear|environment/i.test(d.label || "") && !isAuxLens(d.label))
+            || vids.find((d) => /back|rear|environment/i.test(d.label || ""));
+          cameraDeviceCache.frontId = front ? front.deviceId : "";
+          cameraDeviceCache.backId = back ? back.deviceId : "";
           cameraDeviceCache.warmed = vids.length > 0;
         } catch {}
         return cameraDeviceCache;
@@ -39596,12 +39712,32 @@
           return false;
         }
       }
+      if (toggleCallFlashEnabled) {
+        toggleCallFlashEnabled.checked = isCallFlashUiEnabled();
+        toggleCallFlashEnabled.addEventListener("change", () => {
+          const enabled = Boolean(toggleCallFlashEnabled.checked);
+          localStorage.setItem(CALL_FLASH_ENABLED_KEY, enabled ? "1" : "0");
+          if (!enabled) {
+            callFlashTone = "off";
+            if (isHardwareTorchOn) setHardwareTorch(false);
+            if (callFlashMenu) callFlashMenu.classList.add("hidden");
+          }
+          syncCallFlashUi();
+          showToast(enabled
+            ? "Video Call Flash button enabled."
+            : "Video Call Flash UI completely hidden.");
+        });
+      }
       function syncCallFlashUi() {
         const isVidActive = (callMode === "video" && callState !== "idle");
-        if (!isVidActive) {
+        const flashAllowed = isCallFlashUiEnabled();
+        const showFlashUi = isVidActive && flashAllowed;
+        if (!showFlashUi) {
           callFlashTone = "off";
-          isHardwareTorchOn = false;
-          hasHardwareTorch = false;
+          if (isHardwareTorchOn) {
+            isHardwareTorchOn = false;
+          }
+          if (!isVidActive) hasHardwareTorch = false;
           if (callFlashMenu) callFlashMenu.classList.add("hidden");
         }
         const tone = CALL_FLASH_TONES[callFlashTone] || CALL_FLASH_TONES.off;
@@ -39617,16 +39753,16 @@
           overlay.style.setProperty("--nb-flash-bottom", `${botPx}px`);
           overlay.style.setProperty("--nb-flash-alpha", glowAlpha);
           overlay.classList.remove("has-call-flash", "has-flash-warm", "has-flash-max", "has-flash-rose", "has-flash-cool");
-          if (isVidActive && tone.cls && !isHardwareTorchOn) {
+          if (showFlashUi && tone.cls && !isHardwareTorchOn) {
             overlay.classList.add("has-call-flash", "has-" + tone.cls);
           }
         }
         if (btnCallFlash) {
-          btnCallFlash.classList.toggle("hidden", !isVidActive);
+          btnCallFlash.classList.toggle("hidden", !showFlashUi);
           btnCallFlash.classList.remove("flash-warm", "flash-max", "flash-rose", "flash-cool", "flash-torch");
-          if (isVidActive && isHardwareTorchOn) {
+          if (showFlashUi && isHardwareTorchOn) {
             btnCallFlash.classList.add("flash-torch");
-          } else if (isVidActive && tone.cls) {
+          } else if (showFlashUi && tone.cls) {
             btnCallFlash.classList.add(tone.cls);
           }
         }
@@ -39646,7 +39782,7 @@
           });
         }
         if (btnCallTorch) {
-          const showTorch = isVidActive && (hasHardwareTorch || camFacingMode === "environment");
+          const showTorch = showFlashUi && (hasHardwareTorch || camFacingMode === "environment");
           btnCallTorch.classList.toggle("hidden", !showTorch);
           btnCallTorch.classList.toggle("is-on", isHardwareTorchOn);
         }
@@ -39950,6 +40086,88 @@
         if (roomBar) roomBar.classList.add("hidden");
       }
 
+      let lastMainStageTrackId = "";
+      let lastPipStageTrackId = "";
+
+      function syncVideoStageStreams() {
+        const isVid = callMode === "video" && callState !== "idle";
+        const swapped = Boolean(isVid && !isGroupCall && isVideoSwapped);
+        const localVt = localStream
+          ? (localStream.getVideoTracks().find((t) => t.readyState === "live") || localStream.getVideoTracks()[0] || null)
+          : null;
+        const remoteVt = (!isGroupCall && remoteVideoStream)
+          ? (remoteVideoStream.getVideoTracks().find((t) => t.readyState === "live" && !t.muted) || remoteVideoStream.getVideoTracks()[0] || null)
+          : null;
+        const hasLiveLocal = Boolean(localVt && localVt.readyState === "live");
+        const hasLiveRemote = Boolean(remoteVt && remoteVt.readyState === "live" && !remoteVt.muted);
+
+        if (!isVid) {
+          if (remoteVideoEl) {
+            remoteVideoEl.classList.add("hidden");
+            remoteVideoEl.classList.remove("is-mirrored", "is-flipping");
+          }
+          if (localPipEl) {
+            localPipEl.classList.remove("is-showing-remote", "is-cam-paused", "is-back-cam");
+          }
+          return { swapped: false, mainPausedNow: false, pipPausedNow: false, hasMainVideo: false, hasLiveRemote: false };
+        }
+
+        const mainVt = swapped ? localVt : remoteVt;
+        const pipVt = swapped ? remoteVt : localVt;
+        const mainPausedNow = swapped
+          ? Boolean(isCamPaused)
+          : Boolean(!isGroupCall && isRemoteCamPaused && callState === "active");
+        const pipPausedNow = swapped
+          ? Boolean(isRemoteCamPaused || !hasLiveRemote)
+          : Boolean(isCamPaused || !hasLiveLocal);
+        const hasMainVideo = !isGroupCall && Boolean(
+          mainVt &&
+          mainVt.readyState === "live" &&
+          (swapped ? !isCamPaused : (!isRemoteCamPaused && !mainVt.muted))
+        );
+
+        if (remoteVideoEl && !isGroupCall) {
+          const wantMainId = mainVt ? `${swapped ? "L" : "R"}:${mainVt.id}` : "";
+          if (wantMainId !== lastMainStageTrackId || (mainVt && !remoteVideoEl.srcObject)) {
+            lastMainStageTrackId = wantMainId;
+            remoteVideoEl.srcObject = mainVt ? new MediaStream([mainVt]) : null;
+          }
+          remoteVideoEl.muted = true; // Peer audio always plays exclusively via #nb-call-remote-audio
+          remoteVideoEl.classList.toggle("is-mirrored", swapped && camFacingMode !== "environment");
+          if (hasMainVideo) {
+            remoteVideoEl.classList.remove("hidden");
+            overlay.classList.add("has-remote-video");
+            if (remoteVideoEl.paused) remoteVideoEl.play().catch(() => {});
+          } else {
+            overlay.classList.remove("has-remote-video");
+          }
+        }
+
+        if (localVideoEl) {
+          const wantPipId = pipVt ? `${swapped ? "R" : "L"}:${pipVt.id}` : "";
+          if (wantPipId !== lastPipStageTrackId || (pipVt && !localVideoEl.srcObject)) {
+            lastPipStageTrackId = wantPipId;
+            localVideoEl.srcObject = pipVt ? new MediaStream([pipVt]) : null;
+          }
+          if (pipVt && !pipPausedNow && localVideoEl.paused) {
+            localVideoEl.play().catch(() => {});
+          }
+        }
+        if (localPipEl) {
+          localPipEl.classList.toggle("is-showing-remote", swapped);
+          localPipEl.classList.toggle("is-cam-paused", pipPausedNow);
+          localPipEl.classList.toggle("is-back-cam", !swapped && camFacingMode === "environment");
+          const pipBadgeText = localPipEl.querySelector(".nb-call-local-paused-badge span");
+          if (pipBadgeText) {
+            pipBadgeText.textContent = (swapped && !isRemoteCamPaused && !hasLiveRemote)
+              ? (callState === "active" ? "No Video" : "Waiting")
+              : "Paused";
+          }
+        }
+
+        return { swapped, mainPausedNow, pipPausedNow, hasMainVideo, hasLiveRemote };
+      }
+
       function syncCallUi() {
         syncVoiceRoomBarForChat(state.activeChatUid);
         if (callState === "idle") {
@@ -39970,45 +40188,45 @@
         if (miniPill) miniPill.classList.toggle("is-low-ram", lowRamNow);
 
         const displayName = (peerInfo && (peerInfo.nickname || peerInfo.displayName || peerInfo.username)) || "Friend";
-        nameEl.textContent = displayName;
+        const isVid = callMode === "video";
+        const stage = syncVideoStageStreams();
+        const showSelfOnCenter = Boolean(stage.swapped && stage.mainPausedNow);
+        nameEl.textContent = showSelfOnCenter ? "You" : displayName;
         if (miniNameEl) miniNameEl.textContent = displayName;
         if (vpNameEl) vpNameEl.textContent = displayName;
-        setAvatar(avatarEl, peerInfo || { displayName, photoURL: "" });
+        setAvatar(avatarEl, showSelfOnCenter ? (state.user || { displayName: "You", photoURL: "" }) : (peerInfo || { displayName, photoURL: "" }));
         if (miniAvatarEl) setAvatar(miniAvatarEl, peerInfo || { displayName, photoURL: "" });
-        if (localPausedAvatarEl && state.user) {
-          setAvatar(localPausedAvatarEl, state.user);
+        if (localPausedAvatarEl) {
+          if (stage.swapped) {
+            setAvatar(localPausedAvatarEl, peerInfo || { displayName, photoURL: "" });
+          } else if (state.user) {
+            setAvatar(localPausedAvatarEl, state.user);
+          }
         }
 
-        const isVid = callMode === "video";
-        const remotePausedNow = Boolean(isVid && !isGroupCall && isRemoteCamPaused && callState === "active");
+        const mainPausedNow = stage.mainPausedNow;
         overlay.classList.toggle("is-live", callState === "active");
         overlay.classList.toggle("is-recording", isRecActive);
         overlay.classList.toggle("is-video-mode", isVid);
-        overlay.classList.toggle("is-remote-cam-paused", remotePausedNow);
+        overlay.classList.toggle("is-remote-cam-paused", mainPausedNow);
         if (remotePausedCard) {
-          remotePausedCard.classList.toggle("hidden", !remotePausedNow);
+          remotePausedCard.classList.toggle("hidden", !mainPausedNow);
         }
-        if (remotePausedMsg && remotePausedNow) {
-          remotePausedMsg.textContent = `${displayName} paused their camera`;
+        if (remotePausedMsg && mainPausedNow) {
+          remotePausedMsg.textContent = stage.swapped
+            ? "You paused your camera"
+            : `${displayName} paused their camera`;
         }
-        if (remotePausedNow) {
+        if (mainPausedNow) {
           overlay.classList.remove("has-remote-video");
           hudHidden = false;
           overlay.classList.remove("is-hud-hidden");
-        } else if (isVid && !isGroupCall && remoteVideoEl && remoteVideoEl.srcObject) {
-          const hasLiveTrack = remoteVideoEl.srcObject.getVideoTracks().some((t) => t.readyState === "live" && !t.muted);
-          if (hasLiveTrack) {
-            remoteVideoEl.classList.remove("hidden");
-            overlay.classList.add("has-remote-video");
-          }
         }
         if (videoPeerPill) {
-          videoPeerPill.classList.toggle("hidden", !(isVid && callState === "active" && !remotePausedNow));
+          videoPeerPill.classList.toggle("hidden", !(isVid && callState === "active" && !mainPausedNow));
         }
         if (localPipEl) {
           localPipEl.classList.toggle("hidden", !isVid);
-          localPipEl.classList.toggle("is-cam-paused", isCamPaused);
-          localPipEl.classList.toggle("is-back-cam", camFacingMode === "environment");
         }
         if (remoteVideoEl && !isVid) remoteVideoEl.classList.add("hidden");
         if (groupVideoGridEl) groupVideoGridEl.classList.toggle("hidden", !(isVid && isGroupCall));
@@ -40276,9 +40494,16 @@
           if (hdrCallLabel && state.activeChatUid === peerUid) hdrCallLabel.textContent = elapsed;
           if (callMode === "video") {
             const isMin = miniPill && !miniPill.classList.contains("hidden");
-            if (!isMin && !isRemoteCamPaused && remoteVideoEl && remoteVideoEl.srcObject && remoteVideoEl.paused) {
-              remoteVideoEl.play().catch(() => {});
-            } else if (isMin && !isRemoteCamPaused && miniRemoteVideoEl && miniRemoteVideoEl.srcObject && miniRemoteVideoEl.paused) {
+            const mainPausedNow = (!isGroupCall && isVideoSwapped) ? isCamPaused : isRemoteCamPaused;
+            const pipPausedNow = (!isGroupCall && isVideoSwapped) ? isRemoteCamPaused : isCamPaused;
+            if (!isMin) {
+              if (!mainPausedNow && remoteVideoEl && remoteVideoEl.srcObject && remoteVideoEl.paused) {
+                remoteVideoEl.play().catch(() => {});
+              }
+              if (!pipPausedNow && localVideoEl && localVideoEl.srcObject && localVideoEl.paused) {
+                localVideoEl.play().catch(() => {});
+              }
+            } else if (!isRemoteCamPaused && miniRemoteVideoEl && miniRemoteVideoEl.srcObject && miniRemoteVideoEl.paused) {
               miniRemoteVideoEl.play().catch(() => {});
             }
           }
@@ -40482,9 +40707,9 @@
             audio: audioCfg,
             video: {
               facingMode: { ideal: camFacingMode },
-              width: { ideal: capW, max: Math.max(capW, q.width) },
-              height: { ideal: capH, max: Math.max(capH, q.height) },
-              frameRate: { ideal: capFps, max: q.fps }
+              width: { ideal: capW },
+              height: { ideal: capH },
+              frameRate: { ideal: capFps }
             }
           });
         } catch {
@@ -40498,17 +40723,19 @@
       }
 
       function attachLocalVideoPreview(stream) {
-        if (!localVideoEl) return;
         const vTracks = stream ? stream.getVideoTracks() : [];
         if (vTracks.length > 0) {
-          // Brand-new MediaStream forces Android Chrome to refresh immediately on camera flip or quality switch
-          localVideoEl.srcObject = new MediaStream(vTracks);
-          localVideoEl.play().catch(() => {});
+          // Reset cached track IDs so camera flips or quality switches refresh immediately
+          lastPipStageTrackId = "";
+          if (isVideoSwapped) lastMainStageTrackId = "";
           checkTrackTorchSupport(vTracks[0]);
           warmCameraDeviceCache(false);
+          syncVideoStageStreams();
           syncCallFlashUi();
         } else {
-          localVideoEl.srcObject = null;
+          if (!isVideoSwapped && localVideoEl) localVideoEl.srcObject = null;
+          if (isVideoSwapped && remoteVideoEl) remoteVideoEl.srcObject = null;
+          lastPipStageTrackId = "";
           hasHardwareTorch = false;
           isHardwareTorchOn = false;
           syncCallFlashUi();
@@ -40636,8 +40863,8 @@
         }
         // Pick active remote video stream (1-on-1 or first active unpaused group tile)
         let rStream = null;
-        if (!isGroupCall && !isRemoteCamPaused && remoteVideoEl && remoteVideoEl.srcObject) {
-          rStream = remoteVideoEl.srcObject;
+        if (!isGroupCall && !isRemoteCamPaused && remoteVideoStream) {
+          rStream = remoteVideoStream;
         } else if (isGroupCall && groupVideoGridEl) {
           const tiles = groupVideoGridEl.querySelectorAll(".nb-call-grp-tile:not(.is-paused)");
           for (const tile of tiles) {
@@ -40688,28 +40915,19 @@
         if (!remoteVideoEl || !stream) return;
         const vTracks = stream.getVideoTracks();
         if (!vTracks || vTracks.length === 0) return;
-        remoteVideoEl.srcObject = stream;
-        if (!isRemoteCamPaused) {
-          remoteVideoEl.classList.remove("hidden");
-          overlay.classList.add("has-remote-video");
-        }
-        remoteVideoEl.play().catch(() => {});
+        remoteVideoStream = stream;
+        lastMainStageTrackId = "";
+        if (isVideoSwapped) lastPipStageTrackId = "";
         syncCallUi();
         vTracks.forEach((vt) => {
           vt.onmute = () => {
-            overlay.classList.remove("has-remote-video");
-            syncMiniVideoStreams();
+            syncCallUi();
           };
           vt.onunmute = () => {
-            if (callMode === "video" && !isRemoteCamPaused) {
-              remoteVideoEl.classList.remove("hidden");
-              overlay.classList.add("has-remote-video");
-            }
-            syncMiniVideoStreams();
+            syncCallUi();
           };
           vt.onended = () => {
-            overlay.classList.remove("has-remote-video");
-            syncMiniVideoStreams();
+            syncCallUi();
           };
         });
       }
@@ -41224,8 +41442,10 @@
             let nativeRecBps = lowRam ? 1600000 : 4200000;
             if (recordWithVideo) {
               const isMinStart = miniPill && !miniPill.classList.contains("hidden");
-              const probeRem = (isMinStart && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : remoteVideoEl;
-              const probeLoc = (isMinStart && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : localVideoEl;
+              const stageRemStart = (!isGroupCall && isVideoSwapped) ? localVideoEl : remoteVideoEl;
+              const stageLocStart = (!isGroupCall && isVideoSwapped) ? remoteVideoEl : localVideoEl;
+              const probeRem = (isMinStart && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : stageRemStart;
+              const probeLoc = (isMinStart && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : stageLocStart;
               const srcVid = (probeRem && probeRem.videoWidth > 0) ? probeRem : ((probeLoc && probeLoc.videoWidth > 0) ? probeLoc : null);
               const targetLongEdge = lowRam ? 960 : 1280;
               const recFps = lowRam ? 24 : 30;
@@ -41290,8 +41510,10 @@
                 }
 
                 const isMin = miniPill && !miniPill.classList.contains("hidden");
-                const activeRemote = (isMin && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : remoteVideoEl;
-                const activeLocal = (isMin && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : localVideoEl;
+                const stageRem = (!isGroupCall && isVideoSwapped) ? localVideoEl : remoteVideoEl;
+                const stageLoc = (!isGroupCall && isVideoSwapped) ? remoteVideoEl : localVideoEl;
+                const activeRemote = (isMin && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : stageRem;
+                const activeLocal = (isMin && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : stageLoc;
                 let drewRemote = false;
                 if (isRemoteCamPaused) {
                   drawRemotePausedCanvasCard(ctx, canvas.width, canvas.height, peerLabelForRec, recAvatarImg);
@@ -41685,6 +41907,10 @@
         callMode = effectiveMode === "video" ? "video" : "audio";
         isCamPaused = false;
         isRemoteCamPaused = false;
+        isVideoSwapped = false;
+        remoteVideoStream = null;
+        lastMainStageTrackId = "";
+        lastPipStageTrackId = "";
         groupPeerCamPaused.clear();
         camFacingMode = "user";
         try {
@@ -41757,6 +41983,10 @@
         callMode = (requestedMode === "video" || (!requestedMode && isJoiningExisting && existingRoom.mode === "video")) ? "video" : "audio";
         isCamPaused = false;
         isRemoteCamPaused = false;
+        isVideoSwapped = false;
+        remoteVideoStream = null;
+        lastMainStageTrackId = "";
+        lastPipStageTrackId = "";
         camFacingMode = "user";
 
         try {
@@ -41946,10 +42176,21 @@
           localStream = null;
         }
         remoteStream = null;
+        remoteVideoStream = null;
+        isVideoSwapped = false;
+        lastMainStageTrackId = "";
+        lastPipStageTrackId = "";
         if (remoteAudioEl) remoteAudioEl.srcObject = null;
-        if (remoteVideoEl) { remoteVideoEl.srcObject = null; remoteVideoEl.classList.add("hidden"); }
+        if (remoteVideoEl) {
+          remoteVideoEl.srcObject = null;
+          remoteVideoEl.classList.add("hidden");
+          remoteVideoEl.classList.remove("is-mirrored", "is-flipping");
+        }
         if (localVideoEl) localVideoEl.srcObject = null;
-        if (localPipEl) localPipEl.classList.add("hidden");
+        if (localPipEl) {
+          localPipEl.classList.add("hidden");
+          localPipEl.classList.remove("is-showing-remote", "is-flipping", "is-cam-paused", "is-back-cam");
+        }
         if (miniRemoteVideoEl) { miniRemoteVideoEl.srcObject = null; miniRemoteVideoEl.classList.add("hidden"); }
         if (miniLocalVideoEl) { miniLocalVideoEl.srcObject = null; miniLocalVideoEl.classList.add("hidden"); }
         lastMiniLocalTrackId = "";
@@ -42336,7 +42577,7 @@
           showToast(isCamPaused ? "Camera paused" : "Camera resumed");
         });
       }
-      // ---- Completely Redesigned Zero-Lag Smooth Camera Switch (Cached DeviceId + Seamless Swap + 3D Flip) ----
+      // ---- Fast, Android-Safe Camera Switch (Main Rear/Front Lens Only + Zero HAL Stall) ----
       let isFlippingCam = false;
       async function switchCameraSmoothly() {
         if (callMode !== "video" || !localStream || isFlippingCam) return;
@@ -42347,14 +42588,17 @@
         const capW = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 640 : q.width;
         const capH = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 360 : q.height;
         const capFps = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 22 : q.fps;
-        const hdCfg = {
-          width: { ideal: capW, max: Math.max(capW, q.width) },
-          height: { ideal: capH, max: Math.max(capH, q.height) },
-          frameRate: { ideal: capFps, max: q.fps }
+        const softCfg = {
+          width: { ideal: capW },
+          height: { ideal: capH },
+          frameRate: { ideal: capFps }
         };
+        const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
 
-        // Instant visual feedback — smooth 3D flip & pill spin before hardware responds
-        if (localPipEl) localPipEl.classList.add("is-flipping");
+        // Instant visual feedback on whichever video surface currently displays self-camera
+        const flipTargetEl = (!isGroupCall && isVideoSwapped) ? remoteVideoEl : localPipEl;
+        const flipVideoEl = (!isGroupCall && isVideoSwapped) ? remoteVideoEl : localVideoEl;
+        if (flipTargetEl) flipTargetEl.classList.add("is-flipping");
         if (btnFlipCam) btnFlipCam.classList.add("is-switching");
         if (isHardwareTorchOn) {
           await setHardwareTorch(false);
@@ -42362,97 +42606,100 @@
 
         const oldTracks = localStream.getVideoTracks();
         const currentDevId = (oldTracks[0] && oldTracks[0].getSettings) ? (oldTracks[0].getSettings().deviceId || "") : "";
-        let targetDevId = nextFacing === "environment" ? cameraDeviceCache.backId : cameraDeviceCache.frontId;
-        if (targetDevId && targetDevId === currentDevId && cameraDeviceCache.list.length > 1) {
-          const idx = cameraDeviceCache.list.findIndex((d) => d.deviceId === currentDevId);
-          targetDevId = cameraDeviceCache.list[(idx + 1) % cameraDeviceCache.list.length].deviceId;
-        }
-
-        const buildConstraint = (useDevId, exactFacing) => {
-          if (useDevId && targetDevId && targetDevId !== currentDevId) {
-            return { video: { deviceId: { exact: targetDevId }, ...hdCfg } };
-          }
-          return { video: { facingMode: exactFacing ? { exact: nextFacing } : { ideal: nextFacing }, ...hdCfg } };
-        };
-
         let newCam = null;
         let releasedOld = false;
-        const releaseOldTracks = async () => {
+
+        const releaseOldTracks = async (waitMs = 55) => {
           if (releasedOld) return;
           releasedOld = true;
           oldTracks.forEach((ot) => {
             localStream.removeTrack(ot);
             try { ot.stop(); } catch {}
           });
-          await new Promise((r) => setTimeout(r, 32));
+          if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+        };
+
+        const isAuxLensLabel = (lbl) => /macro|depth|tof|ir\b|infrared|mono|tele|wide|ultra|virtual|obs/i.test(lbl || "");
+
+        const tryAcquire = async (constraints, requireDifferentDevice = true) => {
+          try {
+            const cand = await navigator.mediaDevices.getUserMedia(constraints);
+            const ct = cand.getVideoTracks()[0];
+            if (!ct) {
+              cand.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+              return null;
+            }
+            const cid = ct.getSettings ? (ct.getSettings().deviceId || "") : "";
+            const cFacing = ct.getSettings ? (ct.getSettings().facingMode || "") : "";
+            const switchedOk = !requireDifferentDevice || !currentDevId || cid !== currentDevId || (cFacing && cFacing === nextFacing);
+            if (switchedOk) return cand;
+            cand.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+            return null;
+          } catch {
+            return null;
+          }
         };
 
         try {
-          // Fast Path A: Seamless live swap WITHOUT dropping old track first (0ms black frame on iOS / Desktop / dual-pipeline Android!)
-          try {
-            const candidate = await navigator.mediaDevices.getUserMedia(
-              targetDevId && targetDevId !== currentDevId ? buildConstraint(true, false) : buildConstraint(false, true)
-            );
-            const cTrack = candidate.getVideoTracks()[0];
-            const cId = (cTrack && cTrack.getSettings) ? (cTrack.getSettings().deviceId || "") : "";
-            if (cTrack && (!currentDevId || cId !== currentDevId)) {
-              newCam = candidate;
-            } else if (candidate) {
-              candidate.getTracks().forEach((t) => { try { t.stop(); } catch {} });
-            }
-          } catch {}
+          if (isMobileUa) {
+            // Mobile Android/iOS: ALWAYS release active camera track first so Android Camera2 HAL never stalls 1-2s!
+            // Prioritize facingMode so OS picks the PRIMARY main rear/front lens (avoiding macro/depth/IR/ToF sensors!)
+            await releaseOldTracks(55);
+            newCam =
+              (await tryAcquire({ video: { facingMode: { exact: nextFacing }, ...softCfg } }, true)) ||
+              (await tryAcquire({ video: { facingMode: { exact: nextFacing } } }, true)) ||
+              (await tryAcquire({ video: { facingMode: { ideal: nextFacing }, ...softCfg } }, true));
 
-          // Fast Path B: Single-camera lock fallback (Android Chrome) — ultra-short 32ms release + direct cached deviceId
-          if (!newCam) {
-            await releaseOldTracks();
-            if (!cameraDeviceCache.warmed) await warmCameraDeviceCache(true);
-            if (!targetDevId || targetDevId === currentDevId) {
-              const vids = cameraDeviceCache.list;
-              if (vids.length > 1) {
-                const curIdx = vids.findIndex((d) => d.deviceId === currentDevId);
-                const picked = vids.find((d) =>
-                  d.deviceId !== currentDevId &&
-                  (nextFacing === "environment" ? /back|rear|environment/i.test(d.label || "") : /front|user|selfie/i.test(d.label || ""))
-                ) || vids[(curIdx + 1) % vids.length];
-                if (picked) targetDevId = picked.deviceId;
+            // Last-resort deviceId fallback only if facingMode didn't switch (filtering out macro/depth/IR/tele/wide sensors)
+            if (!newCam) {
+              await warmCameraDeviceCache(true);
+              const vids = cameraDeviceCache.list || [];
+              const primaryMatch = vids.find((d) =>
+                d.deviceId !== currentDevId &&
+                !isAuxLensLabel(d.label) &&
+                (nextFacing === "environment" ? /back|rear|environment/i.test(d.label || "") : /front|user|selfie/i.test(d.label || ""))
+              ) || vids.find((d) => d.deviceId !== currentDevId && !isAuxLensLabel(d.label));
+              if (primaryMatch) {
+                newCam =
+                  (await tryAcquire({ video: { deviceId: { exact: primaryMatch.deviceId }, ...softCfg } }, true)) ||
+                  (await tryAcquire({ video: { deviceId: { exact: primaryMatch.deviceId } } }, true));
               }
             }
-            const tries = [];
-            if (targetDevId && targetDevId !== currentDevId) {
-              tries.push({ video: { deviceId: { exact: targetDevId }, ...hdCfg } });
-              tries.push({ video: { deviceId: { exact: targetDevId } } });
+          } else {
+            // Desktop: try direct facingMode or next non-auxiliary camera, releasing old track if busy
+            await warmCameraDeviceCache(false);
+            const vids = (cameraDeviceCache.list || []).filter((d) => !isAuxLensLabel(d.label));
+            const curIdx = vids.findIndex((d) => d.deviceId === currentDevId);
+            const nextDeskCam = vids.length > 1 ? vids[(curIdx + 1 + vids.length) % vids.length] : null;
+            newCam = await tryAcquire({ video: { facingMode: { exact: nextFacing }, ...softCfg } }, true);
+            if (!newCam && nextDeskCam && nextDeskCam.deviceId !== currentDevId) {
+              newCam = await tryAcquire({ video: { deviceId: { exact: nextDeskCam.deviceId }, ...softCfg } }, true);
             }
-            tries.push({ video: { facingMode: { exact: nextFacing }, ...hdCfg } });
-            tries.push({ video: { facingMode: { ideal: nextFacing }, ...hdCfg } });
-            for (const c of tries) {
-              try {
-                const cand = await navigator.mediaDevices.getUserMedia(c);
-                const ct = cand.getVideoTracks()[0];
-                const cid = (ct && ct.getSettings) ? (ct.getSettings().deviceId || "") : "";
-                if (ct && (!currentDevId || cid !== currentDevId || tries.length === 1)) {
-                  newCam = cand;
-                  break;
-                }
-                cand.getTracks().forEach((t) => { try { t.stop(); } catch {} });
-              } catch {}
+            if (!newCam) {
+              await releaseOldTracks(40);
+              if (nextDeskCam && nextDeskCam.deviceId !== currentDevId) {
+                newCam =
+                  (await tryAcquire({ video: { deviceId: { exact: nextDeskCam.deviceId }, ...softCfg } }, true)) ||
+                  (await tryAcquire({ video: { deviceId: { exact: nextDeskCam.deviceId } } }, true));
+              }
+              if (!newCam) {
+                newCam = await tryAcquire({ video: { facingMode: { ideal: nextFacing }, ...softCfg } }, true);
+              }
             }
           }
 
-          // Safety restore if device has only 1 camera
+          // Safety restore if device only has 1 usable camera
           if (!newCam) {
             if (releasedOld) {
-              newCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: camFacingMode } } }).catch(() => null);
+              newCam =
+                (await tryAcquire({ video: { facingMode: { ideal: camFacingMode }, ...softCfg } }, false)) ||
+                (await tryAcquire({ video: true }, false));
             }
             showToast("Only one camera available on this device.");
           } else {
-            camFacingMode = nextFacing;
-            // Remember resolved deviceId for instant future flips!
             const nt = newCam.getVideoTracks()[0];
-            const nId = (nt && nt.getSettings) ? (nt.getSettings().deviceId || "") : "";
-            if (nId) {
-              if (camFacingMode === "environment") cameraDeviceCache.backId = nId;
-              else cameraDeviceCache.frontId = nId;
-            }
+            const actualFacing = (nt && nt.getSettings) ? (nt.getSettings().facingMode || "") : "";
+            camFacingMode = (actualFacing === "environment" || actualFacing === "user") ? actualFacing : nextFacing;
             if (!releasedOld) {
               oldTracks.forEach((ot) => {
                 localStream.removeTrack(ot);
@@ -42468,7 +42715,7 @@
             localStream.addTrack(newTrack);
             attachLocalVideoPreview(localStream);
 
-            // Replace track on all active RTCPeerConnections in parallel for zero stall
+            // Replace track on all active RTCPeerConnections in parallel (without stalling local preview)
             const swaps = [];
             if (pc) {
               const vs = pc.getSenders().find((s) => (s.track && s.track.kind === "video") || (s.dtmf === null && !s.track));
@@ -42482,23 +42729,24 @@
                 swaps.push(gvs.replaceTrack(newTrack).then(() => applyVideoSenderEncoding(gvs, true)).catch(() => {}));
               }
             }
-            await Promise.all(swaps);
+            Promise.all(swaps).catch(() => {});
           }
 
-          // Smoothly complete 3D flip right as the first frame decodes
+          // Smoothly finish flip animation right as the new frame renders
           await new Promise((resolve) => {
             let done = false;
             const finish = () => { if (!done) { done = true; resolve(); } };
-            if (localVideoEl) {
-              localVideoEl.addEventListener("loadeddata", finish, { once: true });
+            if (flipVideoEl) {
+              flipVideoEl.addEventListener("loadeddata", finish, { once: true });
             }
-            setTimeout(finish, 180);
+            setTimeout(finish, 220);
           });
           syncCallUi();
         } catch {
           showToast("Could not switch camera on this device.");
         } finally {
           if (localPipEl) localPipEl.classList.remove("is-flipping");
+          if (remoteVideoEl) remoteVideoEl.classList.remove("is-flipping");
           if (btnFlipCam) setTimeout(() => btnFlipCam.classList.remove("is-switching"), 160);
           isFlippingCam = false;
         }
@@ -42510,7 +42758,7 @@
         });
       }
 
-      // ---- Freely Draggable & Resizable Self-Camera PiP (Drag Corner + Pinch + S/M/L Cycle) ----
+      // ---- Freely Draggable, Resizable & 1-Tap Swappable Video PiP ----
       if (localPipEl) {
         let pipSizeTagTimer = 0;
         const getPipSizeBounds = () => {
@@ -42555,9 +42803,15 @@
           localPipWidth = cw;
           localPipEl.style.setProperty("--nb-pip-w", `${cw}px`);
           localPipEl.style.setProperty("--nb-pip-h", `${ch}px`);
+          // Scale paused circular avatar & pill badge proportionally so they NEVER squish or cramp at any size
+          const avPx = Math.round(Math.max(30, Math.min(82, cw * 0.44)));
+          const badgeFs = Math.round(Math.max(8, Math.min(12.5, cw * 0.082)) * 10) / 10;
+          const badgePx = Math.round(Math.max(5, Math.min(11, cw * 0.068)));
+          localPipEl.style.setProperty("--nb-pip-av", `${avPx}px`);
+          localPipEl.style.setProperty("--nb-pip-badge-fs", `${badgeFs}px`);
+          localPipEl.style.setProperty("--nb-pip-badge-px", `${badgePx}px`);
           localPipEl.style.borderRadius = `${Math.max(14, Math.min(24, Math.round(cw * 0.175)))}px`;
           const info = getPipPresetLabel(cw);
-          if (pipSizeLbl) pipSizeLbl.textContent = info.key;
           if (pipSizeTag) pipSizeTag.textContent = `${info.name}`;
           if (flashTag) {
             localPipEl.classList.add("show-size-tag");
@@ -42573,6 +42827,7 @@
             applyLocalPipPos(rect.left, rect.top, false);
           }
         };
+        applyLocalPipSizeExternal = applyLocalPipSize;
         const restoreLocalPipPos = () => {
           applyLocalPipSize(localPipWidth, false, false);
           const b = getLocalPipBounds();
@@ -42596,21 +42851,6 @@
             applyLocalPipPos(x, y, false);
           }
         });
-
-        // 1-tap S / M / L Size Preset Cycle Button
-        if (btnPipSize) {
-          btnPipSize.addEventListener("pointerdown", (e) => e.stopPropagation());
-          btnPipSize.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const cur = getPipPresetLabel(localPipWidth).key;
-            const nextPreset = cur === "S" ? LOCAL_PIP_PRESETS[1] : (cur === "M" ? LOCAL_PIP_PRESETS[2] : LOCAL_PIP_PRESETS[0]);
-            applyLocalPipSize(nextPreset.w, true, true);
-            const b = getLocalPipBounds();
-            const x = b.minX + localPipNormPos.rx * (b.maxX - b.minX);
-            const y = b.minY + localPipNormPos.ry * (b.maxY - b.minY);
-            applyLocalPipPos(x, y, true);
-          });
-        }
 
         // Smooth Corner Drag-to-Resize Handle
         if (pipResizeHandle) {
@@ -42650,20 +42890,20 @@
           pipResizeHandle.addEventListener("click", (e) => e.stopPropagation());
         }
 
-        // Single-finger Drag + Two-finger Pinch-to-Resize directly on Local PiP
-        let pipDrag = false, pipPtrId = null, pipStartX = 0, pipStartY = 0, pipOrigL = 0, pipOrigT = 0;
+        // Single-finger Drag + Two-finger Pinch-to-Resize + 1-Tap Main/PiP Swap
+        let pipDrag = false, pipDragMoved = false, pipHadPinch = false;
+        let pipPtrId = null, pipStartX = 0, pipStartY = 0, pipOrigL = 0, pipOrigT = 0;
         const activePipPointers = new Map();
         let pinchStartDist = 0, pinchOrigW = 112;
 
         localPipEl.addEventListener("pointerdown", (e) => {
           if (e.button !== undefined && e.button !== 0) return;
-          if (
-            (btnPipSize && (e.target === btnPipSize || btnPipSize.contains(e.target))) ||
-            (pipResizeHandle && (e.target === pipResizeHandle || pipResizeHandle.contains(e.target)))
-          ) return;
+          if (pipResizeHandle && (e.target === pipResizeHandle || pipResizeHandle.contains(e.target))) return;
           activePipPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (activePipPointers.size === 2) {
             pipDrag = false;
+            pipDragMoved = true;
+            pipHadPinch = true;
             pipPtrId = null;
             localPipEl.classList.remove("is-dragging");
             localPipEl.classList.add("is-resizing");
@@ -42674,6 +42914,8 @@
             return;
           }
           pipDrag = true;
+          pipDragMoved = false;
+          pipHadPinch = false;
           pipPtrId = e.pointerId;
           const rect = localPipEl.getBoundingClientRect();
           pipStartX = e.clientX;
@@ -42694,9 +42936,16 @@
             return;
           }
           if (!pipDrag || e.pointerId !== pipPtrId) return;
-          applyLocalPipPos(pipOrigL + (e.clientX - pipStartX), pipOrigT + (e.clientY - pipStartY), false);
+          const dx = e.clientX - pipStartX;
+          const dy = e.clientY - pipStartY;
+          if (!pipDragMoved && Math.hypot(dx, dy) >= 7) {
+            pipDragMoved = true;
+          }
+          if (pipDragMoved) {
+            applyLocalPipPos(pipOrigL + dx, pipOrigT + dy, false);
+          }
         });
-        const endPipDrag = (e) => {
+        const endPipDrag = (e, cancelled = false) => {
           if (e) activePipPointers.delete(e.pointerId);
           if (pinchStartDist > 0 && activePipPointers.size < 2) {
             pinchStartDist = 0;
@@ -42706,15 +42955,23 @@
             applyLocalPipPos(rect.left, rect.top, true);
           }
           if (!pipDrag || (e && pipPtrId !== null && e.pointerId !== pipPtrId)) return;
+          const wasDrag = pipDragMoved;
+          const wasPinch = pipHadPinch;
           pipDrag = false;
           pipPtrId = null;
           localPipEl.classList.remove("is-dragging");
           try { if (e) localPipEl.releasePointerCapture(e.pointerId); } catch {}
-          const rect = localPipEl.getBoundingClientRect();
-          applyLocalPipPos(rect.left, rect.top, true);
+          if (wasDrag) {
+            const rect = localPipEl.getBoundingClientRect();
+            applyLocalPipPos(rect.left, rect.top, true);
+          } else if (!cancelled && !wasPinch && !isGroupCall && callMode === "video" && callState !== "idle") {
+            // 1-Tap on PiP cleanly swaps Main full-screen video <-> PiP video!
+            isVideoSwapped = !isVideoSwapped;
+            syncCallUi();
+          }
         };
-        localPipEl.addEventListener("pointerup", endPipDrag);
-        localPipEl.addEventListener("pointercancel", endPipDrag);
+        localPipEl.addEventListener("pointerup", (e) => endPipDrag(e, false));
+        localPipEl.addEventListener("pointercancel", (e) => endPipDrag(e, true));
       }
       let snapSavedTimer = 0;
       let isSnapBusy = false;
@@ -42724,8 +42981,10 @@
         setTimeout(() => { isSnapBusy = false; }, 750);
 
         const isMin = miniPill && !miniPill.classList.contains("hidden");
-        const activeRemote = (isMin && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : remoteVideoEl;
-        const activeLocal = (isMin && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : localVideoEl;
+        const stageRem = (!isGroupCall && isVideoSwapped) ? localVideoEl : remoteVideoEl;
+        const stageLoc = (!isGroupCall && isVideoSwapped) ? remoteVideoEl : localVideoEl;
+        const activeRemote = (isMin && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : stageRem;
+        const activeLocal = (isMin && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : stageLoc;
         const groupVids = (isGroupCall && groupVideoGridEl)
           ? Array.from(groupVideoGridEl.querySelectorAll(".nb-call-grp-tile:not(.is-paused) video")).filter((v) => v.videoWidth > 0 && v.videoHeight > 0)
           : [];
@@ -43307,10 +43566,11 @@
         if (recMenu.contains(e.target) || (btnRecord && btnRecord.contains(e.target))) return;
         hideRecModeMenu();
       });
-      // Cinema Mode: tap remote video / background in video call to cleanly toggle HUD
+      // Cinema Mode: tap full-screen video background in video call to cleanly toggle HUD
       if (overlay) {
         overlay.addEventListener("click", (e) => {
-          if (callMode !== "video" || callState !== "active" || isRemoteCamPaused) return;
+          const mainPausedNow = (!isGroupCall && isVideoSwapped) ? isCamPaused : isRemoteCamPaused;
+          if (callMode !== "video" || callState !== "active" || mainPausedNow) return;
           const t = e.target;
           if (!t) return;
           if (
@@ -43323,20 +43583,6 @@
           ) return;
           hudHidden = !hudHidden;
           overlay.classList.toggle("is-hud-hidden", hudHidden);
-        });
-      }
-      // Double-tap Local PiP to quickly flip front/back camera
-      if (localPipEl) {
-        let lastPipTapTs = 0;
-        localPipEl.addEventListener("click", (e) => {
-          if (e.target && e.target.closest("button")) return;
-          const now = Date.now();
-          if (now - lastPipTapTs < 340) {
-            lastPipTapTs = 0;
-            switchCameraSmoothly();
-          } else {
-            lastPipTapTs = now;
-          }
         });
       }
 
