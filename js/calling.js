@@ -762,13 +762,14 @@ export function initNiribiliVoiceCalling(deps) {
         if (!btnStartCall) return;
         const target = chatUid || state.activeChatUid;
         if (!target) {
-          btnStartCall.classList.remove("is-expanded", "is-muted");
+          btnStartCall.classList.remove("is-expanded", "is-muted", "is-video-call");
           return;
         }
-        // 1. Active / Waiting / Connecting call with this peer -> glowing capsule with live state/timer + mute indicator
+        // 1. Active / Waiting / Connecting call with this peer -> always-green glowing capsule with audio/video icon
         if (callState !== "idle" && peerUid === target) {
           btnStartCall.classList.add("is-expanded");
-          btnStartCall.classList.toggle("is-muted", Boolean(isMuted));
+          btnStartCall.classList.remove("is-muted");
+          btnStartCall.classList.toggle("is-video-call", callMode === "video");
           if (hdrCallLabel) {
             if (callState === "active") {
               hdrCallLabel.textContent = fmtSec((Date.now() - callStartTs) / 1000);
@@ -787,6 +788,7 @@ export function initNiribiliVoiceCalling(deps) {
             btnStartCall.classList.add("is-expanded");
             btnStartCall.classList.remove("is-muted");
             const hasVid = Array.from(gMap.values()).some((v) => v && v.mode === "video");
+            btnStartCall.classList.toggle("is-video-call", hasVid);
             if (hdrCallLabel) hdrCallLabel.textContent = hasVid ? `Video (${gMap.size})` : `Join (${gMap.size})`;
             return;
           }
@@ -796,11 +798,12 @@ export function initNiribiliVoiceCalling(deps) {
         if (room && (Date.now() - room.openedAt) <= 30 * 60 * 1000) {
           btnStartCall.classList.add("is-expanded");
           btnStartCall.classList.remove("is-muted");
+          btnStartCall.classList.toggle("is-video-call", room.mode === "video");
           if (hdrCallLabel) hdrCallLabel.textContent = room.mode === "video" ? "Join Video" : "Join";
           return;
         }
         // 4. Idle -> clean circular phone icon inside the pill
-        btnStartCall.classList.remove("is-expanded", "is-muted");
+        btnStartCall.classList.remove("is-expanded", "is-muted", "is-video-call");
       }
 
       function syncVoiceRoomBarForChat(chatUid) {
@@ -1550,11 +1553,15 @@ export function initNiribiliVoiceCalling(deps) {
       function startCallTimer() {
         if (callTimerInt) clearInterval(callTimerInt);
         if (!callStartTs) callStartTs = Date.now();
+        saveActiveCallCheckpoint();
+        let cpTick = 0;
         const initElapsed = fmtCallClock((Date.now() - callStartTs) / 1000);
         if (statusEl) statusEl.textContent = initElapsed;
         if (vpTimeEl) vpTimeEl.textContent = initElapsed;
         callTimerInt = setInterval(() => {
           if (callState !== "active") return;
+          cpTick += 1;
+          if ((cpTick % 2) === 0) saveActiveCallCheckpoint();
           const elapsed = fmtCallClock((Date.now() - callStartTs) / 1000);
           statusEl.textContent = elapsed;
           miniLabel.textContent = elapsed;
@@ -2478,9 +2485,9 @@ export function initNiribiliVoiceCalling(deps) {
         return `${yyyy}-${mm}-${dd}_${p2(h12)}-${min}${ampm}`;
       }
 
-      function buildCallRecordingFilename(ext, startTs, durationMs) {
+      function buildCallRecordingFilename(ext, startTs, durationMs, peerNameOverride = "") {
         // Always use the peer's real Profile Name (not nickname)
-        const rawName = (peerInfo && (peerInfo.displayName || peerInfo.username)) || "Call";
+        const rawName = peerNameOverride || (peerInfo && (peerInfo.displayName || peerInfo.username)) || "Call";
         const safePeer = String(rawName)
           .trim()
           .replace(/[\\/:*?"<>|]+/g, "")
@@ -2491,12 +2498,51 @@ export function initNiribiliVoiceCalling(deps) {
         return `${safePeer}_${timeTag}_${durTag}.${ext}`;
       }
 
-      function saveRecordedBlobToPhone(blob, mime, isVideoRec = false, startTs = Date.now(), durationMs = 0) {
+      function buildCallSnapshotFilename(tsMs = Date.now()) {
+        const rawName = (peerInfo && (peerInfo.displayName || peerInfo.username)) || "Call";
+        const safePeer = String(rawName)
+          .trim()
+          .replace(/[\\/:*?"<>|]+/g, "")
+          .replace(/\s+/g, "_")
+          .slice(0, 32) || "Call";
+        const d = new Date(Number(tsMs) || Date.now());
+        const p2 = (n) => String(n).padStart(2, "0");
+        const yyyy = d.getFullYear();
+        const mm = p2(d.getMonth() + 1);
+        const dd = p2(d.getDate());
+        const h24 = d.getHours();
+        const ampm = h24 >= 12 ? "PM" : "AM";
+        let h12 = h24 % 12;
+        if (h12 === 0) h12 = 12;
+        const min = p2(d.getMinutes());
+        const sec = p2(d.getSeconds());
+        return `${safePeer}_${yyyy}-${mm}-${dd}_${p2(h12)}-${min}-${sec}${ampm}_SS.jpg`;
+      }
+
+      let callSaveFxPhaseTimer = 0;
+      let callSaveFxHideTimer = 0;
+      function triggerCallSaveIndicator() {
+        const el = $("nb-call-save-fx");
+        if (!el) return;
+        clearTimeout(callSaveFxPhaseTimer);
+        clearTimeout(callSaveFxHideTimer);
+        el.classList.remove("is-done");
+        el.classList.add("is-saving");
+        callSaveFxPhaseTimer = setTimeout(() => {
+          el.classList.remove("is-saving");
+          el.classList.add("is-done");
+        }, 420);
+        callSaveFxHideTimer = setTimeout(() => {
+          el.classList.remove("is-saving", "is-done");
+        }, 1650);
+      }
+
+      function saveRecordedBlobToPhone(blob, mime, isVideoRec = false, startTs = Date.now(), durationMs = 0, peerNameOverride = "") {
         if (!blob || blob.size === 0) return;
         const ext = isVideoRec
           ? (mime && mime.includes("mp4") ? "mp4" : "webm")
           : (mime && (mime.includes("mpeg") || mime.includes("mp3")) ? "mp3" : (mime && mime.includes("mp4") ? "m4a" : "webm"));
-        const filename = buildCallRecordingFilename(ext, startTs, durationMs);
+        const filename = buildCallRecordingFilename(ext, startTs, durationMs, peerNameOverride);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -2507,10 +2553,324 @@ export function initNiribiliVoiceCalling(deps) {
           try { document.body.removeChild(a); } catch {}
           try { URL.revokeObjectURL(url); } catch {}
         }, 2000);
+        triggerCallSaveIndicator();
         const sizeLabel = blob.size >= 1024 * 1024
           ? `${(blob.size / (1024 * 1024)).toFixed(1)} MB`
           : `${Math.max(1, Math.round(blob.size / 1024))} KB`;
-        showToast(`${isVideoRec ? "HD MP4 Video" : "MP3 Audio"} saved (${sizeLabel} · ${filename})`);
+        showToast(`${isVideoRec ? "HD MP4 Video" : "MP3 Audio"} saved (${sizeLabel})`);
+      }
+
+      // =========================================================================
+      // CRASH RECOVERY ENGINE: Active Call Log Checkpoint + IndexedDB Rec Vault
+      // =========================================================================
+      const ACTIVE_CALL_CP_KEY = "nb_active_call_checkpoint_v1";
+      const REC_VAULT_DB = "niribili_rec_crash_vault_v1";
+      let recVaultDbPromise = null;
+      let recVaultActive = false;
+      let recVaultKind = "";
+      let recVaultFlushInt = 0;
+      let recVaultPendingMp3 = [];
+      let recVaultPendingMp4 = [];
+      let recVaultSavedVidCfg = false;
+      let recVaultSavedAudCfg = false;
+      let recVaultMetaCache = null;
+
+      function saveActiveCallCheckpoint() {
+        try {
+          if (callState === "idle" || !peerUid || !activeRoomId) return;
+          const cp = {
+            roomId: activeRoomId,
+            peerUid,
+            mode: callMode || "audio",
+            wasGroup: Boolean(isGroupCall),
+            wasCaller: roomRole !== "joiner",
+            callStartTs: callStartTs || 0,
+            lastAliveTs: Date.now(),
+            wasConnected: callState === "active" && callStartTs > 0
+          };
+          localStorage.setItem(ACTIVE_CALL_CP_KEY, JSON.stringify(cp));
+        } catch {}
+      }
+
+      function clearActiveCallCheckpoint(onlyRoomId = "") {
+        try {
+          if (onlyRoomId) {
+            const raw = localStorage.getItem(ACTIVE_CALL_CP_KEY);
+            if (!raw) return;
+            const cp = JSON.parse(raw);
+            if (cp && cp.roomId && cp.roomId !== onlyRoomId) return;
+          }
+          localStorage.removeItem(ACTIVE_CALL_CP_KEY);
+        } catch {}
+      }
+
+      function openRecVaultDb() {
+        if (recVaultDbPromise) return recVaultDbPromise;
+        recVaultDbPromise = new Promise((resolve) => {
+          try {
+            if (typeof indexedDB === "undefined") { resolve(null); return; }
+            const req = indexedDB.open(REC_VAULT_DB, 1);
+            req.onupgradeneeded = () => {
+              const idb = req.result;
+              if (!idb.objectStoreNames.contains("meta")) {
+                idb.createObjectStore("meta", { keyPath: "id" });
+              }
+              if (!idb.objectStoreNames.contains("chunks")) {
+                idb.createObjectStore("chunks", { autoIncrement: true });
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch {
+            resolve(null);
+          }
+        });
+        return recVaultDbPromise;
+      }
+
+      async function recVaultClear() {
+        recVaultActive = false;
+        recVaultKind = "";
+        recVaultPendingMp3 = [];
+        recVaultPendingMp4 = [];
+        recVaultSavedVidCfg = false;
+        recVaultSavedAudCfg = false;
+        recVaultMetaCache = null;
+        if (recVaultFlushInt) { clearInterval(recVaultFlushInt); recVaultFlushInt = 0; }
+        try {
+          const idb = await openRecVaultDb();
+          if (!idb) return;
+          await new Promise((resolve) => {
+            const tx = idb.transaction(["meta", "chunks"], "readwrite");
+            tx.objectStore("meta").clear();
+            tx.objectStore("chunks").clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
+          });
+        } catch {}
+      }
+
+      async function recVaultInit(metaObj) {
+        await recVaultClear();
+        recVaultActive = true;
+        recVaultKind = metaObj.kind;
+        recVaultMetaCache = {
+          id: "active",
+          ...metaObj,
+          lastTs: metaObj.startTs || Date.now(),
+          pausedAccumMs: 0,
+          totalBytes: 0
+        };
+        try {
+          const idb = await openRecVaultDb();
+          if (!idb) return;
+          await new Promise((resolve) => {
+            const tx = idb.transaction(["meta"], "readwrite");
+            tx.objectStore("meta").put(recVaultMetaCache);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
+          });
+        } catch {}
+        if (recVaultFlushInt) clearInterval(recVaultFlushInt);
+        recVaultFlushInt = setInterval(() => {
+          flushRecVaultPending();
+        }, 2800);
+      }
+
+      async function flushRecVaultPending() {
+        if (!recVaultActive || !recVaultMetaCache) return;
+        // Hard safety cap (~150MB) so we never exhaust device quota during marathon recordings
+        if (recTotalBytes > 150 * 1024 * 1024) {
+          recVaultPendingMp3 = [];
+          recVaultPendingMp4 = [];
+          return;
+        }
+        const mp3Batch = recVaultPendingMp3;
+        const mp4Batch = recVaultPendingMp4;
+        if (mp3Batch.length === 0 && mp4Batch.length === 0) return;
+        recVaultPendingMp3 = [];
+        recVaultPendingMp4 = [];
+
+        try {
+          const idb = await openRecVaultDb();
+          if (!idb) return;
+          let addedBytes = 0;
+          let mergedMp3 = null;
+          if (mp3Batch.length > 0) {
+            let totalLen = 0;
+            for (const c of mp3Batch) totalLen += c.byteLength;
+            mergedMp3 = new Uint8Array(totalLen);
+            let off = 0;
+            for (const c of mp3Batch) {
+              mergedMp3.set(c, off);
+              off += c.byteLength;
+            }
+            addedBytes += totalLen;
+          }
+          if (mp4Batch.length > 0) {
+            for (const item of mp4Batch) addedBytes += (item.data ? item.data.byteLength : 0);
+          }
+          recVaultMetaCache.lastTs = (recPaused && recPausedAt > 0) ? recPausedAt : Date.now();
+          recVaultMetaCache.pausedAccumMs = recPausedAccumMs || 0;
+          recVaultMetaCache.totalBytes = (recVaultMetaCache.totalBytes || 0) + addedBytes;
+
+          await new Promise((resolve) => {
+            const tx = idb.transaction(["meta", "chunks"], "readwrite");
+            const cs = tx.objectStore("chunks");
+            if (mergedMp3 && mergedMp3.byteLength > 0) {
+              cs.add({ stream: "mp3", data: mergedMp3 });
+            }
+            for (const item of mp4Batch) {
+              cs.add(item);
+            }
+            tx.objectStore("meta").put(recVaultMetaCache);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
+          });
+        } catch {}
+      }
+
+      async function recVaultReadDraft() {
+        try {
+          const idb = await openRecVaultDb();
+          if (!idb) return null;
+          return await new Promise((resolve) => {
+            const tx = idb.transaction(["meta", "chunks"], "readonly");
+            const metaReq = tx.objectStore("meta").get("active");
+            const chunksReq = tx.objectStore("chunks").getAll();
+            let meta = null;
+            let chunks = [];
+            metaReq.onsuccess = () => { meta = metaReq.result || null; };
+            chunksReq.onsuccess = () => { chunks = chunksReq.result || []; };
+            tx.oncomplete = () => {
+              if (!meta || !chunks.length || !(meta.totalBytes > 0)) resolve(null);
+              else resolve({ meta, chunks });
+            };
+            tx.onerror = () => resolve(null);
+            tx.onabort = () => resolve(null);
+          });
+        } catch {
+          return null;
+        }
+      }
+
+      async function recoverCrashedCallLog() {
+        try {
+          const raw = localStorage.getItem(ACTIVE_CALL_CP_KEY);
+          if (!raw) return;
+          const cp = JSON.parse(raw);
+          if (!cp || !cp.peerUid || !cp.roomId) {
+            localStorage.removeItem(ACTIVE_CALL_CP_KEY);
+            return;
+          }
+          if (callState !== "idle" && activeRoomId === cp.roomId) return;
+          const durSec = (cp.wasConnected && cp.callStartTs > 0 && cp.lastAliveTs > cp.callStartTs)
+            ? Math.max(1, Math.round((cp.lastAliveTs - cp.callStartTs) / 1000))
+            : 0;
+          await saveCallSummaryBubble(
+            cp.peerUid,
+            cp.roomId,
+            cp.mode || "audio",
+            Boolean(cp.wasGroup),
+            durSec,
+            false,
+            cp.wasCaller !== false
+          );
+          clearActiveCallCheckpoint(cp.roomId);
+        } catch {}
+      }
+
+      async function checkCrashedRecordingRecovery() {
+        if (isRecActive) return;
+        const draft = await recVaultReadDraft();
+        if (!draft) return;
+        const bar = $("nb-rec-recovery-bar");
+        const metaEl = $("nb-rec-recovery-meta");
+        const btnSave = $("btn-rec-recover-save");
+        const btnDismiss = $("btn-rec-recover-dismiss");
+        if (!bar || !btnSave || !btnDismiss) return;
+
+        const { meta, chunks } = draft;
+        const durMs = Math.max(1000, (meta.lastTs || Date.now()) - (meta.startTs || Date.now()) - (meta.pausedAccumMs || 0));
+        const durLabel = formatRecDurationTag(durMs);
+        const sizeLabel = fmtRecSize(meta.totalBytes || 0);
+        const kindLabel = meta.kind === "mp4" ? "Video" : "Audio";
+        if (metaEl) {
+          metaEl.textContent = `${meta.peerName || "Call"} · ${kindLabel} · ${durLabel} · ${sizeLabel}`;
+        }
+        bar.classList.remove("hidden");
+
+        btnSave.onclick = async () => {
+          btnSave.disabled = true;
+          btnSave.textContent = "Saving...";
+          try {
+            if (meta.kind === "mp3") {
+              const parts = chunks.filter((c) => c && c.stream === "mp3" && c.data).map((c) => c.data);
+              const blob = new Blob(parts, { type: "audio/mpeg" });
+              saveRecordedBlobToPhone(blob, "audio/mpeg", false, meta.startTs, durMs, meta.peerName || "Call");
+            } else if (meta.kind === "mp4") {
+              const muxerMod = await ensureMp4MuxerLoaded();
+              if (!muxerMod || !muxerMod.Muxer || !muxerMod.ArrayBufferTarget) {
+                throw new Error("MP4 muxer unavailable");
+              }
+              const target = new muxerMod.ArrayBufferTarget();
+              const muxer = new muxerMod.Muxer({
+                target,
+                video: { codec: "avc", width: meta.videoWidth || 540, height: meta.videoHeight || 960 },
+                audio: { codec: "aac", numberOfChannels: meta.numberOfChannels || 2, sampleRate: meta.sampleRate || 48000 },
+                fastStart: "in-memory",
+                firstTimestampBehavior: "offset"
+              });
+              let sawVidKey = false;
+              let firstVidMeta = null;
+              let firstAudMeta = null;
+              for (const item of chunks) {
+                if (!item || !item.data) continue;
+                if (item.stream === "v") {
+                  if (item.decoderConfig && !firstVidMeta) firstVidMeta = { decoderConfig: item.decoderConfig };
+                  if (!sawVidKey && item.type !== "key") continue;
+                  sawVidKey = true;
+                  const evc = new EncodedVideoChunk({
+                    type: item.type === "key" ? "key" : "delta",
+                    timestamp: Number(item.timestamp) || 0,
+                    duration: Number(item.duration) || 40000,
+                    data: item.data
+                  });
+                  muxer.addVideoChunk(evc, firstVidMeta || undefined);
+                  firstVidMeta = null;
+                } else if (item.stream === "a") {
+                  if (item.decoderConfig && !firstAudMeta) firstAudMeta = { decoderConfig: item.decoderConfig };
+                  const eac = new EncodedAudioChunk({
+                    type: item.type === "key" ? "key" : "delta",
+                    timestamp: Number(item.timestamp) || 0,
+                    duration: Number(item.duration) || 21333,
+                    data: item.data
+                  });
+                  muxer.addAudioChunk(eac, firstAudMeta || undefined);
+                  firstAudMeta = null;
+                }
+              }
+              muxer.finalize();
+              const mp4Blob = new Blob([target.buffer], { type: "video/mp4" });
+              saveRecordedBlobToPhone(mp4Blob, "video/mp4", true, meta.startTs, durMs, meta.peerName || "Call");
+            }
+            await recVaultClear();
+            bar.classList.add("hidden");
+          } catch (err) {
+            console.warn("Recovered recording save error:", err);
+            showToast("Could not rebuild recovered recording.");
+            btnSave.disabled = false;
+            btnSave.textContent = "Save";
+          }
+        };
+
+        btnDismiss.onclick = async () => {
+          await recVaultClear();
+          bar.classList.add("hidden");
+        };
       }
 
       function drawCoverVideo(ctx, vidEl, x, y, w, h, mirror = false) {
@@ -2681,14 +3041,25 @@ export function initNiribiliVoiceCalling(deps) {
         recStartTs = Date.now();
         recMp4StartTsSnapshot = recStartTs;
         const recordWithVideo = (callMode === "video") && !audioOnlyOverride;
-        recTimerEl.textContent = recordWithVideo ? "MP4 HD 0:00" : "MP3 0:00";
+        const recTagEl = $("nb-call-rec-tag");
+        const recSizeEl = $("nb-call-rec-size");
+        if (recTagEl) recTagEl.textContent = recordWithVideo ? "MP4 HD" : "MP3";
+        if (recTimerEl) recTimerEl.textContent = "0:00";
+        if (recSizeEl) { recSizeEl.textContent = ""; recSizeEl.classList.add("hidden"); }
         if (recTimerInt) clearInterval(recTimerInt);
         recTimerInt = setInterval(() => {
           if (!isRecActive) return;
           const activeMs = (recPaused && recPausedAt > 0 ? recPausedAt : Date.now()) - recStartTs - recPausedAccumMs;
-          const prefix = recPaused ? "PAUSED" : (recordWithVideo ? "MP4 HD" : "MP3");
-          const sz = recTotalBytes > 0 ? ` · ${fmtRecSize(recTotalBytes)}` : "";
-          recTimerEl.textContent = `${prefix} ${fmtSec(activeMs / 1000)}${sz}`;
+          if (recTagEl) recTagEl.textContent = recPaused ? "PAUSED" : (recordWithVideo ? "MP4 HD" : "MP3");
+          if (recTimerEl) recTimerEl.textContent = fmtSec(activeMs / 1000);
+          if (recSizeEl) {
+            if (recTotalBytes > 0) {
+              recSizeEl.textContent = fmtRecSize(recTotalBytes);
+              recSizeEl.classList.remove("hidden");
+            } else {
+              recSizeEl.classList.add("hidden");
+            }
+          }
         }, 1000);
 
         if (asInitiator) {
@@ -2762,6 +3133,11 @@ export function initNiribiliVoiceCalling(deps) {
                 recMp3Encoder = new lame.Mp3Encoder(2, sampleRate, 192);
                 recMp3Chunks = [];
                 recMp3Active = true;
+                recVaultInit({
+                  kind: "mp3",
+                  peerName: (peerInfo && (peerInfo.displayName || peerInfo.username)) || "Call",
+                  startTs: recStartTs
+                }).catch(() => {});
 
                 const proc = recAudioCtx.createScriptProcessor(4096, 2, 2);
                 const silentGain = recAudioCtx.createGain();
@@ -2777,6 +3153,7 @@ export function initNiribiliVoiceCalling(deps) {
                     if (mp3Buf && mp3Buf.length > 0) {
                       const copy = new Uint8Array(mp3Buf);
                       recMp3Chunks.push(copy);
+                      if (recVaultActive && recVaultKind === "mp3") recVaultPendingMp3.push(copy);
                       trackRecBytes(copy.byteLength);
                     }
                   } catch {}
@@ -2959,6 +3336,23 @@ export function initNiribiliVoiceCalling(deps) {
                         try {
                           muxer.addVideoChunk(chunk, meta);
                           trackRecBytes(chunk.byteLength || 0);
+                          if (recVaultActive && recVaultKind === "mp4" && chunk.byteLength > 0 && recTotalBytes <= 150 * 1024 * 1024) {
+                            const buf = new Uint8Array(chunk.byteLength);
+                            chunk.copyTo(buf);
+                            let dCfg = null;
+                            if (!recVaultSavedVidCfg && meta && meta.decoderConfig) {
+                              recVaultSavedVidCfg = true;
+                              dCfg = meta.decoderConfig;
+                            }
+                            recVaultPendingMp4.push({
+                              stream: "v",
+                              type: chunk.type,
+                              timestamp: chunk.timestamp,
+                              duration: chunk.duration || 0,
+                              data: buf,
+                              decoderConfig: dCfg
+                            });
+                          }
                         } catch {}
                       },
                       error: (e) => console.warn("VideoEncoder error:", e)
@@ -2970,6 +3364,23 @@ export function initNiribiliVoiceCalling(deps) {
                         try {
                           muxer.addAudioChunk(chunk, meta);
                           trackRecBytes(chunk.byteLength || 0);
+                          if (recVaultActive && recVaultKind === "mp4" && chunk.byteLength > 0 && recTotalBytes <= 150 * 1024 * 1024) {
+                            const buf = new Uint8Array(chunk.byteLength);
+                            chunk.copyTo(buf);
+                            let dCfg = null;
+                            if (!recVaultSavedAudCfg && meta && meta.decoderConfig) {
+                              recVaultSavedAudCfg = true;
+                              dCfg = meta.decoderConfig;
+                            }
+                            recVaultPendingMp4.push({
+                              stream: "a",
+                              type: chunk.type,
+                              timestamp: chunk.timestamp,
+                              duration: chunk.duration || 0,
+                              data: buf,
+                              decoderConfig: dCfg
+                            });
+                          }
                         } catch {}
                       },
                       error: (e) => console.warn("AudioEncoder error:", e)
@@ -2981,6 +3392,15 @@ export function initNiribiliVoiceCalling(deps) {
                     recMp4VideoEncoder = vEnc;
                     recMp4AudioEncoder = aEnc;
                     recMp4Active = true;
+                    recVaultInit({
+                      kind: "mp4",
+                      peerName: (peerInfo && (peerInfo.displayName || peerInfo.username)) || "Call",
+                      startTs: recStartTs,
+                      videoWidth: cw,
+                      videoHeight: ch,
+                      sampleRate: aacCfg.sampleRate || 48000,
+                      numberOfChannels: aacCfg.numberOfChannels || 2
+                    }).catch(() => {});
 
                     // Synchronized PCM -> AAC audio capture
                     let audioSamplesEncoded = 0;
@@ -3186,11 +3606,13 @@ export function initNiribiliVoiceCalling(deps) {
             recTotalBytes = 0;
             if (recAudioCtx) { try { recAudioCtx.close(); } catch {} recAudioCtx = null; }
             saveRecordedBlobToPhone(mp3Blob, "audio/mpeg", false, startTsSnap, activeDurationMs);
+            recVaultClear().catch(() => {});
           } catch (e) {
             console.warn("MP3 finalize error:", e);
             recMp3Chunks = [];
             recMp3Encoder = null;
             if (recAudioCtx) { try { recAudioCtx.close(); } catch {} recAudioCtx = null; }
+            recVaultClear().catch(() => {});
           }
         }
         // Finalize Universal FastStart MP4 Video Recording
@@ -3229,6 +3651,7 @@ export function initNiribiliVoiceCalling(deps) {
             } finally {
               if (ctxToClose) { try { ctxToClose.close(); } catch {} }
               recMp4StopInFlight = false;
+              recVaultClear().catch(() => {});
             }
           })();
         }
@@ -3965,6 +4388,17 @@ export function initNiribiliVoiceCalling(deps) {
       async function saveCallSummaryBubble(targetUid, roomId, mode, wasGroup, durSec, isMissedIncoming = false, isOutgoingCall = true) {
         if (!targetUid || !roomId || loggedCallRoomIds.has(roomId)) return;
         loggedCallRoomIds.add(roomId);
+        // Prevent duplicate logs if a call was already saved before reload/crash recovery
+        try {
+          const existing = await db.messages
+            .where("chatUid").equals(targetUid)
+            .filter((m) => m && m.type === "call_log" && typeof m.clientMsgId === "string" && m.clientMsgId.startsWith(`calllog_${roomId}_`))
+            .first();
+          if (existing) {
+            clearActiveCallCheckpoint(roomId);
+            return;
+          }
+        } catch {}
         const now = Date.now();
         const isVid = mode === "video";
         const durStr = formatCallLogDuration(durSec);
@@ -3990,6 +4424,7 @@ export function initNiribiliVoiceCalling(deps) {
         };
         try {
           await db.messages.add(callMsg);
+          clearActiveCallCheckpoint(roomId);
         } catch {}
         // Only show call preview in Home Chat List when the other person called (not for my own outgoing calls)
         if (!outgoing) {
@@ -4190,8 +4625,22 @@ export function initNiribiliVoiceCalling(deps) {
         }
       });
 
+      // Flush active call checkpoint + recording vault when backgrounded or page hides (never tears down call!)
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          saveActiveCallCheckpoint();
+          if (recVaultActive) flushRecVaultPending();
+        }
+      });
+      window.addEventListener("pagehide", () => {
+        saveActiveCallCheckpoint();
+        if (recVaultActive) flushRecVaultPending();
+      });
+
       // Only tear down on real tab close/reload (NOT pagehide, which mobile browsers can fire when locking screen!)
       window.addEventListener("beforeunload", () => {
+        saveActiveCallCheckpoint();
+        if (recVaultActive) flushRecVaultPending();
         if (callState !== "idle") {
           try { leaveVoiceRoom(true, ""); } catch {}
         }
@@ -4576,9 +5025,12 @@ export function initNiribiliVoiceCalling(deps) {
         const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
 
         // Instant visual feedback on whichever video surface currently displays self-camera
-        const flipTargetEl = (!isGroupCall && isVideoSwapped) ? remoteVideoEl : localPipEl;
-        const flipVideoEl = (!isGroupCall && isVideoSwapped) ? remoteVideoEl : localVideoEl;
+        const isSelfOnStage = !isGroupCall && isVideoSwapped;
+        const flipTargetEl = isSelfOnStage ? remoteVideoEl : localPipEl;
+        const flipVideoEl = isSelfOnStage ? remoteVideoEl : localVideoEl;
+        const stageFlipFx = $("nb-call-stage-flip-fx");
         if (flipTargetEl) flipTargetEl.classList.add("is-flipping");
+        if (isSelfOnStage && stageFlipFx) stageFlipFx.classList.add("is-active");
         if (btnFlipCam) btnFlipCam.classList.add("is-switching");
         if (isHardwareTorchOn) {
           await setHardwareTorch(false);
@@ -4723,15 +5175,23 @@ export function initNiribiliVoiceCalling(deps) {
             Promise.all(swaps).catch(() => {});
           }
 
-          // Smoothly finish flip animation right as the new frame renders
+          // Smoothly finish flip animation right as the new frame actually paints (no black/gray flash)
           await new Promise((resolve) => {
             let done = false;
             const finish = () => { if (!done) { done = true; resolve(); } };
             if (flipVideoEl) {
-              flipVideoEl.addEventListener("loadeddata", finish, { once: true });
+              if (typeof flipVideoEl.requestVideoFrameCallback === "function") {
+                try {
+                  flipVideoEl.requestVideoFrameCallback(() => requestAnimationFrame(finish));
+                } catch {
+                  flipVideoEl.addEventListener("loadeddata", finish, { once: true });
+                }
+              } else {
+                flipVideoEl.addEventListener("loadeddata", finish, { once: true });
+              }
               if (flipVideoEl.paused) flipVideoEl.play().catch(() => {});
             }
-            setTimeout(finish, 240);
+            setTimeout(finish, 420);
           });
           syncCallUi();
         } catch {
@@ -4739,6 +5199,7 @@ export function initNiribiliVoiceCalling(deps) {
         } finally {
           if (localPipEl) localPipEl.classList.remove("is-flipping");
           if (remoteVideoEl) remoteVideoEl.classList.remove("is-flipping");
+          if (stageFlipFx) stageFlipFx.classList.remove("is-active");
           if (btnFlipCam) setTimeout(() => btnFlipCam.classList.remove("is-switching"), 160);
           isFlippingCam = false;
         }
@@ -5021,12 +5482,9 @@ export function initNiribiliVoiceCalling(deps) {
           let blobUrl = "";
           try {
             blobUrl = URL.createObjectURL(blob);
-            const peerLabel = (peerInfo && (peerInfo.nickname || peerInfo.displayName)) || "call";
-            const peerSlug = String(peerLabel).replace(/[^a-z0-9_-]+/gi, "_").slice(0, 24) || "call";
-            const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
             const a = document.createElement("a");
             a.href = blobUrl;
-            a.download = `Niribili-Snap-${peerSlug}-${ts}.jpg`;
+            a.download = buildCallSnapshotFilename(Date.now());
             a.rel = "noopener";
             document.body.appendChild(a);
             a.click();
@@ -5039,7 +5497,7 @@ export function initNiribiliVoiceCalling(deps) {
               clearTimeout(snapSavedTimer);
               snapSavedTimer = setTimeout(() => btnCallSnap.classList.remove("is-saved"), 900);
             }
-            if (typeof showToast === "function") showToast("Snapshot saved to Downloads!");
+            triggerCallSaveIndicator();
           } catch {
             if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch {} }
             if (typeof showToast === "function") showToast("Could not save snapshot");
@@ -5324,14 +5782,26 @@ export function initNiribiliVoiceCalling(deps) {
           if (localVideoEl && localVideoEl.srcObject) localVideoEl.play().catch(() => {});
         }
       }
-      function applyBubblePos(x, y, persist = false) {
+      let bubbleCurX = 0;
+      let bubbleCurY = 96;
+      let bubbleSettleTimer = 0;
+      function applyBubblePos(x, y, persist = false, animate = false) {
         if (!miniPill) return;
         const pos = clampBubblePos(x, y);
-        miniPill.style.left = `${Math.round(pos.x)}px`;
-        miniPill.style.top = `${Math.round(pos.y)}px`;
+        bubbleCurX = Math.round(pos.x);
+        bubbleCurY = Math.round(pos.y);
+        if (animate) {
+          miniPill.classList.add("is-settling");
+          clearTimeout(bubbleSettleTimer);
+          bubbleSettleTimer = setTimeout(() => miniPill.classList.remove("is-settling"), 360);
+        } else {
+          miniPill.classList.remove("is-settling");
+        }
+        miniPill.style.setProperty("--nb-mini-x", `${bubbleCurX}px`);
+        miniPill.style.setProperty("--nb-mini-y", `${bubbleCurY}px`);
         if (persist) {
           const key = callMode === "video" ? VID_PIP_POS_KEY : BUBBLE_POS_KEY;
-          try { localStorage.setItem(key, JSON.stringify(pos)); } catch {}
+          try { localStorage.setItem(key, JSON.stringify({ x: bubbleCurX, y: bubbleCurY })); } catch {}
         }
       }
       function restoreBubblePos() {
@@ -5341,9 +5811,9 @@ export function initNiribiliVoiceCalling(deps) {
         let saved = null;
         try { saved = JSON.parse(localStorage.getItem(key) || "null"); } catch {}
         if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
-          applyBubblePos(saved.x, saved.y, false);
+          applyBubblePos(saved.x, saved.y, false, false);
         } else {
-          applyBubblePos(window.innerWidth - (isVidPip ? 130 : 74), isVidPip ? 88 : 92, false);
+          applyBubblePos(window.innerWidth - (isVidPip ? 130 : 74), isVidPip ? 88 : 92, false, false);
         }
       }
       if (miniPill) {
@@ -5352,6 +5822,9 @@ export function initNiribiliVoiceCalling(deps) {
         let dragPointerId = null;
         let startClientX = 0, startClientY = 0;
         let startLeft = 0, startTop = 0;
+        let dragMaxX = 0, dragMaxY = 0;
+        let dragPendingX = 0, dragPendingY = 0;
+        let dragRafId = 0;
         let tapCount = 0;
         let tapResetTimer = 0;
 
@@ -5360,11 +5833,19 @@ export function initNiribiliVoiceCalling(deps) {
           dragActive = true;
           dragMoved = false;
           dragPointerId = e.pointerId;
-          const rect = miniPill.getBoundingClientRect();
+          clearTimeout(bubbleSettleTimer);
+          miniPill.classList.remove("is-settling");
+          const isVidPip = callMode === "video";
+          const bw = isVidPip ? 118 : 54;
+          const bh = isVidPip ? 168 : 92;
+          dragMaxX = Math.max(10, window.innerWidth - bw - 10);
+          dragMaxY = Math.max(10, window.innerHeight - bh - 10);
           startClientX = e.clientX;
           startClientY = e.clientY;
-          startLeft = rect.left;
-          startTop = rect.top;
+          startLeft = bubbleCurX;
+          startTop = bubbleCurY;
+          dragPendingX = bubbleCurX;
+          dragPendingY = bubbleCurY;
           miniPill.classList.add("is-dragging");
           try { miniPill.setPointerCapture(e.pointerId); } catch {}
         });
@@ -5373,12 +5854,22 @@ export function initNiribiliVoiceCalling(deps) {
           if (!dragActive || e.pointerId !== dragPointerId) return;
           const dx = e.clientX - startClientX;
           const dy = e.clientY - startClientY;
-          if (!dragMoved && Math.hypot(dx, dy) >= 7) {
+          if (!dragMoved && Math.hypot(dx, dy) >= 6) {
             dragMoved = true;
+            hideMiniActions();
           }
           if (dragMoved) {
-            hideMiniActions();
-            applyBubblePos(startLeft + dx, startTop + dy, false);
+            dragPendingX = Math.min(dragMaxX, Math.max(10, startLeft + dx));
+            dragPendingY = Math.min(dragMaxY, Math.max(10, startTop + dy));
+            if (!dragRafId) {
+              dragRafId = requestAnimationFrame(() => {
+                dragRafId = 0;
+                bubbleCurX = Math.round(dragPendingX);
+                bubbleCurY = Math.round(dragPendingY);
+                miniPill.style.setProperty("--nb-mini-x", `${bubbleCurX}px`);
+                miniPill.style.setProperty("--nb-mini-y", `${bubbleCurY}px`);
+              });
+            }
           }
         });
 
@@ -5387,11 +5878,18 @@ export function initNiribiliVoiceCalling(deps) {
           const wasDrag = dragMoved;
           dragActive = false;
           dragPointerId = null;
+          if (dragRafId) {
+            cancelAnimationFrame(dragRafId);
+            dragRafId = 0;
+          }
           miniPill.classList.remove("is-dragging");
           try { if (e) miniPill.releasePointerCapture(e.pointerId); } catch {}
           if (wasDrag) {
-            const rect = miniPill.getBoundingClientRect();
-            applyBubblePos(rect.left, rect.top, true);
+            // Gentle magnetic edge snap on horizontal axis for native PiP feel
+            const snapX = (dragPendingX + (callMode === "video" ? 59 : 27) < window.innerWidth / 2)
+              ? 10
+              : dragMaxX;
+            applyBubblePos(snapX, dragPendingY, true, true);
           } else if (!cancelled) {
             tapCount += 1;
             clearTimeout(tapResetTimer);
@@ -5430,8 +5928,7 @@ export function initNiribiliVoiceCalling(deps) {
         });
         window.addEventListener("resize", () => {
           if (!miniPill.classList.contains("hidden")) {
-            const rect = miniPill.getBoundingClientRect();
-            applyBubblePos(rect.left, rect.top, false);
+            applyBubblePos(bubbleCurX, bubbleCurY, false, false);
             if (miniActions && !miniActions.classList.contains("hidden")) positionMiniActions();
           }
         });
@@ -5671,6 +6168,12 @@ export function initNiribiliVoiceCalling(deps) {
         btnStartCall.classList.toggle("hidden", !canCall);
         syncVoiceRoomBarForChat(contact ? contact.uid : null);
       }
+
+      // Run crash recovery for any call log or recording interrupted by an app crash
+      setTimeout(() => {
+        recoverCrashedCallLog().catch(() => {});
+        checkCrashedRecordingRecovery().catch(() => {});
+      }, 1500);
 
       window.NiribiliCall = {
         openOrJoinVoiceRoom,
