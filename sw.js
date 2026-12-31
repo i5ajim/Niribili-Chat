@@ -1,4 +1,4 @@
-const CACHE_NAME = "niribili-pwa-v12";
+const CACHE_NAME = "niribili-pwa-v13";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -18,7 +18,8 @@ const APP_SHELL = [
   "/js/system-controls.js",
   "/js/network-pwa.js",
   "/js/crypto.js",
-  "/js/messaging.js"
+  "/js/messaging.js",
+  "/js/firebase-core.js"
 ];
 
 self.addEventListener("install", (event) => {
