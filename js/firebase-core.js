@@ -1390,6 +1390,10 @@ export function initNiribiliFirebaseCore(deps) {
               if (typeof window.handleIncomingVoiceChunk === "function") {
                 await window.handleIncomingVoiceChunk(envelope);
               }
+            } else if (envelope.type === "ny_firework_tap") {
+              if (typeof window.handleIncomingNyFireworkTap === "function") {
+                window.handleIncomingNyFireworkTap(envelope);
+              }
             } else if (envelope.type === "voice" || envelope.mediaType === "voice" || envelope.voiceData || envelope.type === "image" || envelope.mediaType === "image" || envelope.imageUrl || (envelope.text && !envelope.type)) {
               await ingestIncomingEnvelope(envelope);
             }

@@ -2637,6 +2637,193 @@
     .word-effect-stage.we-extended .we-ny-fw-ray { animation-duration: 1.85s; }
     .word-effect-stage.we-extended .we-ny-fw-spark { animation-duration: 2.15s; }
 
+    /* === NEW YEAR 2027 LIVE COUNTDOWN PILL & SYNCED FIREWORKS BLAST === */
+    .ny-2027-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px 5px 12px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.84) 0%, rgba(30, 27, 75, 0.82) 55%, rgba(69, 26, 3, 0.78) 100%);
+      border: 1px solid rgba(253, 224, 71, 0.34);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 251, 235, 0.14);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      pointer-events: auto;
+      max-width: min(94%, 420px);
+      margin: 0 auto;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    }
+    .ny-2027-bar.is-final-minute {
+      border-color: rgba(251, 191, 36, 0.72);
+      box-shadow: 0 6px 24px rgba(245, 158, 11, 0.32), inset 0 1px 0 rgba(255, 251, 235, 0.24);
+    }
+    .ny-2027-bar.is-celebrating {
+      background: linear-gradient(135deg, rgba(30, 27, 75, 0.86) 0%, rgba(120, 53, 15, 0.84) 55%, rgba(136, 19, 55, 0.8) 100%);
+      border-color: rgba(253, 224, 71, 0.56);
+    }
+    .ny-2027-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .ny-2027-spark-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      animation: nySparkPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes nySparkPulse {
+      0%, 100% { transform: scale(0.92) rotate(0deg); opacity: 0.86; }
+      50% { transform: scale(1.14) rotate(14deg); opacity: 1; }
+    }
+    .ny-2027-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #fde68a;
+      white-space: nowrap;
+    }
+    .ny-2027-bar.is-celebrating .ny-2027-label {
+      text-transform: none;
+      letter-spacing: 0.02em;
+      font-size: 12.5px;
+      background: linear-gradient(90deg, #fffbeb, #fde047, #fda4af);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .ny-2027-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: #fffbeb;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(253, 224, 71, 0.28);
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.45);
+      white-space: nowrap;
+    }
+    .ny-2027-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .ny-blast-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border: 1px solid rgba(254, 240, 138, 0.52);
+      border-radius: 999px;
+      background: linear-gradient(135deg, #f59e0b 0%, #fb7185 100%);
+      color: #fffbeb;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 3px 12px rgba(245, 158, 11, 0.36);
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ny-blast-btn:active,
+    .ny-blast-btn.is-pop {
+      transform: scale(0.91);
+      filter: brightness(1.12);
+    }
+    .ny-blast-ico {
+      flex-shrink: 0;
+    }
+    .ny-blast-combo {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.36);
+      color: #fef08a;
+      line-height: 1.45;
+    }
+    .ny-bar-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(254, 243, 199, 0.72);
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .ny-bar-close:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fffbeb;
+    }
+    /* Synced firework sender tag right under aerial burst */
+    .we-ny-fw-tag {
+      position: absolute;
+      left: 50%;
+      top: 18px;
+      transform: translate3d(-50%, 0, 0);
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #fffbeb;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(253, 224, 71, 0.36);
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      pointer-events: none;
+      will-change: transform, opacity;
+      animation: weNyFwTagFloat 1.35s cubic-bezier(0.18, 0.86, 0.32, 1) 0.08s forwards;
+    }
+    @keyframes weNyFwTagFloat {
+      0% { opacity: 0; transform: translate3d(-50%, 6px, 0) scale(0.82); }
+      20% { opacity: 0.96; transform: translate3d(-50%, 0, 0) scale(1); }
+      72% { opacity: 0.9; transform: translate3d(-50%, -4px, 0) scale(1); }
+      100% { opacity: 0; transform: translate3d(-50%, -14px, 0) scale(0.92); }
+    }
+    /* Final 10-second giant countdown number overlay */
+    .we-ny-countdown-num {
+      position: absolute;
+      left: 50%;
+      top: 44%;
+      transform: translate3d(-50%, -50%, 0);
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(96px, 30vw, 152px);
+      font-weight: 700;
+      line-height: 1;
+      background: linear-gradient(135deg, #fffbeb 0%, #fde047 45%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 28px rgba(251, 191, 36, 0.55));
+      opacity: 0;
+      pointer-events: none;
+      user-select: none;
+      will-change: transform, opacity;
+      animation: weNyCountPop 0.92s cubic-bezier(0.16, 0.88, 0.3, 1) forwards;
+    }
+    @keyframes weNyCountPop {
+      0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.42); }
+      24% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1.08); }
+      68% { opacity: 0.92; transform: translate3d(-50%, -50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(1.36); }
+    }
+
   
     /* === SMART DRAFT INDICATOR IN CHAT LIST === */
     .draft-badge-pill {

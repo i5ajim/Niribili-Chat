@@ -2264,6 +2264,252 @@ export function initNiribiliUiFeatures(deps) {
       }, 250);
     })();
 
+    /* =========================================================================
+       NEW YEAR 2027 LIVE COUNTDOWN, MIDNIGHT FINALE & SYNCED FIREWORKS BLAST
+       ========================================================================= */
+    (function initNewYear2027LiveSpecial() {
+      const stage = document.getElementById("word-effect-stage");
+      const bar = document.getElementById("ny-2027-bar");
+      const labelEl = document.getElementById("ny-2027-label");
+      const timerEl = document.getElementById("ny-2027-timer");
+      const blastBtn = document.getElementById("btn-ny-firework-blast");
+      const comboEl = document.getElementById("ny-blast-combo");
+      const closeBtn = document.getElementById("btn-ny-bar-close");
+      if (!stage || !bar) return;
+
+      const WINDOW_START = new Date(2026, 11, 30, 0, 0, 0).getTime();
+      const MIDNIGHT_2027 = new Date(2027, 0, 1, 0, 0, 0).getTime();
+      const WINDOW_END = new Date(2027, 0, 3, 0, 0, 0).getTime();
+      const MIDNIGHT_DONE_KEY = "ny_2027_midnight_played";
+
+      const PALETTES = [
+        { core: "rgba(253, 224, 71, 0.94)",  cols: ["#fde68a", "#fbbf24", "#fffbeb", "#e2e8f0"] },
+        { core: "rgba(253, 164, 175, 0.94)", cols: ["#fda4af", "#fb7185", "#fde68a", "#fff1f2"] },
+        { core: "rgba(125, 211, 252, 0.92)", cols: ["#7dd3fc", "#38bdf8", "#fef08a", "#ffffff"] },
+        { core: "rgba(110, 231, 183, 0.92)", cols: ["#6ee7b7", "#34d399", "#fde68a", "#fffbeb"] },
+        { core: "rgba(196, 181, 253, 0.92)", cols: ["#c4b5fd", "#a78bfa", "#f9a8d4", "#fffbeb"] }
+      ];
+
+      let dismissed = false;
+      let lastCountShown = -1;
+      let lastLocalBlastAt = 0;
+      let comboCount = 0;
+      let comboResetTimer = null;
+
+      function bumpCombo() {
+        comboCount += 1;
+        if (comboEl) {
+          if (comboCount >= 2) {
+            comboEl.textContent = `×${comboCount}`;
+            comboEl.classList.remove("hidden");
+          } else {
+            comboEl.classList.add("hidden");
+          }
+        }
+        if (comboResetTimer) clearTimeout(comboResetTimer);
+        comboResetTimer = setTimeout(() => {
+          comboCount = 0;
+          if (comboEl) comboEl.classList.add("hidden");
+        }, 4200);
+      }
+
+      function spawnSyncedFirework(xPct, yPct, paletteIdx = 0, senderTag = "") {
+        if (typeof window.isBatterySaverActive === "function" && window.isBatterySaverActive()) return;
+        const pal = PALETTES[Math.abs(Number(paletteIdx) || 0) % PALETTES.length];
+        const x = Math.max(12, Math.min(88, Number(xPct) || 50));
+        const y = Math.max(14, Math.min(58, Number(yPct) || 28));
+        const scale = (0.9 + Math.random() * 0.28).toFixed(2);
+
+        const fwEl = document.createElement("div");
+        fwEl.className = "we-ny-firework";
+        fwEl.style.setProperty("--fw-x", `${x.toFixed(1)}%`);
+        fwEl.style.setProperty("--fw-y", `${y.toFixed(1)}%`);
+        fwEl.style.setProperty("--fw-s", scale);
+        fwEl.style.setProperty("--fw-d", "0s");
+        fwEl.style.setProperty("--fw-core", pal.core);
+
+        const core = document.createElement("div");
+        core.className = "we-ny-fw-core";
+        fwEl.appendChild(core);
+
+        const rayCount = 14;
+        for (let k = 0; k < rayCount; k++) {
+          const ray = document.createElement("div");
+          ray.className = "we-ny-fw-ray";
+          const angle = Math.round((k / rayCount) * 360 + (Math.random() * 10 - 5));
+          const len = 42 + Math.round(Math.random() * 28);
+          ray.style.setProperty("--ray-a", `${angle}deg`);
+          ray.style.setProperty("--ray-len", `${len}px`);
+          ray.style.setProperty("--ray-col", pal.cols[k % pal.cols.length]);
+          fwEl.appendChild(ray);
+        }
+
+        const sparkCount = 10;
+        for (let sp = 0; sp < sparkCount; sp++) {
+          const angle = (sp / sparkCount) * Math.PI * 2 + (Math.random() * 0.25 - 0.12);
+          const dist = 46 + Math.round(Math.random() * 48);
+          const dot = document.createElement("div");
+          dot.className = "we-ny-fw-spark";
+          dot.style.setProperty("--sp-s", `${4.5 + Math.round(Math.random() * 3)}px`);
+          dot.style.setProperty("--sp-col", pal.cols[sp % pal.cols.length]);
+          dot.style.setProperty("--sp-x", `${Math.round(Math.cos(angle) * dist)}px`);
+          dot.style.setProperty("--sp-y", `${Math.round(Math.sin(angle) * dist)}px`);
+          dot.style.setProperty("--sp-d", `${(0.05 + (sp % 3) * 0.03).toFixed(2)}s`);
+          fwEl.appendChild(dot);
+        }
+
+        if (senderTag) {
+          const tag = document.createElement("div");
+          tag.className = "we-ny-fw-tag";
+          tag.textContent = senderTag;
+          fwEl.appendChild(tag);
+        }
+
+        stage.appendChild(fwEl);
+        setTimeout(() => fwEl.remove(), 1950);
+        bumpCombo();
+      }
+
+      function showCountdownNumber(num) {
+        if (document.hidden) return;
+        const el = document.createElement("div");
+        el.className = "we-ny-countdown-num";
+        el.textContent = String(num);
+        stage.appendChild(el);
+        setTimeout(() => el.remove(), 980);
+        if (navigator.vibrate) {
+          try { navigator.vibrate(18); } catch {}
+        }
+      }
+
+      function playMidnight2027Finale() {
+        if (typeof window.triggerWordEffectForMessage === "function") {
+          window.triggerWordEffectForMessage(state.activeChatUid || "ny2027", "Happy New Year 2027!");
+        }
+        const bursts = [
+          { x: 18, y: 20, p: 0, t: 120 },
+          { x: 82, y: 18, p: 1, t: 380 },
+          { x: 50, y: 16, p: 2, t: 700 },
+          { x: 26, y: 34, p: 3, t: 1050 },
+          { x: 74, y: 32, p: 4, t: 1380 },
+          { x: 46, y: 24, p: 0, t: 1750 }
+        ];
+        bursts.forEach((b) => {
+          setTimeout(() => spawnSyncedFirework(b.x, b.y, b.p, ""), b.t);
+        });
+        if (navigator.vibrate) {
+          try { navigator.vibrate([40, 60, 40, 60, 120]); } catch {}
+        }
+      }
+      window.playMidnight2027Finale = playMidnight2027Finale;
+
+      function launchSyncedFireworkBlast() {
+        const now = Date.now();
+        if (now - lastLocalBlastAt < 220) return;
+        lastLocalBlastAt = now;
+
+        const x = Math.round(16 + Math.random() * 68);
+        const y = Math.round(16 + Math.random() * 34);
+        const paletteIdx = Math.floor(Math.random() * PALETTES.length);
+
+        spawnSyncedFirework(x, y, paletteIdx, "");
+        if (blastBtn) {
+          blastBtn.classList.add("is-pop");
+          setTimeout(() => blastBtn.classList.remove("is-pop"), 140);
+        }
+        if (navigator.vibrate) {
+          try { navigator.vibrate(15); } catch {}
+        }
+
+        const targetUid = state.activeChatUid;
+        if (targetUid && targetUid !== SAVED_CHAT_UID && state.mode === "firebase" && typeof pushControlEnvelope === "function") {
+          pushControlEnvelope(targetUid, {
+            type: "ny_firework_tap",
+            x,
+            y,
+            paletteIdx
+          }).catch(() => {});
+        }
+      }
+      window.launchSyncedFireworkBlast = launchSyncedFireworkBlast;
+
+      window.handleIncomingNyFireworkTap = function (env) {
+        if (!env || !env.senderUid) return;
+        if (state.user && env.senderUid === state.user.uid) return;
+        const ts = Number(env.timestamp || 0);
+        if (ts > 0 && Math.abs(Date.now() - ts) > 15000) return;
+        const targetChatUid = env.groupId || env.senderUid;
+        if (!targetChatUid || !isChatCurrentlyViewed(targetChatUid)) return;
+        const rawName = String(env.senderName || env.senderUsername || "Friend").trim();
+        const shortName = rawName.split(/\s+/)[0].slice(0, 14) || "Friend";
+        spawnSyncedFirework(env.x, env.y, env.paletteIdx, `✦ ${shortName}`);
+        if (navigator.vibrate) {
+          try { navigator.vibrate(12); } catch {}
+        }
+      };
+
+      if (blastBtn) {
+        blastBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          launchSyncedFireworkBlast();
+        });
+      }
+      if (closeBtn) {
+        closeBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          dismissed = true;
+          bar.classList.add("hidden");
+        });
+      }
+
+      function tickCountdown() {
+        const now = Date.now();
+        if (dismissed || now < WINDOW_START || now > WINDOW_END) {
+          bar.classList.add("hidden");
+          return;
+        }
+        bar.classList.remove("hidden");
+
+        const diffMs = MIDNIGHT_2027 - now;
+        if (diffMs > 0) {
+          const totalSec = Math.ceil(diffMs / 1000);
+          const hrs = Math.floor(totalSec / 3600);
+          const mins = Math.floor((totalSec % 3600) / 60);
+          const secs = totalSec % 60;
+          const pad = (n) => String(n).padStart(2, "0");
+          if (labelEl) labelEl.textContent = "2027 in";
+          if (timerEl) {
+            timerEl.textContent = `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+            timerEl.classList.remove("hidden");
+          }
+          bar.classList.remove("is-celebrating");
+          bar.classList.toggle("is-final-minute", totalSec <= 60);
+
+          if (totalSec <= 10 && totalSec >= 1 && lastCountShown !== totalSec) {
+            lastCountShown = totalSec;
+            showCountdownNumber(totalSec);
+          }
+        } else {
+          bar.classList.remove("is-final-minute");
+          bar.classList.add("is-celebrating");
+          if (labelEl) labelEl.textContent = "Happy New Year 2027";
+          if (timerEl) timerEl.classList.add("hidden");
+
+          if (Math.abs(diffMs) <= 600000) {
+            let already = false;
+            try { already = localStorage.getItem(MIDNIGHT_DONE_KEY) === "1"; } catch {}
+            if (!already) {
+              try { localStorage.setItem(MIDNIGHT_DONE_KEY, "1"); } catch {}
+              playMidnight2027Finale();
+            }
+          }
+        }
+      }
+
+      tickCountdown();
+      setInterval(tickCountdown, 1000);
+    })();
+
     (function initScheduledMessages() {
       const SCHED_META_KEY = "scheduled_messages_v1";
       const INCOMING_SCHED_KEY = "incoming_scheduled_v1";

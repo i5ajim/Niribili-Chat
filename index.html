@@ -460,6 +460,49 @@
 
           <!-- Saved Messages Source Filter Bar -->
           <div id="saved-filter-bar" class="saved-filter-bar chat-pill-surface hidden" role="tablist" aria-label="Filter saved messages by user"></div>
+
+          <!-- New Year 2027 Live Countdown & Synced Fireworks Pill -->
+          <div id="ny-2027-bar" class="ny-2027-bar chat-pill-surface hidden" aria-live="polite">
+            <div class="ny-2027-left">
+              <span class="ny-2027-spark-ico" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="url(#nyBarG)"/>
+                  <defs>
+                    <linearGradient id="nyBarG" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#FFFBEB"/>
+                      <stop offset="55%" stop-color="#FDE047"/>
+                      <stop offset="100%" stop-color="#F59E0B"/>
+                    </linearGradient>
+                  </defs>
+                </svg>
+              </span>
+              <span id="ny-2027-label" class="ny-2027-label">2027 in</span>
+              <span id="ny-2027-timer" class="ny-2027-timer">00:00:00</span>
+            </div>
+            <div class="ny-2027-actions">
+              <button id="btn-ny-firework-blast" type="button" class="ny-blast-btn" title="Launch synced fireworks for everyone in this chat" aria-label="Launch synced fireworks">
+                <svg class="ny-blast-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"></circle>
+                  <line x1="12" y1="2.5" x2="12" y2="6.2"></line>
+                  <line x1="12" y1="17.8" x2="12" y2="21.5"></line>
+                  <line x1="2.5" y1="12" x2="6.2" y2="12"></line>
+                  <line x1="17.8" y1="12" x2="21.5" y2="12"></line>
+                  <line x1="5.3" y1="5.3" x2="8" y2="8"></line>
+                  <line x1="16" y1="16" x2="18.7" y2="18.7"></line>
+                  <line x1="18.7" y1="5.3" x2="16" y2="8"></line>
+                  <line x1="8" y1="16" x2="5.3" y2="18.7"></line>
+                </svg>
+                <span>Blast</span>
+                <span id="ny-blast-combo" class="ny-blast-combo hidden"></span>
+              </button>
+              <button id="btn-ny-bar-close" type="button" class="ny-bar-close" title="Hide banner" aria-label="Hide New Year banner">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
         </div>
 
         <div id="messages-container" class="messages-container"></div>
