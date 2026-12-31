@@ -33964,6 +33964,7 @@
         return JSON.stringify({
           rules: {
             ".read": `auth != null && auth.uid === '${uid}'`,
+            ".write": false,
             users: {
               "$uid": {
                 ".read": "auth != null",
@@ -33973,7 +33974,7 @@
             usernames: {
               ".read": "auth != null",
               "$handle": {
-                ".write": "auth != null && (!data.exists() || data.val() === auth.uid)"
+                ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))"
               }
             },
             presence: {
@@ -33985,6 +33986,7 @@
             typing: {
               "$receiverUid": {
                 ".read": "auth != null && auth.uid === $receiverUid",
+                ".write": "auth != null && auth.uid === $receiverUid",
                 "$senderUid": {
                   ".write": "auth != null && auth.uid === $senderUid"
                 }
@@ -33993,8 +33995,9 @@
             inbox: {
               "$receiverUid": {
                 ".read": "auth != null && auth.uid === $receiverUid",
+                ".write": "auth != null && auth.uid === $receiverUid",
                 "$msgId": {
-                  ".write": "auth != null && (!data.exists() || auth.uid === $receiverUid)"
+                  ".write": "auth != null && (auth.uid === $receiverUid || ((!data.exists() || data.child('senderUid').val() === auth.uid) && newData.exists() && newData.child('senderUid').val() === auth.uid))"
                 }
               }
             },
@@ -34006,8 +34009,11 @@
             },
             pushSubs: {
               "$uid": {
-                ".read": `auth != null && (auth.uid === $uid || auth.uid === '${uid}')`,
-                ".write": "auth != null && auth.uid === $uid"
+                ".read": "auth != null",
+                ".write": "auth != null && auth.uid === $uid",
+                "$subId": {
+                  ".write": "auth != null && (auth.uid === $uid || !newData.exists())"
+                }
               }
             },
             mediaPermissions: {
