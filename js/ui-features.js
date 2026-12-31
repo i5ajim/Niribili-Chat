@@ -1422,14 +1422,61 @@ export function initNiribiliUiFeatures(deps) {
         blueHeart: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 27C16 27 5 19.8 5 11.8C5 8 7.9 5.4 11.4 5.4C13.6 5.4 15.2 6.6 16 8.2C16.8 6.6 18.4 5.4 20.6 5.4C24.1 5.4 27 8 27 11.8C27 19.8 16 27 16 27Z" fill="#60A5FA"/></svg>`,
 
         sorryHero: `<svg viewBox="0 0 100 100" fill="none"><defs><radialGradient id="wePetalG" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="65%" stop-color="#FBCFE8"/><stop offset="100%" stop-color="#F472B6"/></radialGradient></defs><g fill="url(#wePetalG)" opacity="0.94"><ellipse cx="50" cy="30" rx="14" ry="20"/><ellipse cx="50" cy="70" rx="14" ry="20"/><ellipse cx="30" cy="50" rx="20" ry="14"/><ellipse cx="70" cy="50" rx="20" ry="14"/><ellipse cx="36" cy="36" rx="13" ry="18" transform="rotate(-45 36 36)"/><ellipse cx="64" cy="36" rx="13" ry="18" transform="rotate(45 64 36)"/></g><circle cx="50" cy="50" r="11" fill="#FDE68A"/></svg>`,
-        softPetal: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3C22 9 25 16 21 24C19 27.5 16 29 16 29C16 29 13 27.5 11 24C7 16 10 9 16 3Z" fill="#FCE7F3" fill-opacity="0.9"/></svg>`
+        softPetal: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3C22 9 25 16 21 24C19 27.5 16 29 16 29C16 29 13 27.5 11 24C7 16 10 9 16 3Z" fill="#FCE7F3" fill-opacity="0.9"/></svg>`,
+
+        // Happy New Year 2027 Sculpted Celestial Crest (Classy Casual/Formal & Romantic Heart-Halo)
+        nyCrest: `<svg viewBox="0 0 120 80" fill="none"><defs><linearGradient id="weNyGold" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="#FFFBEB"/><stop offset="45%" stop-color="#FDE68A"/><stop offset="100%" stop-color="#F59E0B"/></linearGradient></defs><path d="M22 58C34 45 48 40 60 40C72 40 86 45 98 58" stroke="url(#weNyGold)" stroke-width="1.5" stroke-linecap="round" opacity="0.72"/><path d="M60 10L64.2 26.8L81 31L64.2 35.2L60 52L55.8 35.2L39 31L55.8 26.8L60 10Z" fill="url(#weNyGold)"/><path d="M29 22L31 27.6L36.6 29.6L31 31.6L29 37.2L27 31.6L21.4 29.6L27 27.6L29 22Z" fill="#FEF9C3" opacity="0.92"/><path d="M91 22L93 27.6L98.6 29.6L93 31.6L91 37.2L89 31.6L83.4 29.6L89 27.6L91 22Z" fill="#FEF9C3" opacity="0.92"/><circle cx="44" cy="18" r="1.8" fill="#FDE68A" opacity="0.85"/><circle cx="76" cy="18" r="1.8" fill="#FDE68A" opacity="0.85"/></svg>`,
+        nyLoveCrest: `<svg viewBox="0 0 120 80" fill="none"><defs><linearGradient id="weNyLGold" x1="10%" y1="0%" x2="90%" y2="100%"><stop offset="0%" stop-color="#FFFBEB"/><stop offset="50%" stop-color="#FDE68A"/><stop offset="100%" stop-color="#FDA4AF"/></linearGradient><linearGradient id="weNyLHeart" x1="20%" y1="10%" x2="80%" y2="90%"><stop offset="0%" stop-color="#FECDD3"/><stop offset="45%" stop-color="#FB7185"/><stop offset="100%" stop-color="#E11D48"/></linearGradient></defs><path d="M20 58C33 44 47 39 60 39C73 39 87 44 100 58" stroke="url(#weNyLGold)" stroke-width="1.5" stroke-linecap="round" opacity="0.78"/><path d="M60 51C60 51 42 39.2 42 26.8C42 20.5 46.8 16 52.6 16C56 16 58.7 17.9 60 20.5C61.3 17.9 64 16 67.4 16C73.2 16 78 20.5 78 26.8C78 39.2 60 51 60 51Z" fill="url(#weNyLHeart)" stroke="#FFF1F2" stroke-width="1.3" stroke-opacity="0.85"/><path d="M48 24.8C48.8 21.4 51.5 19.6 54.4 19.8" stroke="#FFF1F2" stroke-width="2" stroke-linecap="round" opacity="0.85"/><path d="M28 19L30.2 25.2L36.4 27.4L30.2 29.6L28 35.8L25.8 29.6L19.6 27.4L25.8 25.2L28 19Z" fill="#FEF08A"/><path d="M92 19L94.2 25.2L100.4 27.4L94.2 29.6L92 35.8L89.8 29.6L83.6 27.4L89.8 25.2L92 19Z" fill="#FEF08A"/><circle cx="60" cy="8" r="2.2" fill="#FEF9C3"/></svg>`,
+        nyHaloGold: `<svg viewBox="0 0 200 200" fill="none"><circle cx="100" cy="100" r="82" fill="url(#weNyHG)"/><defs><radialGradient id="weNyHG"><stop offset="0%" stop-color="#FEF08A" stop-opacity="0.46"/><stop offset="48%" stop-color="#F59E0B" stop-opacity="0.16"/><stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/></radialGradient></defs></svg>`,
+        nyHaloRose: `<svg viewBox="0 0 200 200" fill="none"><circle cx="100" cy="100" r="84" fill="url(#weNyHR)"/><defs><radialGradient id="weNyHR"><stop offset="0%" stop-color="#FDE68A" stop-opacity="0.48"/><stop offset="45%" stop-color="#FB7185" stop-opacity="0.22"/><stop offset="100%" stop-color="#E11D48" stop-opacity="0"/></radialGradient></defs></svg>`,
+        goldRibbon: `<svg viewBox="0 0 28 28" fill="none"><path d="M6 5C13 7 19 11 22 23C16 20 11 16 6 5Z" fill="#FDE047" fill-opacity="0.92"/><path d="M8 7C13 10 17 14 20 21" stroke="#FFFBEB" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+        silverRibbon: `<svg viewBox="0 0 28 28" fill="none"><path d="M22 5C15 7 9 11 6 23C12 20 17 16 22 5Z" fill="#E2E8F0" fill-opacity="0.88"/><path d="M20 7C15 10 11 14 8 21" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+        roseRibbon: `<svg viewBox="0 0 28 28" fill="none"><path d="M6 5C13 7 19 11 22 23C16 20 11 16 6 5Z" fill="#FDA4AF" fill-opacity="0.92"/><path d="M8 7C13 10 17 14 20 21" stroke="#FFF1F2" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+        diamondSpark: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 2L18.8 13.2L30 16L18.8 18.8L16 30L13.2 18.8L2 16L13.2 13.2L16 2Z" fill="#FFFBEB"/></svg>`
       };
 
+      const NEW_YEAR_RE = /(?:h+a*p+y+|h+e+p+i*y*|h+p+y+|h+a+p+i+)\s*(?:(?:n+e*w+|nw)\s*(?:y+e*a*r+s?|yr+s?)|n\.?\s*y\.?\b)|(?:happy|heppy|hpy|hapi)\s*new\s*year|(?:happy|heppy|hpy)\s*2027|\bh\.?\s*n\.?\s*y+\.?(?:2027|'?27)?\b|\bnew\s*year(?:'?s)?\s*(?:2027|wishes|eve)?\b|\b(?:welcome|hello|cheers\s*to)\s*2027\b|\b(?:shuvo|suvo)\s*(?:noboborsh?o|notun\s*(?:bochor|bosor))\b|\b(?:notun\s*(?:bochor|bosor)(?:er)?|noboborsh?er)\s*(?:shubhech+a|shuvech+a|suvech+a|mubarak|ovinand[ao]n)\b|\bnoboborsh?o\b|(?:হ্যাপি|হাপি|হেপি)\s*(?:নিউ\s*ই(?:য়|য়|য)ার|নিউই(?:য়|য়|য)ার|২০২৭)|শুভ\s*(?:নববর্ষ|নতুন\s*বছর)|(?:নববর্ষের|নতুন\s*বছরের)\s*(?:শুভেচ্ছা|অভিনন্দন)|নতুন\s*বছর\s*শুভ\s*হোক|স্বাগতম?\s*২০২৭/i;
       const MORNING_RE = /(?:good|gd)\s*(?:morning|mrng|morn)|\bg\.?m\.?\b|\b(?:shuvo|suvo)\s*sokal\b|শুভ\s*সকাল/i;
       const NIGHT_RE = /(?:good|gd)\s*(?:night|nyt|8)|\bg\.?n\.?\b|\bsweet\s*dreams\b|\b(?:shuvo|suvo)\s*ratri\b|শুভ\s*রাত্রি|ঘুমায়\s*যাও|ঘুমিয়ে\s*পড়ো/i;
-      const AFFECTION_RE = /\b(?:jaa+n+|kolijaa*|bab[eyu]+|shonaa*|sonaa*|love|luv|darling|sweetheart|wifey|bou|jaanpakhi)\b|জান|কলিজা|বেবি|বাবু|সোনা|বউ|ভালোবাসি|ভালবাসি|❤️|💖|💕|💗|😘|💋/i;
+      const AFFECTION_RE = /(?<!\d\s)\bjan\b(?!\s*\d)|\b(?:jaa+n+|janu+|jaanu+|kolijaa*|bab[eyu]+|bby|bb|shonaa*|sonaa*|pakhi|jaanpakhi|janpakhi|moyna|love|luv|my\s*(?:love|heart|world|life|dear)|darling|sweetheart|sweet[iy]e?|honey|cutie|wifey|hubby|bou|jamai|(?:val|bhal)obash[ai]|priyo(?:tom[a]?)?|jaan-?e-?man)\b|জানু|জানপাখি|সোনাপাখি|জান(?![ু]?[যয়য়]ার)|কলিজা|বেবি|বাবু|সোনা|পাখি|ম[য়য়]না|বউ|জামাই|ভাল[ো]?বাস[াি]|প্রি[য়য়](?:তমা|তম)?|সুইটহার্ট|ডার্লিং|হানি|কিউটি|লাভ|❤️|❤|💖|💕|💗|💓|💞|💘|💝|🥰|😍|😘|💋|🫶|🌹|💑|💏/i;
 
       const EFFECTS = {
+        new_year_2027_love: {
+          id: "new_year_2027_love",
+          style: "new_year_2027_love",
+          crestSvg: SVG.nyLoveCrest,
+          raysSvg: SVG.nyHaloRose,
+          yearText: "2027",
+          titleText: "Happy New Year",
+          defaultSub: "My Love ♥",
+          subSuffix: " ♥",
+          yearGrad: "linear-gradient(110deg, #fffbeb 0%, #fde68a 26%, #fda4af 52%, #fb7185 74%, #fef3c7 100%)",
+          yearGlow: "rgba(251, 113, 133, 0.52)",
+          titleGrad: "linear-gradient(135deg, #fffbeb 0%, #fde68a 42%, #fda4af 100%)",
+          subCol: "#fecdd3",
+          subGlow: "rgba(244, 63, 94, 0.44)",
+          burstSvgs: [SVG.miniHeart, SVG.goldSpark, SVG.diamondSpark],
+          particles: [SVG.miniHeart, SVG.roseRibbon, SVG.goldSpark, SVG.roseGoldPetal, SVG.miniHeartSoft, SVG.goldRibbon],
+          glow: "radial-gradient(circle at 50% 34%, rgba(251,191,36,0.34), rgba(244,63,94,0.24) 48%, rgba(15,23,42,0.12) 76%, transparent 92%)",
+          ringColor: "rgba(253,164,175,0.58)"
+        },
+        new_year_2027: {
+          id: "new_year_2027",
+          style: "new_year_2027",
+          crestSvg: SVG.nyCrest,
+          raysSvg: SVG.nyHaloGold,
+          yearText: "2027",
+          titleText: "Happy New Year",
+          defaultSub: "New Beginnings",
+          yearGrad: "linear-gradient(110deg, #fffbeb 0%, #fde68a 26%, #f59e0b 50%, #fef9c3 74%, #fbbf24 100%)",
+          yearGlow: "rgba(251, 191, 36, 0.48)",
+          titleGrad: "linear-gradient(135deg, #fffbeb 0%, #fde68a 48%, #fbbf24 100%)",
+          subCol: "#fef3c7",
+          subGlow: "rgba(251, 191, 36, 0.4)",
+          particles: [SVG.goldRibbon, SVG.silverRibbon, SVG.goldSpark, SVG.diamondSpark, SVG.starGold],
+          glow: "radial-gradient(circle at 50% 32%, rgba(251,191,36,0.34), rgba(99,102,241,0.18) 50%, rgba(15,23,42,0.14) 76%, transparent 92%)",
+          ringColor: "rgba(253,224,71,0.56)"
+        },
         good_morning_love: {
           id: "good_morning_love",
           style: "sunrise_love",
@@ -1540,14 +1587,18 @@ export function initNiribiliUiFeatures(deps) {
         const clean = String(text || "").trim();
         if (!clean) return null;
         const hasAffection = AFFECTION_RE.test(clean);
-        // Priority 1: Romantic Good Morning / Good Night combos (with jaan, kolija, baby, etc.)
+        // Priority 1: Happy New Year 2027 (Casual/Formal & Romantic combos)
+        if (NEW_YEAR_RE.test(clean)) {
+          return hasAffection ? EFFECTS.new_year_2027_love : EFFECTS.new_year_2027;
+        }
+        // Priority 2: Romantic Good Morning / Good Night combos (with jaan, kolija, baby, etc.)
         if (MORNING_RE.test(clean)) {
           return hasAffection ? EFFECTS.good_morning_love : EFFECTS.good_morning;
         }
         if (NIGHT_RE.test(clean)) {
           return hasAffection ? EFFECTS.good_night_love : EFFECTS.good_night;
         }
-        // Priority 2: Standalone curated effects
+        // Priority 3: Standalone curated effects
         for (const rule of STANDALONE_RULES) {
           if (rule.patterns.some((re) => re.test(clean))) return rule.fx;
         }
@@ -1555,10 +1606,11 @@ export function initNiribiliUiFeatures(deps) {
       }
 
       function extractPetNameLabel(text) {
-        const m = String(text || "").match(/\b(jaa+n+|kolijaa*|bab[eyu]+|shonaa*|sonaa*|darling|sweetheart|wifey|bou|jaanpakhi)\b|(জান|কলিজা|বেবি|বাবু|সোনা|বউ)/i);
+        const m = String(text || "").match(/(?<!\d\s)\b(jan)\b(?!\s*\d)|\b(jaa+n+|janu+|jaanu+|kolijaa*|bab[eyu]+|bby|bb|shonaa*|sonaa*|pakhi|jaanpakhi|janpakhi|moyna|darling|sweetheart|sweet[iy]e?|honey|cutie|wifey|hubby|bou|jamai|priyo(?:tom[a]?)?|jaan-?e-?man)\b|(জানু|জানপাখি|সোনাপাখি|জান(?![ু]?[যয়য়]ার)|কলিজা|বেবি|বাবু|সোনা|পাখি|ম[য়য়]না|বউ|জামাই|ভাল[ো]?বাসা|প্রি[য়য়](?:তমা|তম)?|সুইটহার্ট|ডার্লিং|হানি|কিউটি)/i);
         if (!m) return "";
-        const raw = (m[1] || m[2] || "").trim();
+        const raw = (m[1] || m[2] || m[3] || "").trim();
         if (!raw) return "";
+        if (/^(?:bb|bby)$/i.test(raw)) return "Baby";
         return raw.charAt(0).toUpperCase() + raw.slice(1);
       }
 
@@ -1600,6 +1652,216 @@ export function initNiribiliUiFeatures(deps) {
           rays.innerHTML = fx.raysSvg;
           frag.appendChild(rays);
           setTimeout(() => rays.remove(), isExt ? 3850 : 2700);
+        }
+
+        // Dedicated Happy New Year 2027 choreographer (Classy Casual/Formal & Romantic Heart-Halo)
+        if (fx.style === "new_year_2027" || fx.style === "new_year_2027_love") {
+          const isRomantic = fx.style === "new_year_2027_love";
+          const cleanupMs = isExt ? 4850 : 3750;
+
+          // 1. Concentric celebratory ripple rings behind the 2027 centerpiece
+          for (let r = 0; r < 2; r++) {
+            const ring = document.createElement("div");
+            ring.className = "we-ripple";
+            ring.style.top = "44%";
+            ring.style.setProperty("--we-ring", fx.ringColor);
+            ring.style.setProperty("--we-delay", `${(0.14 + r * 0.34).toFixed(2)}s`);
+            frag.appendChild(ring);
+            setTimeout(() => ring.remove(), isExt ? 3200 : 2400);
+          }
+
+          // 2. Choreographed aerial fireworks (4 staggered sky bursts)
+          const fireworks = isRomantic
+            ? [
+                { x: 20, y: 21, s: 1.0,  d: 0.06, core: "rgba(253, 164, 175, 0.92)", cols: ["#fda4af", "#fde68a", "#fb7185", "#fff1f2"] },
+                { x: 80, y: 19, s: 1.06, d: 0.34, core: "rgba(253, 224, 71, 0.9)",   cols: ["#fde68a", "#fbcfe8", "#fbbf24", "#fffbeb"] },
+                { x: 74, y: 34, s: 0.82, d: 0.72, core: "rgba(244, 63, 94, 0.86)",   cols: ["#fb7185", "#fef08a", "#f9a8d4", "#ffe4e6"] },
+                { x: 24, y: 35, s: 0.78, d: 1.02, core: "rgba(251, 191, 36, 0.86)",  cols: ["#fde68a", "#fda4af", "#fef9c3", "#f472b6"] }
+              ]
+            : [
+                { x: 20, y: 21, s: 1.02, d: 0.06, core: "rgba(253, 224, 71, 0.92)",  cols: ["#fde68a", "#fbbf24", "#fffbeb", "#e2e8f0"] },
+                { x: 80, y: 19, s: 1.08, d: 0.34, core: "rgba(254, 240, 138, 0.9)",  cols: ["#fef08a", "#93c5fd", "#f59e0b", "#ffffff"] },
+                { x: 74, y: 34, s: 0.84, d: 0.72, core: "rgba(251, 191, 36, 0.86)",  cols: ["#fde68a", "#c7d2fe", "#fbbf24", "#fffbeb"] },
+                { x: 24, y: 35, s: 0.78, d: 1.02, core: "rgba(226, 232, 240, 0.86)", cols: ["#fef9c3", "#fde68a", "#bae6fd", "#f59e0b"] }
+              ];
+
+          fireworks.forEach((fw) => {
+            const fwEl = document.createElement("div");
+            fwEl.className = "we-ny-firework";
+            fwEl.style.setProperty("--fw-x", `${fw.x}%`);
+            fwEl.style.setProperty("--fw-y", `${fw.y}%`);
+            fwEl.style.setProperty("--fw-s", `${fw.s}`);
+            fwEl.style.setProperty("--fw-d", `${fw.d}s`);
+            fwEl.style.setProperty("--fw-core", fw.core);
+
+            const core = document.createElement("div");
+            core.className = "we-ny-fw-core";
+            fwEl.appendChild(core);
+
+            const rayCount = 12;
+            for (let k = 0; k < rayCount; k++) {
+              const ray = document.createElement("div");
+              ray.className = "we-ny-fw-ray";
+              const angle = Math.round((k / rayCount) * 360 + (Math.random() * 10 - 5));
+              const len = 38 + Math.round(Math.random() * 26);
+              ray.style.setProperty("--ray-a", `${angle}deg`);
+              ray.style.setProperty("--ray-len", `${len}px`);
+              ray.style.setProperty("--ray-col", fw.cols[k % fw.cols.length]);
+              fwEl.appendChild(ray);
+            }
+
+            const sparkCount = 9;
+            for (let sp = 0; sp < sparkCount; sp++) {
+              const angle = (sp / sparkCount) * Math.PI * 2 + (Math.random() * 0.25 - 0.12);
+              const dist = 42 + Math.round(Math.random() * 44);
+              const sx = Math.round(Math.cos(angle) * dist);
+              const sy = Math.round(Math.sin(angle) * dist);
+              const dot = document.createElement("div");
+              const useHeartSpark = isRomantic && sp % 3 === 0;
+              dot.className = "we-ny-fw-spark" + (useHeartSpark ? " svg-spark" : "");
+              if (useHeartSpark) {
+                dot.innerHTML = SVG.miniHeart;
+                dot.style.setProperty("--sp-s", `${12 + Math.round(Math.random() * 5)}px`);
+              } else {
+                dot.style.setProperty("--sp-s", `${4.5 + Math.round(Math.random() * 3)}px`);
+                dot.style.setProperty("--sp-col", fw.cols[sp % fw.cols.length]);
+              }
+              dot.style.setProperty("--sp-x", `${sx}px`);
+              dot.style.setProperty("--sp-y", `${sy}px`);
+              dot.style.setProperty("--sp-d", `${(fw.d + 0.06 + (sp % 3) * 0.03).toFixed(2)}s`);
+              fwEl.appendChild(dot);
+            }
+
+            frag.appendChild(fwEl);
+            setTimeout(() => fwEl.remove(), cleanupMs);
+          });
+
+          // 3. Subtle twinkling sky stars
+          const starSvgs = isRomantic ? [SVG.goldSpark, SVG.diamondSpark] : [SVG.starGold, SVG.diamondSpark, SVG.star4];
+          for (let s = 0; s < 6; s++) {
+            const st = document.createElement("div");
+            st.className = "we-twinkle-star";
+            st.innerHTML = starSvgs[s % starSvgs.length];
+            st.style.setProperty("--we-x", `${10 + s * 15 + Math.round(Math.random() * 5)}%`);
+            st.style.setProperty("--we-y", `${9 + Math.round(Math.random() * 24)}%`);
+            st.style.setProperty("--we-size", `${12 + Math.round(Math.random() * 8)}px`);
+            st.style.setProperty("--we-dur", `${((2.0 + Math.random() * 0.7) * durMult).toFixed(2)}s`);
+            st.style.setProperty("--we-delay", `${(Math.random() * 0.45).toFixed(2)}s`);
+            frag.appendChild(st);
+            setTimeout(() => st.remove(), cleanupMs);
+          }
+
+          // 4. Romantic radial heart & sparkle micro-burst around centerpiece
+          if (isRomantic && fx.burstSvgs && fx.burstSvgs.length > 0) {
+            const burstCount = 8;
+            for (let b = 0; b < burstCount; b++) {
+              const angle = (b / burstCount) * Math.PI * 2 + (Math.random() * 0.3 - 0.15);
+              const dist = 76 + Math.round(Math.random() * 52);
+              const bx = Math.round(Math.cos(angle) * dist);
+              const by = Math.round(Math.sin(angle) * dist);
+              const el = document.createElement("div");
+              el.className = "we-burst";
+              el.style.top = "44%";
+              el.innerHTML = fx.burstSvgs[b % fx.burstSvgs.length];
+              el.style.setProperty("--we-bx", `${bx}px`);
+              el.style.setProperty("--we-by", `${by}px`);
+              el.style.setProperty("--we-size", `${14 + Math.round(Math.random() * 8)}px`);
+              el.style.setProperty("--we-rot", `${Math.round((Math.random() - 0.5) * 60)}deg`);
+              el.style.setProperty("--we-delay", `${(0.14 + b * 0.035).toFixed(2)}s`);
+              frag.appendChild(el);
+              setTimeout(() => el.remove(), 2200);
+            }
+          }
+
+          // 5. Grand 2027 Centerpiece (Crest + Metallic 2027 + Calligraphy + Personalized Subtitle)
+          const center = document.createElement("div");
+          center.className = "we-ny-centerpiece";
+
+          const crest = document.createElement("div");
+          crest.className = "we-ny-crest" + (isRomantic ? " romantic" : "");
+          crest.innerHTML = fx.crestSvg;
+          center.appendChild(crest);
+
+          const yearEl = document.createElement("div");
+          yearEl.className = "we-ny-year";
+          yearEl.style.setProperty("--we-ny-year-grad", fx.yearGrad);
+          yearEl.style.setProperty("--we-ny-year-glow", fx.yearGlow);
+          yearEl.textContent = fx.yearText;
+          center.appendChild(yearEl);
+
+          const titleEl = document.createElement("div");
+          titleEl.className = "we-ny-title";
+          titleEl.style.setProperty("--we-ny-title-grad", fx.titleGrad);
+          titleEl.textContent = fx.titleText;
+          center.appendChild(titleEl);
+
+          const pet = isRomantic && fx.subSuffix ? extractPetNameLabel(rawText) : "";
+          const subStr = pet ? `${pet}${fx.subSuffix}` : (fx.defaultSub || "");
+          if (subStr) {
+            const subEl = document.createElement("div");
+            subEl.className = "we-ny-sub";
+            subEl.style.setProperty("--we-ny-sub-col", fx.subCol);
+            subEl.style.setProperty("--we-ny-sub-glow", fx.subGlow);
+            subEl.textContent = subStr;
+            center.appendChild(subEl);
+          }
+          frag.appendChild(center);
+          setTimeout(() => center.remove(), cleanupMs);
+
+          // 6. Graceful falling champagne confetti, ribbons & sparkles (with soft-depth parallax)
+          const confettiSvgs = fx.particles || [SVG.goldRibbon, SVG.goldSpark];
+          const confettiCount = 20;
+          for (let i = 0; i < confettiCount; i++) {
+            const isBokeh = i % 4 === 3;
+            const c = document.createElement("div");
+            c.className = "we-ny-confetti" + (isBokeh ? " soft-depth" : "");
+            c.innerHTML = confettiSvgs[i % confettiSvgs.length];
+            const x = 4 + Math.random() * 92;
+            const size = isBokeh ? (22 + Math.round(Math.random() * 10)) : (13 + Math.round(Math.random() * 10));
+            const dur = ((isBokeh ? (2.6 + Math.random() * 0.7) : (2.2 + Math.random() * 0.8)) * durMult).toFixed(2);
+            const delay = (Math.random() * 0.75).toFixed(2);
+            const swayDir = i % 2 === 0 ? 1 : -1;
+            c.style.setProperty("--nc-x", `${x.toFixed(1)}%`);
+            c.style.setProperty("--nc-s", `${size}px`);
+            c.style.setProperty("--nc-dur", `${dur}s`);
+            c.style.setProperty("--nc-d", `${delay}s`);
+            c.style.setProperty("--nc-sway1", `${swayDir * (14 + Math.round(Math.random() * 20))}px`);
+            c.style.setProperty("--nc-sway2", `${-swayDir * (12 + Math.round(Math.random() * 22))}px`);
+            c.style.setProperty("--nc-drift", `${swayDir * (16 + Math.round(Math.random() * 26))}px`);
+            c.style.setProperty("--nc-rot", `${Math.round((Math.random() - 0.5) * 260)}deg`);
+            c.style.setProperty("--nc-op", isBokeh ? "0.56" : "0.94");
+            frag.appendChild(c);
+            setTimeout(() => c.remove(), Math.ceil((parseFloat(dur) + parseFloat(delay)) * 1000) + 180);
+          }
+
+          // 7. Romantic rising crystal hearts from the bottom
+          if (isRomantic) {
+            const heartList = [SVG.miniHeart, SVG.miniHeartSoft, SVG.roseGoldPetal];
+            for (let h = 0; h < 10; h++) {
+              const p = document.createElement("div");
+              p.className = "we-particle" + (h % 3 === 2 ? " soft-depth" : "");
+              p.innerHTML = heartList[h % heartList.length];
+              const x = 8 + Math.random() * 84;
+              const size = 15 + Math.round(Math.random() * 12);
+              const dur = ((2.1 + Math.random() * 0.8) * durMult).toFixed(2);
+              const delay = (0.1 + Math.random() * 0.55).toFixed(2);
+              const swayDir = h % 2 === 0 ? 1 : -1;
+              p.style.setProperty("--we-x", `${x.toFixed(1)}%`);
+              p.style.setProperty("--we-size", `${size}px`);
+              p.style.setProperty("--we-dur", `${dur}s`);
+              p.style.setProperty("--we-delay", `${delay}s`);
+              p.style.setProperty("--we-sway1", `${swayDir * (14 + Math.round(Math.random() * 16))}px`);
+              p.style.setProperty("--we-sway2", `${-swayDir * (12 + Math.round(Math.random() * 16))}px`);
+              p.style.setProperty("--we-drift", `${swayDir * (16 + Math.round(Math.random() * 24))}px`);
+              p.style.setProperty("--we-rot", `${Math.round((Math.random() - 0.5) * 44)}deg`);
+              p.style.setProperty("--we-op", h % 3 === 2 ? "0.55" : "0.94");
+              frag.appendChild(p);
+              setTimeout(() => p.remove(), Math.ceil((parseFloat(dur) + parseFloat(delay)) * 1000) + 180);
+            }
+          }
+
+          stage.appendChild(frag);
+          return;
         }
 
         // Dedicated Flying Kiss Trail choreographer (curved heart trail -> petal & sparkle bloom)
