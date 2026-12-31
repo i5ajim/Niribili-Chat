@@ -14437,6 +14437,21 @@
                 <span class="settings-switch-slider"></span>
               </span>
             </label>
+            <label class="settings-row" for="toggle-call-bg-keepalive">
+              <span class="settings-row-icon" style="color:#34d399;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+              </span>
+              <span class="settings-row-text">
+                <div class="settings-row-title">Screen-Off Background Calling</div>
+                <div class="settings-row-sub">Keep talking when phone screen is off + lock-screen call controls</div>
+              </span>
+              <span class="settings-switch">
+                <input id="toggle-call-bg-keepalive" type="checkbox" checked />
+                <span class="settings-switch-slider"></span>
+              </span>
+            </label>
             <div class="settings-row">
               <span class="settings-row-icon" style="color:#38bdf8;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -39460,6 +39475,7 @@
     (function initNiribiliVoiceCalling() {
       const CALL_REC_SETTING_KEY = "niribili_allow_call_rec_v1";
       const CALL_FLASH_ENABLED_KEY = "niribili_show_call_flash_v1";
+      const CALL_BG_KEEPALIVE_KEY = "niribili_call_bg_keepalive_v1";
       const LOCAL_PIP_DEFAULT_KEY = "nb_call_pip_default_v1";
       const ICE_SERVERS = [
         { urls: "stun:stun.l.google.com:19302" },
@@ -39473,6 +39489,7 @@
       const btnStartCall = $("btn-start-voice-call");
       const toggleAllowCallRec = $("toggle-allow-call-recording");
       const toggleCallFlashEnabled = $("toggle-call-flash-enabled");
+      const toggleCallBgKeepAlive = $("toggle-call-bg-keepalive");
       const settingsPipSizeWrap = $("nb-settings-pip-size");
       const roomBar = $("nb-voice-room-bar");
       const roomTitleEl = $("nb-voice-room-title");
@@ -39565,6 +39582,9 @@
       function isCallFlashUiEnabled() {
         return localStorage.getItem(CALL_FLASH_ENABLED_KEY) !== "0";
       }
+      function isCallBgKeepAliveEnabled() {
+        return localStorage.getItem(CALL_BG_KEEPALIVE_KEY) !== "0";
+      }
       if (toggleAllowCallRec) {
         toggleAllowCallRec.checked = isCallRecordingAllowedBySetting();
         toggleAllowCallRec.addEventListener("change", () => {
@@ -39572,6 +39592,20 @@
           showToast(toggleAllowCallRec.checked
             ? "Call recording permission enabled (still asks before recording)."
             : "Call recording disabled — incoming record requests will be declined.");
+        });
+      }
+      if (toggleCallBgKeepAlive) {
+        toggleCallBgKeepAlive.checked = isCallBgKeepAliveEnabled();
+        toggleCallBgKeepAlive.addEventListener("change", () => {
+          const enabled = Boolean(toggleCallBgKeepAlive.checked);
+          localStorage.setItem(CALL_BG_KEEPALIVE_KEY, enabled ? "1" : "0");
+          if (callState !== "idle") {
+            if (enabled) startBgCallKeepAlive();
+            else stopBgCallKeepAlive();
+          }
+          showToast(enabled
+            ? "Screen-Off Background Calling enabled."
+            : "Screen-Off Background Calling disabled.");
         });
       }
 
@@ -39860,19 +39894,20 @@
       }
       function broadcastCamPausedState() {
         if (callMode !== "video" || callState === "idle" || isDemoRoom) return;
+        const effectivePaused = Boolean(isCamPaused || autoPausedCamForScreenOff);
         if (isGroupCall && activeGroupId) {
           for (const mUid of groupPeerPcs.keys()) {
             sendCallSignal(mUid, {
               type: "grp_call_cam_state",
               groupId: activeGroupId,
-              paused: isCamPaused
+              paused: effectivePaused
             });
           }
         } else if (peerUid && activeRoomId) {
           sendCallSignal(peerUid, {
             type: "call_cam_state",
             callId: activeRoomId,
-            paused: isCamPaused
+            paused: effectivePaused
           });
         }
       }
@@ -40361,6 +40396,7 @@
           miniLabel.textContent = elapsed;
           if (vpTimeEl) vpTimeEl.textContent = elapsed;
         }
+        if (typeof syncCallMediaSession === "function") syncCallMediaSession();
       }
 
       function fmtCallClock(totalSec) {
@@ -40543,6 +40579,15 @@
           miniLabel.textContent = elapsed;
           if (vpTimeEl) vpTimeEl.textContent = elapsed;
           if (hdrCallLabel && state.activeChatUid === peerUid) hdrCallLabel.textContent = elapsed;
+          if (document.hidden && isCallBgKeepAliveEnabled()) {
+            if (bgKeepAliveAudioEl && bgKeepAliveAudioEl.paused) bgKeepAliveAudioEl.play().catch(() => {});
+            if (remoteAudioEl && remoteAudioEl.srcObject && remoteAudioEl.paused) remoteAudioEl.play().catch(() => {});
+            if (isGroupCall) {
+              for (const ael of groupPeerAudioEls.values()) {
+                if (ael && ael.srcObject && ael.paused) ael.play().catch(() => {});
+              }
+            }
+          }
           if (callMode === "video" && !document.hidden) {
             const isMin = miniPill && !miniPill.classList.contains("hidden");
             const mainPausedNow = (!isGroupCall && isVideoSwapped) ? isCamPaused : isRemoteCamPaused;
@@ -41997,9 +42042,258 @@
 
       let isOpeningRoom = false;
       let callWakeLock = null;
+      let bgKeepAliveAudioEl = null;
+      let bgSilentWavUrl = "";
+      let lastMediaSessionKey = "";
+      let autoPausedCamForScreenOff = false;
+      let isUsingRawBgAudio = false;
+
+      function createSilentKeepAliveWavUrl() {
+        if (bgSilentWavUrl) return bgSilentWavUrl;
+        try {
+          // 1-second 8kHz 8-bit unsigned mono PCM WAV (0x80 = exact digital silence, 0 dB audible output)
+          // Keeps Android Chrome / iOS Safari Foreground Media Service alive when phone screen turns off!
+          const sampleRate = 8000;
+          const numSamples = sampleRate;
+          const buf = new ArrayBuffer(44 + numSamples);
+          const v = new DataView(buf);
+          const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+          writeStr(0, "RIFF");
+          v.setUint32(4, 36 + numSamples, true);
+          writeStr(8, "WAVE");
+          writeStr(12, "fmt ");
+          v.setUint32(16, 16, true);
+          v.setUint16(20, 1, true);          // PCM
+          v.setUint16(22, 1, true);          // Mono
+          v.setUint32(24, sampleRate, true); // SampleRate
+          v.setUint32(28, sampleRate, true); // ByteRate
+          v.setUint16(32, 1, true);          // BlockAlign
+          v.setUint16(34, 8, true);          // BitsPerSample
+          writeStr(36, "data");
+          v.setUint32(40, numSamples, true);
+          new Uint8Array(buf, 44).fill(0x80);
+          bgSilentWavUrl = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+        } catch {}
+        return bgSilentWavUrl;
+      }
+
+      function ensureBgKeepAliveAudioEl() {
+        if (!bgKeepAliveAudioEl) {
+          const url = createSilentKeepAliveWavUrl();
+          if (!url) return null;
+          bgKeepAliveAudioEl = document.createElement("audio");
+          bgKeepAliveAudioEl.src = url;
+          bgKeepAliveAudioEl.loop = true;
+          bgKeepAliveAudioEl.playsInline = true;
+          bgKeepAliveAudioEl.preload = "auto";
+          bgKeepAliveAudioEl.volume = 0.02; // Non-zero volume keeps OS Foreground Media Service active; PCM bytes are pure silence
+          bgKeepAliveAudioEl.setAttribute("aria-hidden", "true");
+          bgKeepAliveAudioEl.style.display = "none";
+          document.body.appendChild(bgKeepAliveAudioEl);
+        }
+        return bgKeepAliveAudioEl;
+      }
+
+      function primeBgKeepAliveInGesture() {
+        if (!isCallBgKeepAliveEnabled()) return;
+        try {
+          if (navigator.audioSession && "type" in navigator.audioSession) {
+            navigator.audioSession.type = "play-and-record";
+          }
+        } catch {}
+        const el = ensureBgKeepAliveAudioEl();
+        if (el && el.paused) {
+          el.play().catch(() => {});
+        }
+      }
+
+      function syncCallMediaSession() {
+        if (!("mediaSession" in navigator)) return;
+        if (callState === "idle" || !isCallBgKeepAliveEnabled()) {
+          if (lastMediaSessionKey) {
+            lastMediaSessionKey = "";
+            try { navigator.mediaSession.metadata = null; } catch {}
+            try { navigator.mediaSession.playbackState = "none"; } catch {}
+          }
+          return;
+        }
+        const displayName = (peerInfo && (peerInfo.nickname || peerInfo.displayName || peerInfo.username)) || "Friend";
+        const modeTitle = callMode === "video" ? "Niribili Video Call" : "Niribili Voice Call";
+        const stateText = isMuted ? `${modeTitle} · Muted` : `${modeTitle} · Live`;
+        const photoUrl = (peerInfo && peerInfo.photoURL) ? String(peerInfo.photoURL) : "";
+        const msKey = `${displayName}|${stateText}|${photoUrl}`;
+        if (msKey !== lastMediaSessionKey) {
+          lastMediaSessionKey = msKey;
+          try {
+            const artwork = photoUrl
+              ? [{ src: photoUrl, sizes: "192x192", type: "image/png" }]
+              : [];
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: displayName,
+              artist: stateText,
+              album: "Niribili Chat",
+              artwork
+            });
+          } catch {}
+        }
+        try { navigator.mediaSession.playbackState = "playing"; } catch {}
+        try {
+          if (typeof navigator.mediaSession.setMicrophoneActive === "function") {
+            navigator.mediaSession.setMicrophoneActive(!isMuted);
+          }
+        } catch {}
+        try {
+          if (typeof navigator.mediaSession.setCameraActive === "function") {
+            navigator.mediaSession.setCameraActive(callMode === "video" && !isCamPaused && !autoPausedCamForScreenOff);
+          }
+        } catch {}
+      }
+
+      function startBgCallKeepAlive() {
+        if (!isCallBgKeepAliveEnabled() || callState === "idle") return;
+        primeBgKeepAliveInGesture();
+        syncCallMediaSession();
+        if ("mediaSession" in navigator && typeof navigator.mediaSession.setActionHandler === "function") {
+          const bindHandler = (action, fn) => {
+            try { navigator.mediaSession.setActionHandler(action, fn); } catch {}
+          };
+          bindHandler("togglemicrophone", () => {
+            if (callState !== "idle" && btnMute) btnMute.click();
+          });
+          bindHandler("togglecamera", () => {
+            if (callState !== "idle" && callMode === "video" && btnCam) btnCam.click();
+          });
+          bindHandler("hangup", () => {
+            if (callState !== "idle") leaveVoiceRoom(true, "Call ended from lock screen.");
+          });
+          bindHandler("play", () => {
+            if (callState === "idle") return;
+            const el = ensureBgKeepAliveAudioEl();
+            if (el && el.paused) el.play().catch(() => {});
+            if (remoteAudioEl && remoteAudioEl.srcObject && remoteAudioEl.paused) remoteAudioEl.play().catch(() => {});
+            if (isMuted && btnMute) btnMute.click();
+            syncCallMediaSession();
+          });
+          bindHandler("pause", () => {
+            // Never let lock-screen or Bluetooth headset pause button kill the background keep-alive!
+            if (callState === "idle") return;
+            if (!isMuted && btnMute) btnMute.click();
+            else if (isMuted && btnMute) btnMute.click();
+            const el = ensureBgKeepAliveAudioEl();
+            if (el) setTimeout(() => { if (callState !== "idle" && el.paused) el.play().catch(() => {}); }, 40);
+            try { navigator.mediaSession.playbackState = "playing"; } catch {}
+          });
+        }
+      }
+
+      function stopBgCallKeepAlive() {
+        lastMediaSessionKey = "";
+        autoPausedCamForScreenOff = false;
+        isUsingRawBgAudio = false;
+        if (bgKeepAliveAudioEl) {
+          try { bgKeepAliveAudioEl.pause(); bgKeepAliveAudioEl.currentTime = 0; } catch {}
+        }
+        if ("mediaSession" in navigator) {
+          try { navigator.mediaSession.metadata = null; } catch {}
+          try { navigator.mediaSession.playbackState = "none"; } catch {}
+          if (typeof navigator.mediaSession.setActionHandler === "function") {
+            ["togglemicrophone", "togglecamera", "hangup", "play", "pause"].forEach((act) => {
+              try { navigator.mediaSession.setActionHandler(act, null); } catch {}
+            });
+          }
+        }
+      }
+
+      async function switchOutgoingAudioTrack(useRawHardwareMic) {
+        if (callState === "idle" || !localStream) return;
+        const rawTrack = localStream.getAudioTracks().find((t) => t.readyState === "live") || null;
+        const dspTrack = aecProcessedStream
+          ? (aecProcessedStream.getAudioTracks().find((t) => t.readyState === "live") || null)
+          : null;
+        const targetTrack = useRawHardwareMic ? rawTrack : (dspTrack || rawTrack);
+        if (!targetTrack) return;
+        targetTrack.enabled = !isMuted;
+        isUsingRawBgAudio = Boolean(useRawHardwareMic && rawTrack);
+        const allPcs = isGroupCall ? Array.from(groupPeerPcs.values()) : (pc ? [pc] : []);
+        for (const pConn of allPcs) {
+          const sender = pConn.getSenders().find((s) => s.track && s.track.kind === "audio");
+          if (sender && sender.track !== targetTrack) {
+            await sender.replaceTrack(targetTrack).catch(() => {});
+          }
+        }
+      }
+
+      async function recoverEndedTracksOnForeground() {
+        if (callState === "idle" || !localStream) return;
+        // 1. Recover mic track if mobile OS ended it during deep sleep
+        const liveAudio = localStream.getAudioTracks().find((t) => t.readyState === "live");
+        if (!liveAudio) {
+          try {
+            const freshMic = await getLocalMicStream();
+            const newAt = freshMic.getAudioTracks()[0];
+            if (newAt) {
+              localStream.getAudioTracks().forEach((old) => {
+                localStream.removeTrack(old);
+                try { old.stop(); } catch {}
+              });
+              newAt.enabled = !isMuted;
+              localStream.addTrack(newAt);
+              const txStream = buildAntiEchoOutgoingStream(localStream);
+              const sendAt = txStream.getAudioTracks()[0] || newAt;
+              sendAt.enabled = !isMuted;
+              const allPcs = isGroupCall ? Array.from(groupPeerPcs.values()) : (pc ? [pc] : []);
+              for (const pConn of allPcs) {
+                const as = pConn.getSenders().find((s) => (s.track && s.track.kind === "audio") || (s.dtmf !== null && !s.track));
+                if (as) await as.replaceTrack(sendAt).catch(() => {});
+              }
+            }
+          } catch {}
+        }
+
+        // 2. Auto-resume camera if it was softly paused for screen-off, or re-acquire if OS killed the camera track
+        if (callMode === "video") {
+          const wasAutoPaused = autoPausedCamForScreenOff;
+          autoPausedCamForScreenOff = false;
+          const liveVideo = localStream.getVideoTracks().find((t) => t.readyState === "live");
+          if (!liveVideo && !isCamPaused) {
+            try {
+              const q = getVideoPreset();
+              const freshCam = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: camFacingMode }, width: { ideal: q.width }, height: { ideal: q.height } }
+              }).catch(() => navigator.mediaDevices.getUserMedia({ video: true }));
+              const newVt = freshCam.getVideoTracks()[0];
+              if (newVt) {
+                localStream.getVideoTracks().forEach((old) => {
+                  localStream.removeTrack(old);
+                  try { old.stop(); } catch {}
+                });
+                newVt.enabled = !isCamPaused;
+                try { if ("contentHint" in newVt) newVt.contentHint = "motion"; } catch {}
+                localStream.addTrack(newVt);
+                attachLocalVideoPreview(localStream);
+                const allPcs = isGroupCall ? Array.from(groupPeerPcs.values()) : (pc ? [pc] : []);
+                for (const pConn of allPcs) {
+                  const vs = pConn.getSenders().find((s) => (s.track && s.track.kind === "video") || (s.dtmf === null && !s.track));
+                  if (vs) await vs.replaceTrack(newVt).catch(() => {});
+                }
+              }
+            } catch {}
+          } else if (wasAutoPaused && liveVideo) {
+            localStream.getVideoTracks().forEach((vt) => { vt.enabled = !isCamPaused; });
+          }
+          if (wasAutoPaused) {
+            broadcastCamPausedState();
+            syncCallUi();
+          }
+        }
+      }
+
       async function acquireCallWakeLock() {
         try {
           if (callState === "idle" || callWakeLock || !navigator.wakeLock || typeof navigator.wakeLock.request !== "function") return;
+          // In audio-only calls with Screen-Off Background Calling ON, allow the phone screen to turn off naturally to save battery!
+          // In video calls (or when background mode is OFF), keep the screen awake while viewing the call.
+          if (callMode !== "video" && isCallBgKeepAliveEnabled()) return;
           callWakeLock = await navigator.wakeLock.request("screen");
           callWakeLock.addEventListener("release", () => { callWakeLock = null; });
         } catch {}
@@ -42025,6 +42319,7 @@
           return;
         }
         isOpeningRoom = true;
+        primeBgKeepAliveInGesture();
         try {
           const existingGMap = openGroupRoomsMap.get(groupId);
           const existingHasVid = Boolean(existingGMap && Array.from(existingGMap.values()).some((v) => v && v.mode === "video"));
@@ -42042,6 +42337,7 @@
           try {
             localStream = await getLocalMediaStream(callMode);
           } catch {
+            stopBgCallKeepAlive();
             showToast("Microphone/camera permission is required for Group Call.");
             return;
           }
@@ -42057,6 +42353,7 @@
           callState = "active";
           callStartTs = Date.now();
           window.__niribiliVoiceRecordingActive = true;
+          startBgCallKeepAlive();
           acquireCallWakeLock();
 
           overlay.classList.remove("hidden");
@@ -42064,7 +42361,15 @@
           if (netDot) netDot.style.background = "#22c55e";
           if (callTimerInt) clearInterval(callTimerInt);
           callTimerInt = setInterval(() => {
-            if (callState === "active" && isGroupCall) updateGroupStatusText();
+            if (callState === "active" && isGroupCall) {
+              updateGroupStatusText();
+              if (document.hidden && isCallBgKeepAliveEnabled()) {
+                if (bgKeepAliveAudioEl && bgKeepAliveAudioEl.paused) bgKeepAliveAudioEl.play().catch(() => {});
+                for (const ael of groupPeerAudioEls.values()) {
+                  if (ael && ael.srcObject && ael.paused) ael.play().catch(() => {});
+                }
+              }
+            }
           }, 1000);
           syncCallUi();
           updateGroupStatusText();
@@ -42108,9 +42413,13 @@
           return;
         }
         isOpeningRoom = true;
+        primeBgKeepAliveInGesture();
         try {
           const contact = state.contacts.find((c) => c.uid === targetUid) || await db.contacts.get(targetUid);
-          if (!contact || contact.isGroup || targetUid === SAVED_CHAT_UID || contact.blocked || contact.deletedAccount) return;
+          if (!contact || contact.isGroup || targetUid === SAVED_CHAT_UID || contact.blocked || contact.deletedAccount) {
+            stopBgCallKeepAlive();
+            return;
+          }
 
           const isJoiningExisting = Boolean(existingRoom && (Date.now() - existingRoom.openedAt) <= 30 * 60 * 1000);
           callMode = (requestedMode === "video" || (!requestedMode && isJoiningExisting && existingRoom.mode === "video")) ? "video" : "audio";
@@ -42126,6 +42435,7 @@
           try {
             localStream = await getLocalMediaStream(callMode);
           } catch {
+            stopBgCallKeepAlive();
             showToast(callMode === "video" ? "Camera/mic permission is required for Video Call." : "Microphone permission is required for Voice Call.");
             return;
           }
@@ -42138,6 +42448,7 @@
           isDemoRoom = isJoiningDemo;
           pendingIceQueue = [];
           window.__niribiliVoiceRecordingActive = true;
+          startBgCallKeepAlive();
           acquireCallWakeLock();
 
           glareRebroadcastedRoomId = "";
@@ -42352,6 +42663,7 @@
         camFacingMode = "user";
         callStartTs = 0;
         callState = "idle";
+        stopBgCallKeepAlive();
         releaseCallWakeLock();
         window.__niribiliVoiceRecordingActive = false;
         syncCallUi();
@@ -42360,12 +42672,49 @@
 
       document.addEventListener("visibilitychange", () => {
         if (callState === "idle") return;
-        if (document.visibilityState === "visible") {
+        if (document.visibilityState === "hidden") {
+          if (!isCallBgKeepAliveEnabled()) return;
+          // Screen turned off or app backgrounded: keep call audio 100% alive!
+          try {
+            if (navigator.audioSession && "type" in navigator.audioSession) {
+              navigator.audioSession.type = "play-and-record";
+            }
+          } catch {}
+          if (bgKeepAliveAudioEl && bgKeepAliveAudioEl.paused) bgKeepAliveAudioEl.play().catch(() => {});
+          if (remoteAudioEl && remoteAudioEl.srcObject && remoteAudioEl.paused) remoteAudioEl.play().catch(() => {});
+          // Hot-swap to native hardware-AEC mic track so Android suspending AudioContext NEVER silences your voice!
+          switchOutgoingAudioTrack(true).catch(() => {});
+          // In Video Calls, softly pause outgoing camera while screen is locked so OS doesn't kill the call for background camera use
+          if (callMode === "video" && !isCamPaused && localStream) {
+            const liveVts = localStream.getVideoTracks().filter((t) => t.readyState === "live");
+            if (liveVts.length > 0) {
+              autoPausedCamForScreenOff = true;
+              liveVts.forEach((vt) => { vt.enabled = false; });
+              broadcastCamPausedState();
+            }
+          }
+          syncCallMediaSession();
+        } else if (document.visibilityState === "visible") {
           acquireCallWakeLock();
-          if (aecDspCtx && aecDspCtx.state === "suspended") aecDspCtx.resume().catch(() => {});
+          if (isCallBgKeepAliveEnabled() && bgKeepAliveAudioEl && bgKeepAliveAudioEl.paused) {
+            bgKeepAliveAudioEl.play().catch(() => {});
+          }
+          if (aecDspCtx && aecDspCtx.state === "suspended") {
+            aecDspCtx.resume().then(() => {
+              if (callState !== "idle" && isUsingRawBgAudio) switchOutgoingAudioTrack(false).catch(() => {});
+            }).catch(() => {});
+          } else if (isUsingRawBgAudio) {
+            switchOutgoingAudioTrack(false).catch(() => {});
+          }
           if (aecRemoteMeterCtx && aecRemoteMeterCtx.state === "suspended") aecRemoteMeterCtx.resume().catch(() => {});
           if (groupWaveCtx && groupWaveCtx.state === "suspended") groupWaveCtx.resume().catch(() => {});
           if (remoteAudioEl && remoteAudioEl.srcObject && remoteAudioEl.paused) remoteAudioEl.play().catch(() => {});
+          if (isGroupCall) {
+            for (const ael of groupPeerAudioEls.values()) {
+              if (ael && ael.srcObject && ael.paused) ael.play().catch(() => {});
+            }
+          }
+          recoverEndedTracksOnForeground().catch(() => {});
           if (callMode === "video") {
             const isMin = miniPill && !miniPill.classList.contains("hidden");
             if (!isMin) {
@@ -42376,10 +42725,15 @@
               if (miniLocalVideoEl && miniLocalVideoEl.srcObject && miniLocalVideoEl.paused) miniLocalVideoEl.play().catch(() => {});
             }
           }
+          if (!isGroupCall && pc && (pc.connectionState === "disconnected" || pc.connectionState === "failed")) {
+            triggerSeamlessIceRestart(pc);
+          }
+          syncCallMediaSession();
         }
       });
 
-      window.addEventListener("pagehide", () => {
+      // Only tear down on real tab close/reload (NOT pagehide, which mobile browsers can fire when locking screen!)
+      window.addEventListener("beforeunload", () => {
         if (callState !== "idle") {
           try { leaveVoiceRoom(true, ""); } catch {}
         }
