@@ -1575,10 +1575,19 @@ export function initNiribiliCloudinaryHDMedia(deps) {
         const btnVrAnc = document.getElementById("btn-vr-anc");
         const ANC_STORAGE_KEY = "niribili_voice_anc_v1";
         let ancEnabled = localStorage.getItem(ANC_STORAGE_KEY) !== "0";
+        function applyLiveAncRouting() {
+          if (!audioCtx || !wetGainNode || !rawGainNode) return;
+          const tNow = audioCtx.currentTime;
+          wetGainNode.gain.setTargetAtTime(ancEnabled ? 1.0 : 0.0, tNow, 0.02);
+          rawGainNode.gain.setTargetAtTime(ancEnabled ? 0.0 : 1.0, tNow, 0.02);
+          if (isRecordingActive) recUsedAnc = ancEnabled;
+        }
         function syncAncPillUI() {
           if (!btnVrAnc) return;
           btnVrAnc.classList.toggle("is-off", !ancEnabled);
-          btnVrAnc.title = ancEnabled ? "Studio ANC + Echo Cancellation: ON" : "Studio ANC: OFF";
+          btnVrAnc.title = ancEnabled
+            ? "Studio Voice Pro (Anti-Echo + Far-Field Boost): ON"
+            : "Studio Voice Pro: OFF (Raw Mic)";
         }
         syncAncPillUI();
         if (btnVrAnc) {
@@ -1587,7 +1596,8 @@ export function initNiribiliCloudinaryHDMedia(deps) {
             ancEnabled = !ancEnabled;
             try { localStorage.setItem(ANC_STORAGE_KEY, ancEnabled ? "1" : "0"); } catch {}
             syncAncPillUI();
-            showToast(ancEnabled ? "Studio ANC & Anti-Echo enabled" : "Studio ANC turned off");
+            applyLiveAncRouting();
+            showToast(ancEnabled ? "Studio Anti-Echo & Far-Field Boost enabled" : "Studio Voice DSP off (Raw Mic)");
           });
         }
 
@@ -1635,8 +1645,12 @@ export function initNiribiliCloudinaryHDMedia(deps) {
         let processedStream = null;
         let mediaRecorder = null;
         let audioCtx = null;
-        let analyser = null;
-        let gateGainNode = null;
+        let preAnalyser = null;
+        let postAnalyser = null;
+        let levelerGainNode = null;
+        let wetGainNode = null;
+        let rawGainNode = null;
+        let dspInterval = 0;
         let vizRaf = 0;
         let timerInterval = 0;
         let recordedChunks = [];
@@ -1676,9 +1690,14 @@ export function initNiribiliCloudinaryHDMedia(deps) {
             window.clearMyRecording(false);
           }
           if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = 0; }
+          if (dspInterval) { clearInterval(dspInterval); dspInterval = 0; }
           if (timerInterval) { clearInterval(timerInterval); timerInterval = 0; }
-          gateGainNode = null;
-          if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; analyser = null; }
+          levelerGainNode = null;
+          wetGainNode = null;
+          rawGainNode = null;
+          preAnalyser = null;
+          postAnalyser = null;
+          if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
           if (processedStream) {
             try { processedStream.getTracks().forEach((t) => t.stop()); } catch {}
             processedStream = null;
@@ -1797,25 +1816,51 @@ export function initNiribiliCloudinaryHDMedia(deps) {
           isStartingRec = true;
           window.__niribiliVoiceRecordingActive = true;
 
+          // Pre-warm AudioContext synchronously inside user click gesture (prevents iOS Safari silent-suspend bug)
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            try {
+              audioCtx = new AC({ latencyHint: "interactive" });
+            } catch {
+              try { audioCtx = new AC(); } catch { audioCtx = null; }
+            }
+            if (audioCtx && audioCtx.state === "suspended") {
+              audioCtx.resume().catch(() => {});
+            }
+          }
+
+          // Capture clean full-band mic audio:
+          // - echoCancellation: false prevents Android VOICE_COMMUNICATION call-mode DSP (which causes hollow echo & near-field gating)
+          // - autoGainControl: false when Studio DSP is active so browser AGC never pumps up room echo between words
+          // - noiseSuppression: true keeps gentle native stationary-noise reduction (fan/AC/hum)
           try {
             try {
               mediaStream = await navigator.mediaDevices.getUserMedia({
                 audio: {
-                  echoCancellation: true,
+                  echoCancellation: false,
                   noiseSuppression: true,
-                  autoGainControl: true,
-                  voiceIsolation: { ideal: true },
-                  channelCount: { ideal: 1 }
+                  autoGainControl: !ancEnabled,
+                  channelCount: { ideal: 1 },
+                  sampleRate: { ideal: 48000 }
                 }
               });
             } catch {
-              mediaStream = await navigator.mediaDevices.getUserMedia({
-                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
-              });
+              try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                  audio: {
+                    echoCancellation: false,
+                    noiseSuppression: true,
+                    autoGainControl: !ancEnabled
+                  }
+                });
+              } catch {
+                mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+              }
             }
           } catch {
             isStartingRec = false;
             window.__niribiliVoiceRecordingActive = false;
+            if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
             showToast("Microphone permission denied.");
             return;
           }
@@ -1829,83 +1874,121 @@ export function initNiribiliCloudinaryHDMedia(deps) {
           isPreviewMode = false;
           sendAfterStop = false;
 
-          // Build Studio ANC + Zero-Echo De-Reverb Web Audio DSP pipeline (never routed to speakers => 0% feedback echo)
+          // Build Studio Voice Pro DSP pipeline (Anti-Echo De-Reverb + Far-Field Smart Auto-Leveler, 0% speaker feedback)
           let streamToRecord = mediaStream;
           try {
-            const AC = window.AudioContext || window.webkitAudioContext;
-            if (AC) {
-              audioCtx = new AC();
+            if (audioCtx) {
               if (audioCtx.state === "suspended") {
                 await audioCtx.resume().catch(() => {});
               }
               const srcNode = audioCtx.createMediaStreamSource(mediaStream);
-              analyser = audioCtx.createAnalyser();
-              analyser.fftSize = 256;
-              analyser.smoothingTimeConstant = 0.16;
 
-              if (ancEnabled && typeof audioCtx.createMediaStreamDestination === "function") {
-                // 1. High-pass filter (145 Hz): strips fan hum, AC rumble, table thumps & low room boom
+              preAnalyser = audioCtx.createAnalyser();
+              preAnalyser.fftSize = 512;
+              preAnalyser.smoothingTimeConstant = 0.2;
+
+              postAnalyser = audioCtx.createAnalyser();
+              postAnalyser.fftSize = 256;
+              postAnalyser.smoothingTimeConstant = 0.18;
+
+              if (typeof audioCtx.createMediaStreamDestination === "function") {
+                // 1. Sub-bass & rumble high-pass (95 Hz): strips fan/AC/handling thump while keeping warm vocal body
                 const hp = audioCtx.createBiquadFilter();
                 hp.type = "highpass";
-                hp.frequency.value = 145;
+                hp.frequency.value = 95;
                 hp.Q.value = 0.707;
 
-                // 2. Room-echo & boxiness notch (-3.5 dB @ 340 Hz): eliminates hollow concrete/tile room resonance
+                // 2. Room-echo & boxiness notch (-3.0 dB @ 320 Hz): cuts concrete/tile room resonance
                 const roomNotch = audioCtx.createBiquadFilter();
                 roomNotch.type = "peaking";
-                roomNotch.frequency.value = 340;
-                roomNotch.Q.value = 1.15;
-                roomNotch.gain.value = -3.5;
+                roomNotch.frequency.value = 320;
+                roomNotch.Q.value = 1.2;
+                roomNotch.gain.value = -3.0;
 
-                // 3. Direct-voice presence clarity (+1.8 dB @ 2.35 kHz) so direct speech stands out over reflections
+                // 3. Low-mid early reflection cleanup (-1.8 dB @ 580 Hz): removes hollow/cardboard room reflections
+                const lowMidClean = audioCtx.createBiquadFilter();
+                lowMidClean.type = "peaking";
+                lowMidClean.frequency.value = 580;
+                lowMidClean.Q.value = 1.4;
+                lowMidClean.gain.value = -1.8;
+
+                // 4. Far-field vocal intelligibility presence (+2.4 dB @ 2.8 kHz): makes distant speech crisp & clear
                 const vocalPresence = audioCtx.createBiquadFilter();
                 vocalPresence.type = "peaking";
-                vocalPresence.frequency.value = 2350;
+                vocalPresence.frequency.value = 2800;
                 vocalPresence.Q.value = 1.0;
-                vocalPresence.gain.value = 1.8;
+                vocalPresence.gain.value = 2.4;
 
-                // 4. High-shelf slapback echo & sibilance softener (-3.0 dB above 4.6 kHz)
-                const deEcho = audioCtx.createBiquadFilter();
-                deEcho.type = "highshelf";
-                deEcho.frequency.value = 4600;
-                deEcho.gain.value = -3.0;
+                // 5. Slapback echo & sibilance high-shelf (-2.5 dB above 6.2 kHz)
+                const deEchoShelf = audioCtx.createBiquadFilter();
+                deEchoShelf.type = "highshelf";
+                deEchoShelf.frequency.value = 6200;
+                deEchoShelf.gain.value = -2.5;
 
-                // 5. Low-pass filter (6.8 kHz): removes metallic high-frequency room reflections & mic hiss
+                // 6. Clean low-pass (8.5 kHz): removes metallic high-frequency wall reflections & mic hiss
                 const lp = audioCtx.createBiquadFilter();
                 lp.type = "lowpass";
-                lp.frequency.value = 6800;
-                lp.Q.value = 0.72;
+                lp.frequency.value = 8500;
+                lp.Q.value = 0.707;
 
-                // 6. Fast Adaptive De-Echo Downward Expander placed BEFORE limiter so room tails vanish cleanly
-                gateGainNode = audioCtx.createGain();
-                gateGainNode.gain.value = 1.0;
+                // 7. Smart Far-Field Speech Auto-Leveler + Soft De-Reverb Downward Expander
+                levelerGainNode = audioCtx.createGain();
+                levelerGainNode.gain.value = 1.6;
 
-                // 7. Transparent Peak Limiter (controls loud peaks WITHOUT pumping up quiet room echo)
-                const comp = audioCtx.createDynamicsCompressor();
-                comp.threshold.value = -10;
-                comp.knee.value = 10;
-                comp.ratio.value = 3.0;
-                comp.attack.value = 0.004;
-                comp.release.value = 0.11;
+                // 8. Smooth Broadcast Vocal Compressor (levels near & far voices evenly)
+                const vocalComp = audioCtx.createDynamicsCompressor();
+                vocalComp.threshold.value = -22;
+                vocalComp.knee.value = 14;
+                vocalComp.ratio.value = 2.6;
+                vocalComp.attack.value = 0.008;
+                vocalComp.release.value = 0.18;
+
+                // 9. Transparent Peak Safety Limiter (prevents distortion on sudden loud/close speech)
+                const safetyLimiter = audioCtx.createDynamicsCompressor();
+                safetyLimiter.threshold.value = -3;
+                safetyLimiter.knee.value = 2;
+                safetyLimiter.ratio.value = 12;
+                safetyLimiter.attack.value = 0.002;
+                safetyLimiter.release.value = 0.06;
+
+                // Live crossfade wet (Studio DSP) vs dry (Raw Mic) so toggling ANC mid-recording works seamlessly
+                wetGainNode = audioCtx.createGain();
+                wetGainNode.gain.value = ancEnabled ? 1.0 : 0.0;
+                rawGainNode = audioCtx.createGain();
+                rawGainNode.gain.value = ancEnabled ? 0.0 : 1.0;
+                const masterMix = audioCtx.createGain();
+                masterMix.gain.value = 1.0;
 
                 const dest = audioCtx.createMediaStreamDestination();
+
+                // Studio DSP path
                 srcNode.connect(hp);
                 hp.connect(roomNotch);
-                roomNotch.connect(vocalPresence);
-                vocalPresence.connect(deEcho);
-                deEcho.connect(lp);
-                // Tap pre-gate analyser so adaptive noise floor & echo-tail detector track true room level
-                lp.connect(analyser);
-                lp.connect(gateGainNode);
-                gateGainNode.connect(comp);
-                comp.connect(dest);
+                roomNotch.connect(lowMidClean);
+                lowMidClean.connect(vocalPresence);
+                vocalPresence.connect(deEchoShelf);
+                deEchoShelf.connect(lp);
+                lp.connect(preAnalyser);
+                lp.connect(levelerGainNode);
+                levelerGainNode.connect(vocalComp);
+                vocalComp.connect(safetyLimiter);
+                safetyLimiter.connect(wetGainNode);
+                wetGainNode.connect(masterMix);
+
+                // Raw bypass path
+                srcNode.connect(rawGainNode);
+                rawGainNode.connect(masterMix);
+
+                // Master output -> post-leveler visualizer + MediaRecorder destination (never audioCtx.destination!)
+                masterMix.connect(postAnalyser);
+                masterMix.connect(dest);
 
                 if (dest.stream && dest.stream.getAudioTracks().length > 0) {
                   processedStream = dest.stream;
                   streamToRecord = processedStream;
                 }
               } else {
-                srcNode.connect(analyser);
+                srcNode.connect(postAnalyser);
               }
             }
           } catch {
@@ -1914,7 +1997,7 @@ export function initNiribiliCloudinaryHDMedia(deps) {
 
           const chosenMime = pickBestVoiceMime();
           recordedMime = chosenMime || "audio/webm";
-          const opts = { audioBitsPerSecond: 36000 };
+          const opts = { audioBitsPerSecond: 48000 };
           if (chosenMime) opts.mimeType = chosenMime;
 
           try {
@@ -1975,18 +2058,83 @@ export function initNiribiliCloudinaryHDMedia(deps) {
           }
           isStartingRec = false;
 
-          // Ultra-responsive zero-lag real-time voice visualizer + soft adaptive noise gate
-          if (analyser) {
-            const freqData = new Uint8Array(analyser.frequencyBinCount);
-            const timeData = new Uint8Array(analyser.fftSize);
-            let lastPeakSample = 0;
+          // Dedicated 40Hz DSP loop (independent of rAF throttling on mobile):
+          // Far-field speech auto-leveling + gentle de-reverb downward expansion (NEVER mutes distant voices!)
+          if (preAnalyser && levelerGainNode && audioCtx) {
+            const preTimeData = new Uint8Array(preAnalyser.fftSize);
+            const preFreqData = new Uint8Array(preAnalyser.frequencyBinCount);
+            const sampleRate = audioCtx.sampleRate || 48000;
+            const binHz = sampleRate / preAnalyser.fftSize;
+            const speechBinStart = Math.max(1, Math.floor(300 / binHz));
+            const speechBinEnd = Math.min(preFreqData.length - 1, Math.ceil(3400 / binHz));
+
+            let noiseFloor = 0.003;
+            let speechGain = 1.8;
             let lastSpeechTs = performance.now();
-            let adaptiveNoiseFloor = 0.012;
-            let recentSpeechPeak = 0.04;
+            const TARGET_SPEECH_RMS = 0.11;
+            const MAX_FAR_FIELD_GAIN = 5.5; // +14.8 dB boost for distant voices
+            const SILENCE_FLOOR_GAIN = 0.24; // -12.4 dB gentle de-reverb floor (never dead-mutes soft speech)
+            const SPEECH_HOLD_MS = 220;
+
+            dspInterval = setInterval(() => {
+              if (!isRecordingActive || !preAnalyser || !levelerGainNode || !audioCtx) return;
+              preAnalyser.getByteTimeDomainData(preTimeData);
+              preAnalyser.getByteFrequencyData(preFreqData);
+
+              let sqSum = 0;
+              for (let i = 0; i < preTimeData.length; i++) {
+                const v = (preTimeData[i] - 128) / 128;
+                sqSum += v * v;
+              }
+              const rms = Math.sqrt(sqSum / preTimeData.length);
+
+              let speechSum = 0;
+              let speechBins = 0;
+              for (let b = speechBinStart; b <= speechBinEnd; b++) {
+                speechSum += preFreqData[b] || 0;
+                speechBins++;
+              }
+              const speechBandNorm = speechBins > 0 ? (speechSum / (speechBins * 255)) : 0;
+
+              // Conservative noise floor tracking (capped low so loud speech never locks out quiet/far speech)
+              if (rms < noiseFloor * 1.35) {
+                noiseFloor = noiseFloor * 0.90 + rms * 0.10;
+              } else if (rms < 0.024) {
+                noiseFloor = Math.min(0.016, noiseFloor * 0.996 + rms * 0.004);
+              }
+              noiseFloor = Math.max(0.0012, Math.min(0.016, noiseFloor));
+
+              const speechRmsThreshold = Math.max(0.0035, noiseFloor * 1.55);
+              const isVoiceActive = (rms > speechRmsThreshold) || (speechBandNorm > 0.085 && rms > 0.0022);
+              const now = performance.now();
+              const tNow = audioCtx.currentTime;
+
+              if (isVoiceActive) {
+                lastSpeechTs = now;
+                const desiredGain = Math.min(MAX_FAR_FIELD_GAIN, Math.max(1.0, TARGET_SPEECH_RMS / Math.max(0.006, rms)));
+                speechGain = speechGain * 0.86 + desiredGain * 0.14;
+                levelerGainNode.gain.setTargetAtTime(speechGain, tNow, 0.015);
+              } else if (now - lastSpeechTs <= SPEECH_HOLD_MS) {
+                // Natural post-syllable hold: softly ease room reverb tails while preserving word endings
+                levelerGainNode.gain.setTargetAtTime(Math.max(SILENCE_FLOOR_GAIN, speechGain * 0.72), tNow, 0.035);
+              } else {
+                // Freeze/relax upward boost during silence and smoothly duck ambient room noise & echo tails
+                speechGain = speechGain * 0.985 + 1.8 * 0.015;
+                levelerGainNode.gain.setTargetAtTime(SILENCE_FLOOR_GAIN, tNow, 0.09);
+              }
+            }, 25);
+          }
+
+          // Smooth post-leveler real-time waveform visualizer (responsive even for far-field speech)
+          const vizAnalyser = postAnalyser || preAnalyser;
+          if (vizAnalyser) {
+            const freqData = new Uint8Array(vizAnalyser.frequencyBinCount);
+            const timeData = new Uint8Array(vizAnalyser.fftSize);
+            let lastPeakSample = 0;
             const tickViz = () => {
-              if (!isRecordingActive || !analyser) return;
-              analyser.getByteTimeDomainData(timeData);
-              analyser.getByteFrequencyData(freqData);
+              if (!isRecordingActive || !vizAnalyser) return;
+              vizAnalyser.getByteTimeDomainData(timeData);
+              vizAnalyser.getByteFrequencyData(freqData);
               let sqSum = 0;
               for (let i = 0; i < timeData.length; i++) {
                 const v = (timeData[i] - 128) / 128;
@@ -1995,40 +2143,17 @@ export function initNiribiliCloudinaryHDMedia(deps) {
               const rms = Math.sqrt(sqSum / timeData.length);
               const now = performance.now();
 
-              // Auto-calibrating room-noise floor + fast de-echo tail expander
-              if (rms < adaptiveNoiseFloor * 1.45) {
-                adaptiveNoiseFloor = adaptiveNoiseFloor * 0.93 + rms * 0.07;
-              } else {
-                adaptiveNoiseFloor = Math.min(0.045, adaptiveNoiseFloor * 0.997 + rms * 0.003);
-              }
-              recentSpeechPeak = Math.max(rms, recentSpeechPeak * 0.965);
-              const speechThreshold = Math.max(0.017, adaptiveNoiseFloor * 2.25);
-              const echoTailThreshold = Math.max(speechThreshold, recentSpeechPeak * 0.28);
-
-              if (gateGainNode && audioCtx) {
-                const tNow = audioCtx.currentTime;
-                if (rms > speechThreshold && rms >= echoTailThreshold * 0.85) {
-                  lastSpeechTs = now;
-                  gateGainNode.gain.setTargetAtTime(1.0, tNow, 0.005);
-                } else if (now - lastSpeechTs > 55) {
-                  gateGainNode.gain.setTargetAtTime(0.018, tNow, 0.036);
-                } else if (rms < echoTailThreshold) {
-                  // Gently duck immediate post-syllable room reverb tails
-                  gateGainNode.gain.setTargetAtTime(0.45, tNow, 0.018);
-                }
-              }
-
-              const rmsBoost = Math.min(1, Math.pow(rms * 3.8, 0.72));
+              const rmsBoost = Math.min(1, Math.pow(rms * 4.5, 0.68));
               if (now - lastPeakSample > 55) {
                 recordedPeaks.push(Math.max(0.12, rmsBoost));
                 lastPeakSample = now;
               }
               const barCount = liveBars.length;
               for (let i = 0; i < barCount; i++) {
-                const binIdx = 1 + Math.floor((i / Math.max(1, barCount - 1)) * 22);
-                const freqNorm = Math.min(1, (freqData[binIdx] || 0) / 195);
+                const binIdx = 1 + Math.floor((i / Math.max(1, barCount - 1)) * 24);
+                const freqNorm = Math.min(1, (freqData[binIdx] || 0) / 185);
                 const centerWeight = 0.78 + 0.22 * Math.sin((i / Math.max(1, barCount - 1)) * Math.PI);
-                const level = Math.min(1, (freqNorm * 0.62 + rmsBoost * 0.58) * centerWeight);
+                const level = Math.min(1, (freqNorm * 0.58 + rmsBoost * 0.62) * centerWeight);
                 const h = Math.max(4, Math.min(22, Math.round(4 + Math.pow(level, 0.8) * 18)));
                 liveBars[i].style.height = `${h}px`;
               }
@@ -2831,7 +2956,7 @@ export function initNiribiliCloudinaryHDMedia(deps) {
             const ancTag = document.createElement("span");
             ancTag.className = "nb-voice-anc-tag";
             ancTag.textContent = "ANC";
-            ancTag.title = "Recorded with Studio Noise Cancellation";
+            ancTag.title = "Recorded with Studio Anti-Echo & Far-Field Voice Boost";
             metaLeft.appendChild(ancTag);
           }
 
