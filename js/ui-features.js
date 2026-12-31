@@ -2194,6 +2194,7 @@ export function initNiribiliUiFeatures(deps) {
       window.triggerWordEffectForMessage = function (chatUid, text, opts = {}) {
         if (!chatUid) return;
         if (typeof window.isBatterySaverActive === "function" && window.isBatterySaverActive()) return;
+        if (opts && opts.onlyIfMatched && !matchCuratedEffect(text)) return;
         if (opts && opts.coalesce) {
           coalescedPayload = { chatUid, text: String(text || "") };
           if (coalesceTimer) clearTimeout(coalesceTimer);
@@ -2211,11 +2212,12 @@ export function initNiribiliUiFeatures(deps) {
         if (fx) playCuratedEffect(fx, text);
       };
 
-      // When receiver is NOT viewing this chat yet (or opens app later after scheduled messages arrived),
-      // always overwrite with the LAST incoming message so opening the chat plays ONLY the last message's effect!
-      window.recordPendingWordEffectForChat = function (chatUid, text, ts) {
+      // When receiver is NOT viewing this chat yet (or opens app later after scheduled/group messages arrived),
+      // store the pending effect so opening the chat plays it (with onlyIfMatched preserving group effects across plain replies).
+      window.recordPendingWordEffectForChat = function (chatUid, text, ts, opts = {}) {
         if (!chatUid) return;
         if (typeof window.isBatterySaverActive === "function" && window.isBatterySaverActive()) return;
+        if (opts && opts.onlyIfMatched && !matchCuratedEffect(text)) return;
         const prev = pendingByChat.get(chatUid);
         const msgTs = Number(ts || Date.now());
         if (prev && prev.ts > msgTs) return;
@@ -2254,6 +2256,9 @@ export function initNiribiliUiFeatures(deps) {
         if (rec && rec.value && typeof rec.value === "object") {
           for (const [uid, val] of Object.entries(rec.value)) {
             if (!pendingByChat.has(uid) && val) pendingByChat.set(uid, val);
+          }
+          if (!document.hidden && state.activeChatUid && isChatCurrentlyViewed(state.activeChatUid) && pendingByChat.has(state.activeChatUid)) {
+            window.consumePendingWordEffectForChat(state.activeChatUid);
           }
         }
       }, 250);

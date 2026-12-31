@@ -458,6 +458,7 @@ export function initNiribiliGroupsV1(deps) {
           }
           await db.contacts.update(groupId, grpPatch);
           scheduleRefreshContacts();
+          const isGroupViewed = isOpen && !(window.innerWidth <= 768 && els.viewApp && els.viewApp.getAttribute("data-mobile-view") !== "chat");
           if (state.activeChatUid === groupId) {
             const lastLoadedTs = state.messages.length > 0 ? (Number(state.messages[state.messages.length - 1].timestamp) || 0) : 0;
             if (ts >= lastLoadedTs) {
@@ -465,7 +466,15 @@ export function initNiribiliGroupsV1(deps) {
             } else {
               await loadMessages(groupId);
             }
-          } else if (!grp.muted && !isMuteAllEnabled()) {
+          }
+          if (isGroupViewed) {
+            if (typeof window.triggerWordEffectForMessage === "function") {
+              window.triggerWordEffectForMessage(groupId, msgObj.text || "", { coalesce: true, onlyIfMatched: true });
+            }
+          } else if (typeof window.recordPendingWordEffectForChat === "function") {
+            window.recordPendingWordEffectForChat(groupId, msgObj.text || "", ts, { onlyIfMatched: true });
+          }
+          if (state.activeChatUid !== groupId && !grp.muted && !isMuteAllEnabled()) {
             playNotificationPing();
             if (state.activeChatUid && state.activeChatUid !== groupId && typeof window.showInChatIncomingBanner === "function") {
               const rawGrpText = cleanPreviewBody || (msgObj.imageUrl ? "📷 Photo" : "");
