@@ -37,6 +37,8 @@ module.exports = async (req, res) => {
   const payload = JSON.stringify({
     title: String(body.title || "Niribili Chat").slice(0, 80),
     body: String(body.body || "New message").slice(0, 220),
+    icon: "/icon-192.png?v=2",
+    badge: "/badge-96.png?v=2",
     chatUid,
     isGroup,
     senderName: String(body.senderName || "").slice(0, 60),

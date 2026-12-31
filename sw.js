@@ -1,8 +1,10 @@
-const CACHE_NAME = "niribili-pwa-v19";
+const CACHE_NAME = "niribili-pwa-v20";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/manifest.json",
+  "/icon-192.png?v=2",
+  "/badge-96.png?v=2",
   "/css/base.css",
   "/css/chat.css",
   "/css/modals-settings.css",
@@ -27,18 +29,18 @@ const APP_SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL).catch(() => {}))
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL).catch(() => {}))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -158,8 +160,8 @@ self.addEventListener("push", (event) => {
 
       return self.registration.showNotification(displayTitle, {
         body: displayBody,
-        icon: "/icon-192.png",
-        badge: "/icon-192.png",
+        icon: data.icon || "/icon-192.png?v=2",
+        badge: data.badge || "/badge-96.png?v=2",
         tag,
         timestamp: msgTs,
         renotify: true,
