@@ -1,4 +1,4 @@
-const CACHE_NAME = "niribili-pwa-v7";
+const CACHE_NAME = "niribili-pwa-v8";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -10,7 +10,8 @@ const APP_SHELL = [
   "/css/calling.css",
   "/css/groups.css",
   "/js/calling.js",
-  "/js/groups.js"
+  "/js/groups.js",
+  "/js/media.js"
 ];
 
 self.addEventListener("install", (event) => {
