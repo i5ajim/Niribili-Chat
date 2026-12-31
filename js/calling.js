@@ -174,9 +174,9 @@ export function initNiribiliVoiceCalling(deps) {
           tier = "mid";
         }
         const profiles = {
-          low:  { tier: "low",  maxCaptureW: 480,  maxCaptureH: 360, maxCaptureFps: 24, maxAutoTier: "smooth_sd", maxRxH: 360, maxRxFps: 24, maxRxBps: 450000  },
-          mid:  { tier: "mid",  maxCaptureW: 640,  maxCaptureH: 360, maxCaptureFps: 30, maxAutoTier: "hd",        maxRxH: 540, maxRxFps: 30, maxRxBps: 1150000 },
-          high: { tier: "high", maxCaptureW: 960,  maxCaptureH: 540, maxCaptureFps: 30, maxAutoTier: "super_hd",  maxRxH: 720, maxRxFps: 30, maxRxBps: 1850000 }
+          low:  { tier: "low",  maxCaptureW: 480,  maxCaptureH: 360, maxCaptureFps: 20, maxAutoTier: "smooth_sd", maxRxH: 360, maxRxFps: 22, maxRxBps: 400000  },
+          mid:  { tier: "mid",  maxCaptureW: 960,  maxCaptureH: 540, maxCaptureFps: 24, maxAutoTier: "hd",        maxRxH: 540, maxRxFps: 25, maxRxBps: 950000  },
+          high: { tier: "high", maxCaptureW: 1280, maxCaptureH: 720, maxCaptureFps: 25, maxAutoTier: "super_hd",  maxRxH: 720, maxRxFps: 25, maxRxBps: 1450000 }
         };
         return { ...profiles[tier], mem, cores, isMobile, bsActive };
       }
@@ -275,6 +275,14 @@ export function initNiribiliVoiceCalling(deps) {
         if (savedPipW >= 74 && savedPipW <= 220) localPipWidth = Math.round(savedPipW);
       } catch {}
       let applyLocalPipSizeExternal = null;
+      let syncLocalPipHudPositionExternal = null;
+      function setHudHidden(nextHidden, animatePip = true) {
+        hudHidden = Boolean(nextHidden);
+        if (overlay) overlay.classList.toggle("is-hud-hidden", hudHidden);
+        if (typeof syncLocalPipHudPositionExternal === "function") {
+          syncLocalPipHudPositionExternal(animatePip);
+        }
+      }
       function syncPipDefaultSettingsUi() {
         if (!settingsPipSizeWrap) return;
         settingsPipSizeWrap.querySelectorAll("[data-pip-default]").forEach((btn) => {
@@ -327,21 +335,21 @@ export function initNiribiliVoiceCalling(deps) {
       }
       const VIDEO_QUALITY_KEY = "nb_video_quality_v1";
       const VIDEO_QUALITY_PRESETS = {
-        auto:     { key: "auto",     shortLabel: "Auto",     name: "Auto",       width: 960,  height: 540, fps: 30, maxBitrate: 900000,  grpBitrate: 450000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-auto"     },
-        ultralow: { key: "ultralow", shortLabel: "2G/3G",    name: "Ultra-Low",  width: 320,  height: 240, fps: 15, maxBitrate: 170000,  grpBitrate: 120000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-ultralow" },
-        saver:    { key: "saver",    shortLabel: "Saver",    name: "Data Saver", width: 480,  height: 360, fps: 24, maxBitrate: 380000,  grpBitrate: 240000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-saver"    },
-        medium:   { key: "medium",   shortLabel: "HD",       name: "HD",         width: 960,  height: 540, fps: 30, maxBitrate: 1200000, grpBitrate: 620000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-medium"   },
-        ultra:    { key: "ultra",    shortLabel: "Ultra HD", name: "Ultra HD",   width: 1280, height: 720, fps: 30, maxBitrate: 2100000, grpBitrate: 1050000, scaleDown: 1.0, deg: "maintain-framerate", cls: "q-ultra"    }
+        auto:     { key: "auto",     shortLabel: "Auto",     name: "Auto",       width: 960,  height: 540, fps: 24, maxBitrate: 760000,  grpBitrate: 380000,  scaleDown: 1.0, deg: "balanced",           cls: "q-auto"     },
+        ultralow: { key: "ultralow", shortLabel: "2G/3G",    name: "Ultra-Low",  width: 320,  height: 240, fps: 15, maxBitrate: 150000,  grpBitrate: 110000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-ultralow" },
+        saver:    { key: "saver",    shortLabel: "Saver",    name: "Data Saver", width: 480,  height: 360, fps: 20, maxBitrate: 320000,  grpBitrate: 210000,  scaleDown: 1.0, deg: "balanced",           cls: "q-saver"    },
+        medium:   { key: "medium",   shortLabel: "HD",       name: "HD",         width: 960,  height: 540, fps: 24, maxBitrate: 920000,  grpBitrate: 500000,  scaleDown: 1.0, deg: "balanced",           cls: "q-medium"   },
+        ultra:    { key: "ultra",    shortLabel: "Ultra HD", name: "Ultra HD",   width: 1280, height: 720, fps: 25, maxBitrate: 1380000, grpBitrate: 760000,  scaleDown: 1.0, deg: "balanced",           cls: "q-ultra"    }
       };
-      // 6-tier WhatsApp-grade SmoothFlow Adaptive Video Ladder (always favors smooth fluid motion!)
+      // 6-tier Low-Latency High-Clarity Adaptive Video Ladder (24-25fps = sharper per frame at ~30% less data!)
       const ADAPTIVE_TIER_ORDER = ["ultra_low", "low", "smooth_sd", "balanced", "hd", "super_hd"];
       const ADAPTIVE_VIDEO_TIERS = {
-        ultra_low: { key: "ultra_low", label: "2G/3G Smooth",   short: "240p", bps: 145000,  minBps: 90000,   fps: 15, targetH: 216, deg: "maintain-framerate" },
-        low:       { key: "low",       label: "Low-Net Smooth", short: "270p", bps: 265000,  minBps: 150000,  fps: 20, targetH: 270, deg: "maintain-framerate" },
-        smooth_sd: { key: "smooth_sd", label: "Smooth 360p",    short: "360p", bps: 450000,  minBps: 260000,  fps: 24, targetH: 360, deg: "maintain-framerate" },
-        balanced:  { key: "balanced",  label: "Smooth 480p",    short: "480p", bps: 780000,  minBps: 440000,  fps: 30, targetH: 480, deg: "maintain-framerate" },
-        hd:        { key: "hd",        label: "HD Smooth",      short: "540p", bps: 1200000, minBps: 720000,  fps: 30, targetH: 540, deg: "maintain-framerate" },
-        super_hd:  { key: "super_hd",  label: "Ultra Smooth",   short: "720p", bps: 1750000, minBps: 1100000, fps: 30, targetH: 720, deg: "maintain-framerate" }
+        ultra_low: { key: "ultra_low", label: "2G/3G Smooth",   short: "240p", bps: 130000,  minBps: 85000,   fps: 15, targetH: 240, deg: "maintain-framerate" },
+        low:       { key: "low",       label: "Low-Net Clear",  short: "300p", bps: 235000,  minBps: 140000,  fps: 20, targetH: 300, deg: "balanced" },
+        smooth_sd: { key: "smooth_sd", label: "Clear 400p",     short: "400p", bps: 400000,  minBps: 240000,  fps: 24, targetH: 400, deg: "balanced" },
+        balanced:  { key: "balanced",  label: "Crisp 540p",     short: "540p", bps: 660000,  minBps: 400000,  fps: 24, targetH: 540, deg: "balanced" },
+        hd:        { key: "hd",        label: "HD Clear",       short: "540p", bps: 920000,  minBps: 580000,  fps: 24, targetH: 540, deg: "balanced" },
+        super_hd:  { key: "super_hd",  label: "Ultra Clear",    short: "720p", bps: 1350000, minBps: 850000,  fps: 25, targetH: 720, deg: "balanced" }
       };
       let videoQualityKey = (localStorage.getItem(VIDEO_QUALITY_KEY) || "auto");
       if (!VIDEO_QUALITY_PRESETS[videoQualityKey]) videoQualityKey = "auto";
@@ -941,14 +949,17 @@ export function initNiribiliVoiceCalling(deps) {
         }
         if (mainPausedNow) {
           overlay.classList.remove("has-remote-video");
-          hudHidden = false;
-          overlay.classList.remove("is-hud-hidden");
+          setHudHidden(false, true);
         }
         if (videoPeerPill) {
           videoPeerPill.classList.toggle("hidden", !(isVid && callState === "active" && !mainPausedNow));
         }
         if (localPipEl) {
+          const wasHidden = localPipEl.classList.contains("hidden");
           localPipEl.classList.toggle("hidden", !isVid);
+          if (isVid && wasHidden && typeof syncLocalPipHudPositionExternal === "function") {
+            syncLocalPipHudPositionExternal(false);
+          }
         }
         if (remoteVideoEl && !isVid) remoteVideoEl.classList.add("hidden");
         if (groupVideoGridEl) groupVideoGridEl.classList.toggle("hidden", !(isVid && isGroupCall));
@@ -1053,32 +1064,32 @@ export function initNiribiliVoiceCalling(deps) {
       function tuneReceiverPlayoutSmoothness(targetPc, tierKey, jitterMs = 0) {
         if (!targetPc || typeof targetPc.getReceivers !== "function") return;
         const vidBaseMap = {
-          ultra_low: 0.21,
-          low:       0.165,
-          smooth_sd: 0.125,
-          balanced:  0.095,
-          hd:        0.08,
-          super_hd:  0.075
+          ultra_low: 0.135,
+          low:       0.095,
+          smooth_sd: 0.068,
+          balanced:  0.052,
+          hd:        0.042,
+          super_hd:  0.035
         };
         const audBaseMap = {
-          ultra_low: 0.12,
-          low:       0.095,
-          smooth_sd: 0.075,
-          balanced:  0.055,
-          hd:        0.045,
-          super_hd:  0.045
+          ultra_low: 0.08,
+          low:       0.06,
+          smooth_sd: 0.045,
+          balanced:  0.035,
+          hd:        0.028,
+          super_hd:  0.025
         };
-        const jitterExtraSec = jitterMs > 25 ? Math.min(0.08, (jitterMs - 25) / 1000) : 0;
-        const vidDelay = Math.min(0.28, (vidBaseMap[tierKey] || 0.11) + jitterExtraSec);
-        const audDelay = Math.min(0.16, (audBaseMap[tierKey] || 0.06) + jitterExtraSec * 0.5);
+        const jitterExtraSec = jitterMs > 25 ? Math.min(0.055, (jitterMs - 25) / 1000) : 0;
+        const vidDelay = Math.min(0.18, (vidBaseMap[tierKey] || 0.055) + jitterExtraSec);
+        const audDelay = Math.min(0.11, (audBaseMap[tierKey] || 0.035) + jitterExtraSec * 0.45);
         try {
           targetPc.getReceivers().forEach((r) => {
             if (!r) return;
             const kind = r.track ? r.track.kind : "video";
             const targetSec = kind === "audio" ? audDelay : vidDelay;
             const prevSec = lastPlayoutDelayMap.get(r);
-            // Only update when delta >= 15ms so we never perturb the jitter buffer unnecessarily!
-            if (typeof prevSec === "number" && Math.abs(prevSec - targetSec) < 0.015) return;
+            // Only update when delta >= 12ms so we never perturb the jitter buffer unnecessarily!
+            if (typeof prevSec === "number" && Math.abs(prevSec - targetSec) < 0.012) return;
             lastPlayoutDelayMap.set(r, targetSec);
             if ("playoutDelayHint" in r) {
               try { r.playoutDelayHint = targetSec; } catch {}
@@ -1132,13 +1143,15 @@ export function initNiribiliVoiceCalling(deps) {
             enc.priority = "medium";
             enc.networkPriority = "medium";
           } catch {}
-          // Enable L1T2 temporal scalability for WhatsApp-like butter-smooth motion under packet loss
+          // Enable L1T2 temporal scalability for smooth motion under packet loss
           if (cfg.useTemporal !== false) {
             try { enc.scalabilityMode = "L1T2"; } catch {}
           }
-          vp.degradationPreference = cfg.deg || "maintain-framerate";
+          vp.degradationPreference = cfg.deg || "balanced";
           if (sender.track && "contentHint" in sender.track) {
-            try { sender.track.contentHint = "motion"; } catch {}
+            try {
+              sender.track.contentHint = vp.degradationPreference === "maintain-framerate" ? "motion" : "";
+            } catch {}
           }
           try {
             await sender.setParameters(vp);
@@ -1390,19 +1403,19 @@ export function initNiribiliVoiceCalling(deps) {
             });
           }
 
-          // Compute network-desired tier across 6 smooth levels
+          // Compute network-desired tier across 6 low-latency, high-clarity levels
           let netTier = "balanced";
-          if (effRtt > 560 || effLoss > 9.5 || (availOutBps > 0 && availOutBps < 175000)) {
+          if (effRtt > 560 || effLoss > 9.5 || (availOutBps > 0 && availOutBps < 160000)) {
             netTier = "ultra_low";
-          } else if (effRtt > 360 || effLoss > 5.0 || freezeSpike || (availOutBps > 0 && availOutBps < 320000)) {
+          } else if (effRtt > 380 || effLoss > 5.0 || freezeSpike || (availOutBps > 0 && availOutBps < 280000)) {
             netTier = "low";
-          } else if (effRtt > 220 || effLoss > 2.4 || effJitter > 45 || limitReason === "bandwidth" || (availOutBps > 0 && availOutBps < 580000)) {
+          } else if (effRtt > 260 || effLoss > 2.5 || effJitter > 50 || limitReason === "bandwidth" || (availOutBps > 0 && availOutBps < 480000)) {
             netTier = "smooth_sd";
-          } else if (effRtt > 135 || effLoss > 1.2 || (availOutBps > 0 && availOutBps < 950000)) {
+          } else if (effRtt > 175 || effLoss > 1.3 || (availOutBps > 0 && availOutBps < 750000)) {
             netTier = "balanced";
-          } else if (effRtt > 0 && effRtt < 85 && effLoss < 0.6 && effJitter < 18 && (availOutBps === 0 || availOutBps > 1950000)) {
+          } else if (effRtt > 0 && effRtt < 115 && effLoss < 0.7 && effJitter < 22 && (availOutBps === 0 || availOutBps > 1450000)) {
             netTier = "super_hd";
-          } else if (effRtt > 0 && effRtt < 130 && effLoss < 1.0 && (availOutBps === 0 || availOutBps > 1300000)) {
+          } else if (effRtt > 0 && effRtt < 175 && effLoss < 1.2 && (availOutBps === 0 || availOutBps > 950000)) {
             netTier = "hd";
           }
 
@@ -1414,10 +1427,9 @@ export function initNiribiliVoiceCalling(deps) {
           const remoteCapFresh = remotePeerRxCap && (Date.now() - remotePeerRxCap.ts) < 20000 ? remotePeerRxCap : null;
           if (remoteCapFresh) {
             const remoteMaxTier = remoteCapFresh.maxH <= 240 ? "ultra_low"
-              : (remoteCapFresh.maxH <= 270 ? "low"
-              : (remoteCapFresh.maxH <= 360 ? "smooth_sd"
-              : (remoteCapFresh.maxH <= 480 ? "balanced"
-              : (remoteCapFresh.maxH <= 540 ? "hd" : "super_hd"))));
+              : (remoteCapFresh.maxH <= 300 ? "low"
+              : (remoteCapFresh.maxH <= 400 ? "smooth_sd"
+              : (remoteCapFresh.maxH <= 540 ? "hd" : "super_hd")));
             desiredIdx = Math.min(desiredIdx, ADAPTIVE_TIER_ORDER.indexOf(remoteMaxTier));
           }
 
@@ -1430,12 +1442,12 @@ export function initNiribiliVoiceCalling(deps) {
             cleanUpgradeStreak = 0;
             nextIdx = severeDrop ? desiredIdx : Math.max(desiredIdx, curIdx - 1);
           } else if (desiredIdx > curIdx) {
-            // Hysteresis upshift: require 3 consecutive clean samples (~6s) + bandwidth headroom before stepping up 1 tier
+            // Fast hysteresis upshift: require 2 consecutive clean samples (~4s) + bandwidth headroom
             const candTier = ADAPTIVE_VIDEO_TIERS[ADAPTIVE_TIER_ORDER[Math.min(ADAPTIVE_TIER_ORDER.length - 1, curIdx + 1)]];
-            const hasBwHeadroom = availOutBps === 0 || availOutBps >= candTier.bps * 1.2;
+            const hasBwHeadroom = availOutBps === 0 || availOutBps >= candTier.bps * 1.12;
             if (hasBwHeadroom && !mildDeviceLag && effLoss < 1.2) {
               cleanUpgradeStreak += 1;
-              if (cleanUpgradeStreak >= 3) {
+              if (cleanUpgradeStreak >= 2) {
                 cleanUpgradeStreak = 0;
                 nextIdx = Math.min(ADAPTIVE_TIER_ORDER.length - 1, curIdx + 1);
               }
@@ -2254,8 +2266,8 @@ export function initNiribiliVoiceCalling(deps) {
             if (ev.receiver) {
               const isVidTrack = ev.track && ev.track.kind === "video";
               const initDelay = isVidTrack
-                ? (isWeakNetworkNow() ? 0.16 : 0.095)
-                : (isWeakNetworkNow() ? 0.09 : 0.05);
+                ? (isWeakNetworkNow() ? 0.08 : 0.04)
+                : (isWeakNetworkNow() ? 0.045 : 0.025);
               lastPlayoutDelayMap.set(ev.receiver, initDelay);
               if ("playoutDelayHint" in ev.receiver) ev.receiver.playoutDelayHint = initDelay;
               if ("jitterBufferTarget" in ev.receiver) ev.receiver.jitterBufferTarget = Math.round(initDelay * 1000);
@@ -2333,6 +2345,8 @@ export function initNiribiliVoiceCalling(deps) {
       let recVideoTimer = 0;
       let recRafId = 0;
       let recCanvasStream = null;
+      let activeRecCanvas = null;
+      let recSnapPauseUntil = 0;
       let recAudioProcNode = null;
       let recAudioSilentGain = null;
       let recMp3Active = false;
@@ -2386,27 +2400,20 @@ export function initNiribiliVoiceCalling(deps) {
 
       async function pickWebCodecsH264Config(width, height, bitrate, framerate) {
         if (typeof VideoEncoder !== "function" || typeof VideoEncoder.isConfigSupported !== "function") return null;
-        const codecs = ["avc1.4d002a", "avc1.42001f", "avc1.640028", "avc1.42E01E"];
+        const codecs = ["avc1.42001f", "avc1.4d002a", "avc1.640028", "avc1.42E01E"];
         for (const codec of codecs) {
-          const cfg = {
-            codec,
-            width,
-            height,
-            bitrate,
-            framerate,
-            avc: { format: "avc" },
-            latencyMode: "quality"
-          };
-          try {
-            const res = await VideoEncoder.isConfigSupported(cfg);
-            if (res && res.supported) return cfg;
-          } catch {}
-          // Retry without latencyMode for stricter browsers
-          const cfgBasic = { codec, width, height, bitrate, framerate, avc: { format: "avc" } };
-          try {
-            const res2 = await VideoEncoder.isConfigSupported(cfgBasic);
-            if (res2 && res2.supported) return cfgBasic;
-          } catch {}
+          const candidates = [
+            { codec, width, height, bitrate, framerate, avc: { format: "avc" }, hardwareAcceleration: "prefer-hardware", latencyMode: "realtime" },
+            { codec, width, height, bitrate, framerate, avc: { format: "avc" }, hardwareAcceleration: "prefer-hardware" },
+            { codec, width, height, bitrate, framerate, avc: { format: "avc" }, latencyMode: "realtime" },
+            { codec, width, height, bitrate, framerate, avc: { format: "avc" } }
+          ];
+          for (const cfg of candidates) {
+            try {
+              const res = await VideoEncoder.isConfigSupported(cfg);
+              if (res && res.supported) return cfg;
+            } catch {}
+          }
         }
         return null;
       }
@@ -2797,10 +2804,11 @@ export function initNiribiliVoiceCalling(deps) {
             }
 
             // =================================================================
-            // PATH B: VIDEO CALL RECORDING -> CANVAS + UNIVERSAL FASTSTART MP4
+            // PATH B: VIDEO CALL RECORDING -> LOW-GPU CANVAS + UNIVERSAL FASTSTART MP4
             // =================================================================
             let streamToRecord = dest.stream;
-            let nativeRecBps = lowRam ? 2200000 : 5000000;
+            const isMobileRec = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+            let nativeRecBps = lowRam ? 1700000 : (isMobileRec ? 2500000 : 3400000);
             if (recordWithVideo) {
               const isMinStart = miniPill && !miniPill.classList.contains("hidden");
               const stageRemStart = (!isGroupCall && isVideoSwapped) ? localVideoEl : remoteVideoEl;
@@ -2808,12 +2816,14 @@ export function initNiribiliVoiceCalling(deps) {
               const probeRem = (isMinStart && miniRemoteVideoEl && miniRemoteVideoEl.videoWidth) ? miniRemoteVideoEl : stageRemStart;
               const probeLoc = (isMinStart && miniLocalVideoEl && miniLocalVideoEl.videoWidth) ? miniLocalVideoEl : stageLocStart;
               const srcVid = (probeRem && probeRem.videoWidth > 0) ? probeRem : ((probeLoc && probeLoc.videoWidth > 0) ? probeLoc : null);
-              const targetLongEdge = lowRam ? 960 : 1280;
-              const recFps = lowRam ? 24 : 30;
+              const srcLong = srcVid ? Math.max(srcVid.videoWidth || 0, srcVid.videoHeight || 0) : 0;
+              const capLongEdge = lowRam ? 800 : (isMobileRec ? 960 : 1280);
+              const targetLongEdge = srcLong > 0 ? Math.max(640, Math.min(capLongEdge, srcLong)) : capLongEdge;
+              const recFps = (lowRam || isMobileRec) ? 24 : 25;
               const recFrameGapMs = 1000 / recFps;
 
-              let cw = lowRam ? 540 : 720;
-              let ch = lowRam ? 960 : 1280;
+              let cw = lowRam ? 450 : (isMobileRec ? 540 : 720);
+              let ch = lowRam ? 800 : (isMobileRec ? 960 : 1280);
               if (!isGroupCall && srcVid && srcVid.videoWidth > 0 && srcVid.videoHeight > 0) {
                 const ar = srcVid.videoWidth / srcVid.videoHeight;
                 if (ar >= 1) {
@@ -2828,16 +2838,19 @@ export function initNiribiliVoiceCalling(deps) {
               }
               const pxCount = cw * ch;
               nativeRecBps = lowRam
-                ? (pxCount >= 450000 ? 2200000 : 1700000)
-                : (pxCount >= 800000 ? 5200000 : 3800000);
+                ? (pxCount >= 400000 ? 1850000 : 1450000)
+                : (isMobileRec
+                  ? (pxCount >= 500000 ? 2600000 : 2100000)
+                  : (pxCount >= 800000 ? 3600000 : 2800000));
 
               const canvas = document.createElement("canvas");
               canvas.width = cw;
               canvas.height = ch;
+              activeRecCanvas = canvas;
               const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d");
               if (ctx) {
                 ctx.imageSmoothingEnabled = true;
-                try { ctx.imageSmoothingQuality = "high"; } catch {}
+                try { ctx.imageSmoothingQuality = "medium"; } catch {}
               }
               const peerLabelForRec = (peerInfo && (peerInfo.displayName || peerInfo.username)) || "Friend";
               let recAvatarImg = null;
@@ -2895,21 +2908,8 @@ export function initNiribiliVoiceCalling(deps) {
                   const px = Math.round(padX + rx * Math.max(0, canvas.width - pw - padX * 2));
                   const py = Math.round(padY + ry * Math.max(0, canvas.height - ph - padY * 2));
                   const r = Math.max(10, Math.round(pw * 0.13));
-                  ctx.save();
-                  ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
-                  ctx.shadowBlur = Math.round(pw * 0.12);
-                  ctx.shadowOffsetY = Math.round(pw * 0.04);
-                  ctx.fillStyle = "#0f172a";
-                  ctx.beginPath();
-                  ctx.moveTo(px + r, py);
-                  ctx.arcTo(px + pw, py, px + pw, py + ph, r);
-                  ctx.arcTo(px + pw, py + ph, px, py + ph, r);
-                  ctx.arcTo(px, py + ph, px, py, r);
-                  ctx.arcTo(px, py, px + pw, py, r);
-                  ctx.closePath();
-                  ctx.fill();
-                  ctx.restore();
 
+                  // Zero-GPU-blur crisp rounded PiP frame (avoids expensive per-frame shadowBlur pass)
                   ctx.save();
                   ctx.beginPath();
                   ctx.moveTo(px + r, py);
@@ -3025,7 +3025,8 @@ export function initNiribiliVoiceCalling(deps) {
 
                     const encodeOneCanvasFrame = () => {
                       if (!isRecActive || !recMp4Active || recPaused || !recMp4VideoEncoder || recMp4VideoEncoder.state !== "configured") return;
-                      if (recMp4VideoEncoder.encodeQueueSize >= 6) return;
+                      if (performance.now() < recSnapPauseUntil) return;
+                      if (recMp4VideoEncoder.encodeQueueSize >= 3) return;
                       try {
                         drawFrame();
                         const tsUs = Math.round(videoFrameIdx * (1000000 / recFps));
@@ -3051,6 +3052,7 @@ export function initNiribiliVoiceCalling(deps) {
                     recVideoTimer = setInterval(() => {
                       if (!isRecActive || !recMp4Active || recPaused) return;
                       const nowP = performance.now();
+                      if (nowP < recSnapPauseUntil) return;
                       if (document.hidden || (nowP - lastEncodePerf) >= (recFrameGapMs * 1.4)) {
                         lastEncodePerf = nowP;
                         encodeOneCanvasFrame();
@@ -3083,7 +3085,7 @@ export function initNiribiliVoiceCalling(deps) {
               let lastDrawTs = 0;
               const tickRecRaf = (nowTs) => {
                 if (!isRecActive) { recRafId = 0; return; }
-                if (!recPaused && !document.hidden && (nowTs - lastDrawTs) >= (recFrameGapMs - 2)) {
+                if (!recPaused && !document.hidden && nowTs >= recSnapPauseUntil && (nowTs - lastDrawTs) >= (recFrameGapMs - 2)) {
                   lastDrawTs = nowTs;
                   try { drawFrame(); } catch {}
                 }
@@ -3246,6 +3248,8 @@ export function initNiribiliVoiceCalling(deps) {
           recTotalBytes = 0;
         }
 
+        activeRecCanvas = null;
+        recSnapPauseUntil = 0;
         recMediaRecorder = null;
         if (notifyPeer && wasActive && !isGroupCall && peerUid && activeRoomId) {
           sendCallSignal(peerUid, { type: "call_rec_stop", callId: activeRoomId });
@@ -3420,8 +3424,8 @@ export function initNiribiliVoiceCalling(deps) {
             if (ev.receiver) {
               const isVidTrack = ev.track && ev.track.kind === "video";
               const initDelay = isVidTrack
-                ? (isWeakNetworkNow() ? 0.17 : 0.105)
-                : (isWeakNetworkNow() ? 0.095 : 0.055);
+                ? (isWeakNetworkNow() ? 0.085 : 0.045)
+                : (isWeakNetworkNow() ? 0.05 : 0.028);
               lastPlayoutDelayMap.set(ev.receiver, initDelay);
               if ("playoutDelayHint" in ev.receiver) ev.receiver.playoutDelayHint = initDelay;
               if ("jitterBufferTarget" in ev.receiver) ev.receiver.jitterBufferTarget = Math.round(initDelay * 1000);
@@ -4458,8 +4462,7 @@ export function initNiribiliVoiceCalling(deps) {
           const who = (peerInfo && (peerInfo.nickname || peerInfo.displayName)) || env.senderName || "Friend";
           const modeTxt = (callMode === "video" && !env.audioOnly) ? "video call" : "call audio";
           recPromptText.textContent = `${who} wants to record this ${modeTxt}. Both sides will see REC, and it saves locally only.`;
-          hudHidden = false;
-          overlay.classList.remove("is-hud-hidden");
+          setHudHidden(false, true);
           recPrompt.classList.remove("hidden");
           overlay.classList.remove("hidden");
           miniPill.classList.add("hidden");
@@ -4565,6 +4568,11 @@ export function initNiribiliVoiceCalling(deps) {
         isFlippingCam = true;
         const nextFacing = camFacingMode === "user" ? "environment" : "user";
         const softCfg = getSmartVideoCaptureConstraints();
+        const relaxedCfg = {
+          width: { ideal: (softCfg.width && softCfg.width.ideal) || 960 },
+          height: { ideal: (softCfg.height && softCfg.height.ideal) || 540 },
+          frameRate: { ideal: Math.min(24, (softCfg.frameRate && softCfg.frameRate.ideal) || 24) }
+        };
         const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
 
         // Instant visual feedback on whichever video surface currently displays self-camera
@@ -4581,7 +4589,7 @@ export function initNiribiliVoiceCalling(deps) {
         let newCam = null;
         let releasedOld = false;
 
-        const releaseOldTracks = async (waitMs = 55) => {
+        const releaseOldTracks = async (waitMs = 95) => {
           if (releasedOld) return;
           releasedOld = true;
           oldTracks.forEach((ot) => {
@@ -4614,13 +4622,13 @@ export function initNiribiliVoiceCalling(deps) {
 
         try {
           if (isMobileUa) {
-            // Mobile Android/iOS: ALWAYS release active camera track first so Android Camera2 HAL never stalls 1-2s!
-            // Prioritize facingMode so OS picks the PRIMARY main rear/front lens (avoiding macro/depth/IR/ToF sensors!)
-            await releaseOldTracks(55);
+            // Mobile Android/iOS: release active camera track first with 95ms Camera2 HAL teardown grace
+            // Use relaxedCfg (no crop-and-scale / no strict max fps) so rear sensor NEVER falls back to 4K/1080p!
+            await releaseOldTracks(95);
             newCam =
-              (await tryAcquire({ video: { facingMode: { exact: nextFacing }, ...softCfg } }, true)) ||
-              (await tryAcquire({ video: { facingMode: { exact: nextFacing } } }, true)) ||
-              (await tryAcquire({ video: { facingMode: { ideal: nextFacing }, ...softCfg } }, true));
+              (await tryAcquire({ video: { facingMode: { exact: nextFacing }, ...relaxedCfg } }, true)) ||
+              (await tryAcquire({ video: { facingMode: { ideal: nextFacing }, ...relaxedCfg } }, true)) ||
+              (await tryAcquire({ video: { facingMode: { exact: nextFacing } } }, true));
 
             // Last-resort deviceId fallback only if facingMode didn't switch (filtering out macro/depth/IR/tele/wide sensors)
             if (!newCam) {
@@ -4633,7 +4641,7 @@ export function initNiribiliVoiceCalling(deps) {
               ) || vids.find((d) => d.deviceId !== currentDevId && !isAuxLensLabel(d.label));
               if (primaryMatch) {
                 newCam =
-                  (await tryAcquire({ video: { deviceId: { exact: primaryMatch.deviceId }, ...softCfg } }, true)) ||
+                  (await tryAcquire({ video: { deviceId: { exact: primaryMatch.deviceId }, ...relaxedCfg } }, true)) ||
                   (await tryAcquire({ video: { deviceId: { exact: primaryMatch.deviceId } } }, true));
               }
             }
@@ -4643,19 +4651,19 @@ export function initNiribiliVoiceCalling(deps) {
             const vids = (cameraDeviceCache.list || []).filter((d) => !isAuxLensLabel(d.label));
             const curIdx = vids.findIndex((d) => d.deviceId === currentDevId);
             const nextDeskCam = vids.length > 1 ? vids[(curIdx + 1 + vids.length) % vids.length] : null;
-            newCam = await tryAcquire({ video: { facingMode: { exact: nextFacing }, ...softCfg } }, true);
+            newCam = await tryAcquire({ video: { facingMode: { exact: nextFacing }, ...relaxedCfg } }, true);
             if (!newCam && nextDeskCam && nextDeskCam.deviceId !== currentDevId) {
-              newCam = await tryAcquire({ video: { deviceId: { exact: nextDeskCam.deviceId }, ...softCfg } }, true);
+              newCam = await tryAcquire({ video: { deviceId: { exact: nextDeskCam.deviceId }, ...relaxedCfg } }, true);
             }
             if (!newCam) {
-              await releaseOldTracks(40);
+              await releaseOldTracks(45);
               if (nextDeskCam && nextDeskCam.deviceId !== currentDevId) {
                 newCam =
-                  (await tryAcquire({ video: { deviceId: { exact: nextDeskCam.deviceId }, ...softCfg } }, true)) ||
+                  (await tryAcquire({ video: { deviceId: { exact: nextDeskCam.deviceId }, ...relaxedCfg } }, true)) ||
                   (await tryAcquire({ video: { deviceId: { exact: nextDeskCam.deviceId } } }, true));
               }
               if (!newCam) {
-                newCam = await tryAcquire({ video: { facingMode: { ideal: nextFacing }, ...softCfg } }, true);
+                newCam = await tryAcquire({ video: { facingMode: { ideal: nextFacing }, ...relaxedCfg } }, true);
               }
             }
           }
@@ -4664,7 +4672,7 @@ export function initNiribiliVoiceCalling(deps) {
           if (!newCam) {
             if (releasedOld) {
               newCam =
-                (await tryAcquire({ video: { facingMode: { ideal: camFacingMode }, ...softCfg } }, false)) ||
+                (await tryAcquire({ video: { facingMode: { ideal: camFacingMode }, ...relaxedCfg } }, false)) ||
                 (await tryAcquire({ video: true }, false));
             }
             showToast("Only one camera available on this device.");
@@ -4682,8 +4690,19 @@ export function initNiribiliVoiceCalling(deps) {
 
           const newTrack = newCam ? newCam.getVideoTracks()[0] : null;
           if (newTrack) {
+            // Clamp oversized rear sensor captures (e.g. 1080p/4K) immediately so encoding/preview never lags
+            try {
+              const ns = newTrack.getSettings ? newTrack.getSettings() : null;
+              if (ns && (Number(ns.width || 0) > 1280 || Number(ns.height || 0) > 1280 || Number(ns.frameRate || 0) > 30)) {
+                await newTrack.applyConstraints(relaxedCfg).catch(() => {});
+              }
+            } catch {}
             newTrack.enabled = !isCamPaused;
-            try { if ("contentHint" in newTrack) newTrack.contentHint = "motion"; } catch {}
+            try {
+              if ("contentHint" in newTrack) {
+                newTrack.contentHint = getVideoPreset().deg === "maintain-framerate" ? "motion" : "";
+              }
+            } catch {}
             localStream.addTrack(newTrack);
             attachLocalVideoPreview(localStream);
 
@@ -4710,8 +4729,9 @@ export function initNiribiliVoiceCalling(deps) {
             const finish = () => { if (!done) { done = true; resolve(); } };
             if (flipVideoEl) {
               flipVideoEl.addEventListener("loadeddata", finish, { once: true });
+              if (flipVideoEl.paused) flipVideoEl.play().catch(() => {});
             }
-            setTimeout(finish, 220);
+            setTimeout(finish, 240);
           });
           syncCallUi();
         } catch {
@@ -4730,30 +4750,66 @@ export function initNiribiliVoiceCalling(deps) {
         });
       }
 
-      // ---- Freely Draggable, Resizable & 1-Tap Swappable Video PiP ----
+      // ---- Freely Draggable (Full Corners + HUD-Aware Shift), Resizable & 1-Tap Swappable Video PiP ----
       if (localPipEl) {
+        let pipHudShiftTimer = 0;
         const getPipSizeBounds = () => {
           const minW = 74;
           const maxW = Math.max(132, Math.min(220, Math.round(window.innerWidth * 0.54)));
           return { minW, maxW };
         };
-        const getLocalPipBounds = () => {
+        const getLocalPipFullBounds = () => {
           const w = localPipEl.offsetWidth || localPipWidth || 112;
           const h = localPipEl.offsetHeight || Math.round(w * LOCAL_PIP_ASPECT);
-          const minX = 10;
-          const maxX = Math.max(minX, window.innerWidth - w - 10);
-          const minY = 66;
-          const maxY = Math.max(minY, window.innerHeight - h - 104);
+          const minX = 8;
+          const maxX = Math.max(minX, window.innerWidth - w - 8);
+          const minY = 10;
+          const maxY = Math.max(minY, window.innerHeight - h - 10);
           return { minX, maxX, minY, maxY };
         };
-        const applyLocalPipPos = (x, y, persist = false) => {
-          const b = getLocalPipBounds();
-          const cx = Math.min(b.maxX, Math.max(b.minX, x));
-          const cy = Math.min(b.maxY, Math.max(b.minY, y));
-          localPipEl.style.left = `${Math.round(cx)}px`;
-          localPipEl.style.top = `${Math.round(cy)}px`;
+        const getLocalPipHudSafeBounds = () => {
+          const full = getLocalPipFullBounds();
+          const w = localPipEl.offsetWidth || localPipWidth || 112;
+          const h = localPipEl.offsetHeight || Math.round(w * LOCAL_PIP_ASPECT);
+          const topClear = 64;
+          const bottomClear = callMode === "video" ? 132 : 96;
+          const minY = Math.min(full.maxY, Math.max(full.minY, topClear));
+          const maxY = Math.max(minY, Math.min(full.maxY, window.innerHeight - h - bottomClear));
+          return { minX: full.minX, maxX: full.maxX, minY, maxY };
+        };
+        const placeLocalPipAt = (x, y, animate = false) => {
+          if (animate) {
+            localPipEl.classList.add("is-hud-shifting");
+            clearTimeout(pipHudShiftTimer);
+            pipHudShiftTimer = setTimeout(() => localPipEl.classList.remove("is-hud-shifting"), 290);
+          } else {
+            localPipEl.classList.remove("is-hud-shifting");
+          }
+          localPipEl.style.left = `${Math.round(x)}px`;
+          localPipEl.style.top = `${Math.round(y)}px`;
           localPipEl.style.right = "auto";
           localPipEl.style.bottom = "auto";
+        };
+        const syncLocalPipHudPosition = (animate = true) => {
+          if (!localPipEl) return;
+          const full = getLocalPipFullBounds();
+          const rx = Math.max(0, Math.min(1, Number(localPipNormPos.rx) || 0));
+          const ry = Math.max(0, Math.min(1, Number(localPipNormPos.ry) || 0));
+          const x = full.minX + rx * (full.maxX - full.minX);
+          let y = full.minY + ry * (full.maxY - full.minY);
+          if (!hudHidden) {
+            const safe = getLocalPipHudSafeBounds();
+            y = Math.min(safe.maxY, Math.max(safe.minY, y));
+          }
+          placeLocalPipAt(x, y, animate);
+        };
+        syncLocalPipHudPositionExternal = syncLocalPipHudPosition;
+
+        const applyLocalPipPos = (x, y, persist = false) => {
+          const b = getLocalPipFullBounds();
+          const cx = Math.min(b.maxX, Math.max(b.minX, x));
+          const cy = Math.min(b.maxY, Math.max(b.minY, y));
+          placeLocalPipAt(cx, cy, false);
           localPipNormPos = {
             rx: b.maxX > b.minX ? (cx - b.minX) / (b.maxX - b.minX) : 1,
             ry: b.maxY > b.minY ? (cy - b.minY) / (b.maxY - b.minY) : 0
@@ -4786,33 +4842,30 @@ export function initNiribiliVoiceCalling(deps) {
             try { localStorage.setItem(LOCAL_PIP_SIZE_KEY, String(cw)); } catch {}
           }
           // Re-clamp position so enlarging never pushes the PiP outside the screen
-          const rect = localPipEl.getBoundingClientRect();
-          if (rect.width > 0) {
-            applyLocalPipPos(rect.left, rect.top, false);
+          if (!localPipEl.classList.contains("hidden")) {
+            syncLocalPipHudPosition(false);
           }
         };
         applyLocalPipSizeExternal = applyLocalPipSize;
         const restoreLocalPipPos = () => {
           applyLocalPipSize(localPipWidth, false, false);
-          const b = getLocalPipBounds();
           let saved = null;
           try { saved = JSON.parse(localStorage.getItem(LOCAL_PIP_POS_KEY) || "null"); } catch {}
           if (saved && typeof saved.rx === "number" && typeof saved.ry === "number") {
-            const x = b.minX + Math.max(0, Math.min(1, saved.rx)) * (b.maxX - b.minX);
-            const y = b.minY + Math.max(0, Math.min(1, saved.ry)) * (b.maxY - b.minY);
-            applyLocalPipPos(x, y, false);
+            localPipNormPos = {
+              rx: Math.max(0, Math.min(1, saved.rx)),
+              ry: Math.max(0, Math.min(1, saved.ry))
+            };
           } else {
-            applyLocalPipPos(b.maxX, b.minY + 10, false);
+            localPipNormPos = { rx: 1, ry: 0 };
           }
+          syncLocalPipHudPosition(false);
         };
         restoreLocalPipPos();
         window.addEventListener("resize", () => {
           if (!localPipEl.classList.contains("hidden")) {
             applyLocalPipSize(localPipWidth, false, false);
-            const b = getLocalPipBounds();
-            const x = b.minX + localPipNormPos.rx * (b.maxX - b.minX);
-            const y = b.minY + localPipNormPos.ry * (b.maxY - b.minY);
-            applyLocalPipPos(x, y, false);
+            syncLocalPipHudPosition(false);
           }
         });
 
@@ -4846,8 +4899,7 @@ export function initNiribiliVoiceCalling(deps) {
             localPipEl.classList.remove("is-resizing");
             try { if (e) pipResizeHandle.releasePointerCapture(e.pointerId); } catch {}
             applyLocalPipSize(localPipWidth, true, true);
-            const rect = localPipEl.getBoundingClientRect();
-            applyLocalPipPos(rect.left, rect.top, true);
+            syncLocalPipHudPosition(true);
           };
           pipResizeHandle.addEventListener("pointerup", endPipResize);
           pipResizeHandle.addEventListener("pointercancel", endPipResize);
@@ -4886,6 +4938,7 @@ export function initNiribiliVoiceCalling(deps) {
           pipStartY = e.clientY;
           pipOrigL = rect.left;
           pipOrigT = rect.top;
+          localPipEl.classList.remove("is-hud-shifting");
           localPipEl.classList.add("is-dragging");
           try { localPipEl.setPointerCapture(e.pointerId); } catch {}
         });
@@ -4915,8 +4968,7 @@ export function initNiribiliVoiceCalling(deps) {
             pinchStartDist = 0;
             localPipEl.classList.remove("is-resizing");
             applyLocalPipSize(localPipWidth, true, true);
-            const rect = localPipEl.getBoundingClientRect();
-            applyLocalPipPos(rect.left, rect.top, true);
+            syncLocalPipHudPosition(true);
           }
           if (!pipDrag || (e && pipPtrId !== null && e.pointerId !== pipPtrId)) return;
           const wasDrag = pipDragMoved;
@@ -4928,6 +4980,9 @@ export function initNiribiliVoiceCalling(deps) {
           if (wasDrag) {
             const rect = localPipEl.getBoundingClientRect();
             applyLocalPipPos(rect.left, rect.top, true);
+            // If HUD is visible and user dropped PiP in the HUD zone, gently clear the HUD;
+            // when HUD later hides, it glides right back into the exact corner they placed it!
+            if (!hudHidden) syncLocalPipHudPosition(true);
           } else if (!cancelled && !wasPinch && !isGroupCall && callMode === "video" && callState !== "idle") {
             // 1-Tap on PiP cleanly swaps Main full-screen video <-> PiP video!
             isVideoSwapped = !isVideoSwapped;
@@ -4942,7 +4997,64 @@ export function initNiribiliVoiceCalling(deps) {
       function captureCleanCallSnapshot() {
         if (isSnapBusy || callMode !== "video" || callState === "idle") return;
         isSnapBusy = true;
-        setTimeout(() => { isSnapBusy = false; }, 750);
+        const releaseBusyTimer = setTimeout(() => { isSnapBusy = false; }, 2200);
+
+        const finishBusy = () => {
+          clearTimeout(releaseBusyTimer);
+          setTimeout(() => { isSnapBusy = false; }, 350);
+        };
+
+        // Briefly pause recording canvas writes while taking snapshot so GPU pipeline never stalls
+        if (isRecActive) {
+          recSnapPauseUntil = performance.now() + 220;
+        }
+
+        const saveBlobToDownloads = (blob, tmpCanvas) => {
+          if (tmpCanvas) {
+            try { tmpCanvas.width = 0; tmpCanvas.height = 0; } catch {}
+          }
+          if (!blob) {
+            finishBusy();
+            if (typeof showToast === "function") showToast("Could not save snapshot");
+            return;
+          }
+          let blobUrl = "";
+          try {
+            blobUrl = URL.createObjectURL(blob);
+            const peerLabel = (peerInfo && (peerInfo.nickname || peerInfo.displayName)) || "call";
+            const peerSlug = String(peerLabel).replace(/[^a-z0-9_-]+/gi, "_").slice(0, 24) || "call";
+            const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+            const a = document.createElement("a");
+            a.href = blobUrl;
+            a.download = `Niribili-Snap-${peerSlug}-${ts}.jpg`;
+            a.rel = "noopener";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            const urlToRevoke = blobUrl;
+            blobUrl = "";
+            setTimeout(() => { try { URL.revokeObjectURL(urlToRevoke); } catch {} }, 10000);
+            if (btnCallSnap) {
+              btnCallSnap.classList.add("is-saved");
+              clearTimeout(snapSavedTimer);
+              snapSavedTimer = setTimeout(() => btnCallSnap.classList.remove("is-saved"), 900);
+            }
+            if (typeof showToast === "function") showToast("Snapshot saved to Downloads!");
+          } catch {
+            if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch {} }
+            if (typeof showToast === "function") showToast("Could not save snapshot");
+          } finally {
+            finishBusy();
+          }
+        };
+
+        // Fast zero-contention path when video recording is active: read directly from already-composited recording canvas via async toBlob
+        if (isRecActive && activeRecCanvas && activeRecCanvas.width > 0 && activeRecCanvas.height > 0 && typeof activeRecCanvas.toBlob === "function") {
+          try {
+            activeRecCanvas.toBlob((blob) => saveBlobToDownloads(blob, null), "image/jpeg", 0.90);
+            return;
+          } catch {}
+        }
 
         const isMin = miniPill && !miniPill.classList.contains("hidden");
         const stageRem = (!isGroupCall && isVideoSwapped) ? localVideoEl : remoteVideoEl;
@@ -4964,6 +5076,7 @@ export function initNiribiliVoiceCalling(deps) {
           const primaryVid = (activeRemote && activeRemote.videoWidth > 0) ? activeRemote
             : ((activeLocal && !isCamPaused && activeLocal.videoWidth > 0) ? activeLocal : null);
           if (!primaryVid) {
+            finishBusy();
             if (typeof showToast === "function") showToast("No live video frame yet");
             return;
           }
@@ -4981,9 +5094,12 @@ export function initNiribiliVoiceCalling(deps) {
         canvas.width = Math.max(320, cw);
         canvas.height = Math.max(320, ch);
         const ctx = canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d");
-        if (!ctx) return;
+        if (!ctx) {
+          finishBusy();
+          return;
+        }
         ctx.imageSmoothingEnabled = true;
-        try { ctx.imageSmoothingQuality = "high"; } catch {}
+        try { ctx.imageSmoothingQuality = "medium"; } catch {}
         ctx.fillStyle = "#08121f";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -5043,36 +5159,22 @@ export function initNiribiliVoiceCalling(deps) {
           }
         }
 
-        // Synchronous JPEG save inside click gesture (guaranteed Android Chrome download, ~15ms fast, 0 freeze)
-        let blobUrl = "";
+        // Async off-main-thread JPEG encoding (zero UI freeze / zero GPU pipeline deadlock!)
+        if (typeof canvas.toBlob === "function") {
+          try {
+            canvas.toBlob((blob) => saveBlobToDownloads(blob, canvas), "image/jpeg", 0.90);
+            return;
+          } catch {}
+        }
         try {
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.90);
           const binStr = atob(dataUrl.split(",")[1]);
           const bytes = new Uint8Array(binStr.length);
           for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-          const blob = new Blob([bytes], { type: "image/jpeg" });
-          blobUrl = URL.createObjectURL(blob);
-          const peerLabel = (peerInfo && (peerInfo.nickname || peerInfo.displayName)) || "call";
-          const peerSlug = String(peerLabel).replace(/[^a-z0-9_-]+/gi, "_").slice(0, 24) || "call";
-          const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-          const a = document.createElement("a");
-          a.href = blobUrl;
-          a.download = `Niribili-Snap-${peerSlug}-${ts}.jpg`;
-          a.rel = "noopener";
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          const urlToRevoke = blobUrl;
-          blobUrl = "";
-          setTimeout(() => { try { URL.revokeObjectURL(urlToRevoke); } catch {} }, 8000);
-          if (btnCallSnap) {
-            btnCallSnap.classList.add("is-saved");
-            clearTimeout(snapSavedTimer);
-            snapSavedTimer = setTimeout(() => btnCallSnap.classList.remove("is-saved"), 900);
-          }
-          if (typeof showToast === "function") showToast("Snapshot saved to Downloads!");
+          saveBlobToDownloads(new Blob([bytes], { type: "image/jpeg" }), canvas);
         } catch {
-          if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch {} }
+          try { canvas.width = 0; canvas.height = 0; } catch {}
+          finishBusy();
           if (typeof showToast === "function") showToast("Could not save snapshot");
         }
       }
@@ -5552,8 +5654,7 @@ export function initNiribiliVoiceCalling(deps) {
             t.closest(".nb-call-flash-wrap") ||
             t.closest("button")
           ) return;
-          hudHidden = !hudHidden;
-          overlay.classList.toggle("is-hud-hidden", hudHidden);
+          setHudHidden(!hudHidden, true);
         });
       }
 

@@ -25,7 +25,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: max(22px, env(safe-area-inset-top)) 20px max(30px, env(safe-area-inset-bottom));
+      padding: max(16px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
       color: #f8fafc;
       overflow: hidden;
       contain: layout style;
@@ -272,7 +272,12 @@
       flex-direction: column;
       gap: 12px;
       margin-bottom: 14px;
+      position: relative;
+      z-index: 32;
       animation: nbCallFadeIn 0.2s ease;
+    }
+    .nb-call-overlay.is-video-mode .nb-call-consent-card {
+      margin-bottom: 54px;
     }
     .nb-call-consent-card.hidden { display: none !important; }
     .nb-call-consent-text {
@@ -596,6 +601,9 @@
       perspective: 720px;
       contain: layout style paint;
       transition: box-shadow 0.16s ease, border-color 0.16s ease, transform 0.14s ease, width 0.22s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.2s ease;
+    }
+    .nb-call-local-pip.is-hud-shifting {
+      transition: top 0.26s cubic-bezier(0.22, 1, 0.36, 1), left 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease, transform 0.14s ease, width 0.22s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.2s ease;
     }
     .nb-call-local-pip.is-dragging {
       cursor: grabbing;
@@ -2145,12 +2153,16 @@
       flex-direction: column;
       align-items: center;
       position: relative;
-      z-index: 6;
+      z-index: 28;
+      pointer-events: none;
+    }
+    .nb-call-bottom-wrap > * {
+      pointer-events: auto;
     }
     .nb-call-controls {
       max-width: 368px;
       gap: 10px;
-      padding: 10px 14px 9px;
+      padding: 9px 14px 8px;
       border-radius: 30px;
       background: rgba(12, 18, 32, 0.74);
       border: 1px solid rgba(255, 255, 255, 0.15);
@@ -2158,7 +2170,7 @@
     .nb-call-overlay.is-video-mode .nb-call-controls {
       max-width: 376px;
       gap: 8px;
-      padding: 10px 13px 9px;
+      padding: 9px 13px 8px;
       border-radius: 30px;
       background: rgba(10, 15, 28, 0.84);
     }
@@ -2189,16 +2201,16 @@
     .nb-call-ctrl.is-recording .nb-call-ctrl-lbl { color: #fda4af; }
     .nb-call-ctrl.is-end .nb-call-ctrl-lbl { color: #fca5a5; }
     .nb-call-quality-wrap {
-      bottom: max(122px, calc(env(safe-area-inset-bottom) + 112px));
+      bottom: max(104px, calc(env(safe-area-inset-bottom) + 96px));
     }
     .nb-call-flash-wrap {
-      bottom: max(122px, calc(env(safe-area-inset-bottom) + 112px));
+      bottom: max(104px, calc(env(safe-area-inset-bottom) + 96px));
     }
 
     /* Record Mode Popover (Video+Audio vs Audio-Only Low-RAM) */
     .nb-call-rec-menu {
       width: min(306px, calc(100vw - 32px));
-      margin-bottom: 52px;
+      margin-bottom: 14px;
       padding: 6px;
       border-radius: 18px;
       background: rgba(15, 23, 42, 0.96);
@@ -2208,8 +2220,11 @@
       flex-direction: column;
       gap: 4px;
       position: relative;
-      z-index: 30;
+      z-index: 32;
       animation: nbCallFadeIn 0.16s ease;
+    }
+    .nb-call-overlay.is-video-mode .nb-call-rec-menu {
+      margin-bottom: 54px;
     }
     .nb-call-rec-menu.hidden { display: none !important; }
     .nb-call-rec-opt {
