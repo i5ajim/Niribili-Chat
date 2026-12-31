@@ -1,10 +1,10 @@
-const CACHE_NAME = "niribili-pwa-v20";
+const CACHE_NAME = "niribili-pwa-v21";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/manifest.json",
   "/icon-192.png?v=2",
-  "/badge-96.png?v=2",
+  "/badge-96.png?v=3",
   "/css/base.css",
   "/css/chat.css",
   "/css/modals-settings.css",
@@ -161,7 +161,7 @@ self.addEventListener("push", (event) => {
       return self.registration.showNotification(displayTitle, {
         body: displayBody,
         icon: data.icon || "/icon-192.png?v=2",
-        badge: data.badge || "/badge-96.png?v=2",
+        badge: data.badge || "/badge-96.png?v=3",
         tag,
         timestamp: msgTs,
         renotify: true,
