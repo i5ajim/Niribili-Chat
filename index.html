@@ -1633,54 +1633,218 @@
       border-color: var(--bg-sidebar);
     }
 
-    /* Stylish Home Header & Collapsible Top Search */
+    /* =========================================================================
+       REDESIGNED HOME HEADER — Clean Executive Two-Tier Bar & Unified Dock
+       ========================================================================= */
     .sidebar-header {
-      padding: 13px 14px 11px !important;
-      border-bottom: 1px solid var(--border);
+      height: auto !important;
+      padding: 12px 14px 10px !important;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+      background: var(--bg-sidebar);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 10px;
+      flex-shrink: 0;
+      overflow: visible;
+      position: relative;
+      z-index: 6;
     }
-    .home-header-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: var(--bg-input);
-      border: 1px solid var(--border);
+    [data-theme="dark"] .sidebar-header {
+      border-bottom-color: rgba(255, 255, 255, 0.065);
+    }
+    .sidebar-header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 44px;
+      min-width: 0;
+    }
+    .sidebar-header .me-chip {
+      flex: 0 1 auto;
+      min-width: 0;
+      gap: 11px;
+      padding: 4px 12px 4px 4px;
+      margin: -4px 0 -4px -4px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 150ms ease, transform 120ms ease;
+    }
+    .sidebar-header .me-chip:hover {
+      background: rgba(15, 23, 42, 0.045);
+    }
+    [data-theme="dark"] .sidebar-header .me-chip:hover {
+      background: rgba(255, 255, 255, 0.045);
+    }
+    .sidebar-header .me-chip:active {
+      transform: scale(0.985);
+    }
+    .sidebar-header .me-chip .avatar {
+      width: 42px;
+      height: 42px;
+      font-size: 15px;
+    }
+    .sidebar-header .me-meta {
+      gap: 2px;
+    }
+    .sidebar-header .me-name {
+      display: flex;
+      align-items: center;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.22;
       color: var(--text-primary);
+    }
+    .sidebar-header .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .header-action-dock {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      transition: transform 120ms ease, background 120ms ease, border-color 120ms ease, color 120ms ease;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.045);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      flex-shrink: 0;
     }
-    .home-header-btn:hover {
-      background: var(--bg-surface-hover);
-      border-color: var(--border-strong);
+    [data-theme="dark"] .header-action-dock {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.085);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
-    .home-header-btn:active {
-      transform: scale(0.93);
-    }
-    .home-header-btn.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-    .search-section.home-search-panel {
-      padding: 8px 14px 10px;
-      border-bottom: 1px solid var(--border);
-      animation: reactBarPop 150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .search-go-btn {
-      width: 28px;
-      height: 28px;
+    .home-header-btn {
+      position: relative;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
-      background: var(--accent);
-      color: #ffffff;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      transition: transform 120ms ease, opacity 120ms ease;
+      transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+    .home-header-btn:hover {
+      background: rgba(15, 23, 42, 0.075);
+      color: var(--text-primary);
+    }
+    [data-theme="dark"] .home-header-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #f8fafc;
+    }
+    .home-header-btn:active {
+      transform: scale(0.9);
+    }
+    .home-header-btn.active {
+      background: var(--accent);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+    }
+    .home-header-btn.active:hover {
+      background: var(--accent-hover);
+      color: #ffffff;
+    }
+
+    /* Integrated Whisper-Quiet Search Pill inside Home Header */
+    .search-section.home-search-panel {
+      padding: 0;
+      border-bottom: none;
+      gap: 8px;
+      animation: none;
+    }
+    .home-search-panel .search-bar {
+      height: 38px;
+      border-radius: 999px;
+      padding: 0 6px 0 13px;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.045);
+      border: 1px solid rgba(15, 23, 42, 0.075);
+      transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    }
+    [data-theme="dark"] .home-search-panel .search-bar {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.075);
+    }
+    .home-search-panel .search-bar:focus-within {
+      background: var(--bg-input);
+      border-color: rgba(59, 130, 246, 0.55);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.11);
+    }
+    .home-search-panel .search-bar-icon {
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: color 150ms ease;
+    }
+    .home-search-panel .search-bar:focus-within .search-bar-icon {
+      color: var(--accent);
+    }
+    .home-search-panel .search-bar input {
+      font-size: 13.5px;
+      font-weight: 450;
+      color: var(--text-primary);
+    }
+    .home-search-panel .search-bar input::placeholder {
+      color: var(--text-muted);
+      opacity: 0.85;
+    }
+    .search-clear-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.18);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 120ms ease, color 120ms ease, transform 120ms ease;
+    }
+    .search-clear-btn:hover {
+      background: rgba(148, 163, 184, 0.3);
+      color: var(--text-primary);
+    }
+    .search-clear-btn:active {
+      transform: scale(0.88);
+    }
+    .search-go-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 120ms ease, background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    }
+    .home-search-panel .search-bar:focus-within .search-go-btn,
+    .home-search-panel .search-bar.has-value .search-go-btn {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 2px 7px rgba(37, 99, 235, 0.3);
     }
     .search-go-btn:active {
-      transform: scale(0.92);
+      transform: scale(0.9);
+    }
+    .sidebar-header #btn-open-auth {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
     }
 
     /* Polished Chat Cards (Long-press enabled, zero 3-dot clutter) */
@@ -6988,94 +7152,90 @@
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
-    /* Refined Profile @username pill in top header */
+    /* Understated Profile @username Typography in Home Header */
     #signed-in-chip .me-handle {
-      display: inline-flex;
-      align-items: center;
-      width: fit-content;
+      display: inline-block;
       max-width: 100%;
-      margin-top: 2px;
-      padding: 1.5px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.015em;
-      color: #2563eb;
-      background: rgba(37, 99, 235, 0.10);
-      border: 1px solid rgba(37, 99, 235, 0.18);
+      margin-top: 0;
+      padding: 0;
+      border-radius: 0;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.005em;
+      color: var(--text-muted);
+      background: transparent;
+      border: none;
     }
     [data-theme="dark"] #signed-in-chip .me-handle {
-      color: #60a5fa;
-      background: rgba(96, 165, 250, 0.13);
-      border-color: rgba(96, 165, 250, 0.22);
+      color: #8b9bb4;
+      background: transparent;
+      border: none;
     }
 
-    /* Colorful Jewel-Toned Top Header Icon Buttons */
+    /* Cohesive Monochromatic Top Header Dock Buttons (State-Only Semantic Accents) */
     .home-header-btn {
       position: relative;
     }
-    .home-header-btn.hdr-sync {
-      background: rgba(14, 165, 233, 0.12);
-      border-color: rgba(14, 165, 233, 0.22);
-      color: #0284c7;
+    .home-header-btn.hdr-sync,
+    .home-header-btn.hdr-search,
+    .home-header-btn.hdr-requests,
+    .home-header-btn.hdr-settings {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-secondary);
     }
-    [data-theme="dark"] .home-header-btn.hdr-sync {
-      background: rgba(56, 189, 248, 0.14);
-      border-color: rgba(56, 189, 248, 0.24);
-      color: #38bdf8;
+    [data-theme="dark"] .home-header-btn.hdr-sync,
+    [data-theme="dark"] .home-header-btn.hdr-search,
+    [data-theme="dark"] .home-header-btn.hdr-requests,
+    [data-theme="dark"] .home-header-btn.hdr-settings {
+      background: transparent;
+      border-color: transparent;
+      color: #94a3b8;
     }
-    .home-header-btn.hdr-search {
-      background: rgba(59, 130, 246, 0.12);
-      border-color: rgba(59, 130, 246, 0.22);
-      color: #2563eb;
+    .home-header-btn.hdr-sync:hover,
+    .home-header-btn.hdr-search:hover,
+    .home-header-btn.hdr-requests:hover,
+    .home-header-btn.hdr-settings:hover {
+      background: rgba(15, 23, 42, 0.075);
+      color: var(--text-primary);
     }
-    [data-theme="dark"] .home-header-btn.hdr-search {
-      background: rgba(96, 165, 250, 0.14);
-      border-color: rgba(96, 165, 250, 0.24);
-      color: #60a5fa;
-    }
-    .home-header-btn.hdr-requests {
-      background: rgba(139, 92, 246, 0.13);
-      border-color: rgba(139, 92, 246, 0.24);
-      color: #7c3aed;
-    }
-    [data-theme="dark"] .home-header-btn.hdr-requests {
-      background: rgba(167, 139, 250, 0.15);
-      border-color: rgba(167, 139, 250, 0.26);
-      color: #a78bfa;
+    [data-theme="dark"] .home-header-btn.hdr-sync:hover,
+    [data-theme="dark"] .home-header-btn.hdr-search:hover,
+    [data-theme="dark"] .home-header-btn.hdr-requests:hover,
+    [data-theme="dark"] .home-header-btn.hdr-settings:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #f8fafc;
     }
     .home-header-btn.hdr-requests.active {
-      background: #7c3aed;
-      border-color: #7c3aed;
-      color: #ffffff;
+      background: var(--accent) !important;
+      border-color: transparent !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
     }
-    .home-header-btn.hdr-settings {
-      background: rgba(16, 185, 129, 0.12);
-      border-color: rgba(16, 185, 129, 0.22);
-      color: #059669;
-    }
-    [data-theme="dark"] .home-header-btn.hdr-settings {
-      background: rgba(52, 211, 153, 0.14);
-      border-color: rgba(52, 211, 153, 0.24);
-      color: #34d399;
+    .home-header-btn.syncing {
+      background: var(--accent-soft) !important;
+      border-color: transparent !important;
+      color: var(--accent) !important;
+      box-shadow: none !important;
     }
     .hdr-req-badge {
       position: absolute;
-      top: -4px;
-      right: -4px;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
+      top: 1px;
+      right: 1px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
       border-radius: 999px;
-      background: linear-gradient(135deg, #f43f5e, #ef4444);
+      background: #ef4444;
       color: #ffffff;
-      font-size: 10.5px;
+      font-size: 9.5px;
       font-weight: 700;
+      line-height: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border: 2px solid var(--bg-sidebar);
-      box-shadow: 0 2px 6px rgba(239, 68, 68, 0.42);
+      border: 1.5px solid var(--bg-sidebar);
+      box-shadow: 0 1px 4px rgba(239, 68, 68, 0.38);
       pointer-events: none;
     }
 
@@ -9590,14 +9750,22 @@
 
     /* Header Quick Indicator (Green = Normal, Amber = Ultra) */
     .home-header-btn.hdr-battery-saver {
-      color: #34d399;
+      color: #10b981;
       background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(52, 211, 153, 0.34);
+      border-color: transparent;
+    }
+    [data-theme="dark"] .home-header-btn.hdr-battery-saver {
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.15);
     }
     .home-header-btn.hdr-battery-saver.is-ultra {
-      color: #fbbf24;
+      color: #d97706;
       background: rgba(245, 158, 11, 0.16);
-      border: 1px solid rgba(251, 191, 36, 0.42);
+      border-color: transparent;
+    }
+    [data-theme="dark"] .home-header-btn.hdr-battery-saver.is-ultra {
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.18);
     }
     .home-header-btn.hdr-battery-saver.hidden {
       display: none !important;
@@ -9671,28 +9839,27 @@
       color: #b45309;
     }
 
-    /* === Uniform Fixed Height for @username Pill & Role Badge Pill === */
+    /* === Clean Profile Sub-Row (@username + Subtle Micro Role Badge) === */
     #signed-in-chip .me-handle-row {
       display: flex;
       align-items: center;
       flex-wrap: nowrap;
-      gap: 5px;
-      margin-top: 3px;
+      gap: 6px;
+      margin-top: 1px;
       min-width: 0;
-      height: 21px;
+      height: 18px;
     }
     #signed-in-chip .me-handle {
-      display: inline-flex !important;
-      align-items: center;
-      justify-content: center;
-      height: 21px !important;
-      min-height: 21px !important;
-      max-height: 21px !important;
+      display: block !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
       box-sizing: border-box !important;
       margin-top: 0 !important;
-      padding: 0 8px !important;
-      line-height: 1 !important;
-      font-size: 11px;
+      padding: 0 !important;
+      line-height: 1.2 !important;
+      font-size: 12px;
+      font-weight: 500;
       white-space: nowrap !important;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -9702,29 +9869,32 @@
     #signed-in-chip .me-role-slot {
       display: inline-flex;
       align-items: center;
-      height: 21px !important;
-      min-height: 21px !important;
-      max-height: 21px !important;
+      height: 17px !important;
+      min-height: 17px !important;
+      max-height: 17px !important;
       flex-shrink: 0;
     }
     #signed-in-chip .me-role-slot .nb-role-badge,
     #signed-in-chip .me-role-slot .nb-role-badge.sm {
-      height: 21px !important;
-      min-height: 21px !important;
-      max-height: 21px !important;
+      height: 17px !important;
+      min-height: 17px !important;
+      max-height: 17px !important;
       box-sizing: border-box !important;
-      padding: 0 8px 0 5.5px !important;
+      padding: 0 6.5px 0 4.5px !important;
       margin: 0 !important;
       line-height: 1 !important;
-      font-size: 10.5px;
-      gap: 4px;
+      font-size: 9.5px !important;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      gap: 3px;
       white-space: nowrap !important;
       flex-shrink: 0;
+      box-shadow: none !important;
     }
     #signed-in-chip .me-role-slot .nb-role-badge .nb-role-icon,
     #signed-in-chip .me-role-slot .nb-role-badge.sm .nb-role-icon {
-      width: 12px;
-      height: 12px;
+      width: 10.5px;
+      height: 10.5px;
     }
     .nb-role-badge {
       box-sizing: border-box !important;
@@ -13151,86 +13321,90 @@
     <!-- LEFT SIDEBAR -->
     <aside class="sidebar">
       <header class="sidebar-header">
-        <div id="guest-brand" class="brand-mark">
-          <div class="brand-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-            </svg>
+        <div class="sidebar-header-top">
+          <div id="guest-brand" class="brand-mark">
+            <div class="brand-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+              </svg>
+            </div>
+            <span>Niribili</span>
           </div>
-          <span>Niribili</span>
-        </div>
 
-        <div id="signed-in-chip" class="me-chip hidden">
-          <div class="avatar-wrap">
-            <div id="me-avatar" class="avatar">U</div>
-            <span class="online-dot" title="Online"></span>
+          <div id="signed-in-chip" class="me-chip hidden" role="button" tabindex="0" title="Account & Settings" aria-label="Open Account & Settings">
+            <div class="avatar-wrap">
+              <div id="me-avatar" class="avatar">U</div>
+              <span class="online-dot" title="Online"></span>
+            </div>
+            <div class="me-meta">
+              <div id="me-name" class="me-name">User</div>
+              <div class="me-handle-row">
+                <div id="me-handle" class="me-handle">@username</div>
+                <span id="me-role-slot" class="me-role-slot hidden"></span>
+              </div>
+            </div>
           </div>
-          <div class="me-meta">
-            <div id="me-name" class="me-name">User</div>
-            <div class="me-handle-row">
-              <div id="me-handle" class="me-handle">@username</div>
-              <span id="me-role-slot" class="me-role-slot hidden"></span>
+
+          <div class="header-actions">
+            <button id="btn-open-auth" class="btn btn-primary btn-sm">Sign In</button>
+            <div class="header-action-dock" role="toolbar" aria-label="Quick actions">
+              <button id="btn-header-battery-saver" type="button" class="home-header-btn hdr-battery-saver hidden" title="Battery Saver ON (tap to turn off)" aria-label="Battery Saver active">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="7" width="16" height="10" rx="2" ry="2"></rect>
+                  <line x1="22" y1="11" x2="22" y2="13"></line>
+                  <polyline points="11 9.5 8.5 12 11.5 12 9 14.5"></polyline>
+                </svg>
+              </button>
+              <button id="btn-header-sync" type="button" class="home-header-btn hdr-sync hidden" title="Sync chats now" aria-label="Sync chats">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <polyline points="1 20 1 14 7 14"></polyline>
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+              </button>
+              <button id="btn-header-requests" type="button" class="home-header-btn hdr-requests hidden" title="Message Requests" aria-label="Message Requests">
+                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  <line x1="12" y1="8.5" x2="12" y2="13.5"></line>
+                  <line x1="9.5" y1="11" x2="14.5" y2="11"></line>
+                </svg>
+                <span id="header-requests-badge" class="hdr-req-badge hidden">0</span>
+              </button>
+              <button id="btn-settings" type="button" class="home-header-btn hdr-settings" title="Settings & Account" aria-label="Settings">
+                <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" y1="7" x2="20" y2="7"></line>
+                  <line x1="4" y1="17" x2="20" y2="17"></line>
+                  <circle cx="9" cy="7" r="2.2" fill="var(--bg-sidebar)"></circle>
+                  <circle cx="15" cy="17" r="2.2" fill="var(--bg-sidebar)"></circle>
+                </svg>
+              </button>
             </div>
           </div>
         </div>
 
-        <div class="header-actions" style="gap: 7px;">
-          <button id="btn-open-auth" class="btn btn-primary btn-sm">Sign In</button>
-          <button id="btn-header-battery-saver" type="button" class="home-header-btn hdr-battery-saver hidden" title="Battery Saver ON (tap to turn off)" aria-label="Battery Saver active">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="7" width="16" height="10" rx="2" ry="2"></rect>
-              <line x1="22" y1="11" x2="22" y2="13"></line>
-              <polyline points="11 9.5 8.5 12 11.5 12 9 14.5"></polyline>
-            </svg>
-          </button>
-          <button id="btn-header-sync" type="button" class="home-header-btn hdr-sync hidden" title="Sync chats now" aria-label="Sync chats">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="23 4 23 10 17 10"></polyline>
-              <polyline points="1 20 1 14 7 14"></polyline>
-              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-            </svg>
-          </button>
-          <button id="btn-toggle-home-search" type="button" class="home-header-btn hdr-search" title="Search chats or @username" aria-label="Search">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <div id="home-search-panel" class="search-section home-search-panel">
+          <form id="search-form" class="search-bar" autocomplete="off">
+            <svg class="search-bar-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7.5"></circle>
               <line x1="20.5" y1="20.5" x2="16.4" y2="16.4"></line>
             </svg>
-          </button>
-          <button id="btn-header-requests" type="button" class="home-header-btn hdr-requests hidden" title="Message Requests" aria-label="Message Requests">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-              <line x1="12" y1="8.5" x2="12" y2="13.5"></line>
-              <line x1="9.5" y1="11" x2="14.5" y2="11"></line>
-            </svg>
-            <span id="header-requests-badge" class="hdr-req-badge hidden">0</span>
-          </button>
-          <button id="btn-settings" type="button" class="home-header-btn hdr-settings" title="Settings & Account" aria-label="Settings">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="4" y1="7" x2="20" y2="7"></line>
-              <line x1="4" y1="17" x2="20" y2="17"></line>
-              <circle cx="9" cy="7" r="2.2" fill="var(--bg-sidebar)"></circle>
-              <circle cx="15" cy="17" r="2.2" fill="var(--bg-sidebar)"></circle>
-            </svg>
-          </button>
+            <input id="search-input" type="text" placeholder="Search chats or @username" />
+            <button id="btn-clear-home-search" type="button" class="search-clear-btn hidden" aria-label="Clear search" title="Clear">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+            <button type="submit" class="search-go-btn" aria-label="Find user" title="Find @username">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
+          </form>
+          <div id="search-feedback" class="hidden"></div>
         </div>
       </header>
-
-      <div id="home-search-panel" class="search-section home-search-panel hidden">
-        <form id="search-form" class="search-bar" autocomplete="off">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <input id="search-input" type="text" placeholder="Search chats or @username" />
-          <button type="submit" class="search-go-btn" aria-label="Find user" title="Find @username">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-              <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
-          </button>
-        </form>
-        <div id="search-feedback" class="hidden"></div>
-      </div>
 
       <div id="archive-view-bar" class="archive-view-bar hidden">
         <div class="archive-view-left">
@@ -26448,20 +26622,56 @@
       showToast(nextBlocked ? "User blocked." : "User unblocked.");
     });
 
-    // Sleek Header Search Toggle
-    els.btnToggleHomeSearch.addEventListener("click", () => {
-      const opening = els.homeSearchPanel.classList.contains("hidden");
-      els.homeSearchPanel.classList.toggle("hidden", !opening);
-      els.btnToggleHomeSearch.classList.toggle("active", opening);
-      if (opening) {
-        els.searchInput.focus();
-      } else {
-        els.searchInput.value = "";
+    // Integrated Header Search Controls & Profile Chip Quick-Open
+    if (els.btnToggleHomeSearch && els.homeSearchPanel) {
+      els.btnToggleHomeSearch.addEventListener("click", () => {
+        const opening = els.homeSearchPanel.classList.contains("hidden");
+        els.homeSearchPanel.classList.toggle("hidden", !opening);
+        els.btnToggleHomeSearch.classList.toggle("active", opening);
+        if (opening) {
+          els.searchInput.focus();
+        } else {
+          els.searchInput.value = "";
+          state.searchFilter = "";
+          els.searchFeedback.classList.add("hidden");
+          renderChatList();
+        }
+      });
+    }
+
+    const btnClearHomeSearch = $("btn-clear-home-search");
+    const syncHomeSearchClearUI = () => {
+      const hasVal = Boolean(els.searchInput && els.searchInput.value.trim().length > 0);
+      if (btnClearHomeSearch) btnClearHomeSearch.classList.toggle("hidden", !hasVal);
+      if (els.searchForm) els.searchForm.classList.toggle("has-value", hasVal);
+    };
+    if (els.searchInput) {
+      els.searchInput.addEventListener("input", syncHomeSearchClearUI);
+      syncHomeSearchClearUI();
+    }
+    if (btnClearHomeSearch) {
+      btnClearHomeSearch.addEventListener("click", () => {
+        if (els.searchInput) {
+          els.searchInput.value = "";
+          els.searchInput.focus();
+        }
         state.searchFilter = "";
-        els.searchFeedback.classList.add("hidden");
+        if (els.searchFeedback) els.searchFeedback.classList.add("hidden");
+        syncHomeSearchClearUI();
         renderChatList();
-      }
-    });
+      });
+    }
+    if (els.signedInChip && els.btnSettings) {
+      els.signedInChip.addEventListener("click", () => {
+        els.btnSettings.click();
+      });
+      els.signedInChip.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          els.btnSettings.click();
+        }
+      });
+    }
 
     els.btnActionDeleteChat.addEventListener("click", () => {
       els.blockChatConfirm.classList.add("hidden");
@@ -29289,8 +29499,8 @@
         initFirebaseIfReady().catch(() => false),
         new Promise((r) => setTimeout(() => r(false), 5000))
       ]);
-      const SYNC_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>`;
-      const CHECK_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+      const SYNC_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>`;
+      const CHECK_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
       let headerSyncResetTimer = null;
 
       window.setHeaderSyncVisual = function setHeaderSyncVisual(phase) {
