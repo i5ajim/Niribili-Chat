@@ -1,5 +1,27 @@
-const CACHE_NAME = "niribili-pwa-v4";
-const APP_SHELL = ["/", "/index.html", "/manifest.json"];
+const CACHE_NAME = "niribili-pwa-v14";
+const APP_SHELL = [
+  "/",
+  "/index.html",
+  "/manifest.json",
+  "/css/base.css",
+  "/css/chat.css",
+  "/css/modals-settings.css",
+  "/css/features.css",
+  "/css/calling.css",
+  "/css/groups.css",
+  "/js/app.js",
+  "/js/calling.js",
+  "/js/groups.js",
+  "/js/media.js",
+  "/js/admin.js",
+  "/js/ui-features.js",
+  "/js/backup.js",
+  "/js/system-controls.js",
+  "/js/network-pwa.js",
+  "/js/crypto.js",
+  "/js/messaging.js",
+  "/js/firebase-core.js"
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
