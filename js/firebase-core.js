@@ -1271,6 +1271,7 @@ export function initNiribiliFirebaseCore(deps) {
        ========================================================================= */
     async function pushControlEnvelope(receiverUid, payload) {
       if (state.mode !== "firebase" || !state.firebase || !state.user) return false;
+      if (receiverUid === "__ny2027_official__") return false;
       if (String(receiverUid || "").startsWith("grp_")) {
         try {
           const grp = await db.contacts.get(receiverUid);

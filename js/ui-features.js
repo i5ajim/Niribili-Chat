@@ -2512,9 +2512,11 @@ export function initNiribiliUiFeatures(deps) {
         if (deliveringOfficial || !db || !db.contacts || !db.messages) return false;
         const force = Boolean(opts && opts.force);
         if (!force && (!state.user || !state.user.username)) return false;
+        const userScope = (state.user && state.user.uid) ? `_${state.user.uid}` : "";
+        const deliveredKey = `${NY_OFFICIAL_DELIVERED_KEY}${userScope}`;
         if (!force) {
           let done = false;
-          try { done = localStorage.getItem(NY_OFFICIAL_DELIVERED_KEY) === "1"; } catch {}
+          try { done = localStorage.getItem(deliveredKey) === "1"; } catch {}
           if (done) return false;
         }
         deliveringOfficial = true;
@@ -2544,7 +2546,7 @@ export function initNiribiliUiFeatures(deps) {
               displayName: "Happy New Year",
               username: "",
               photoURL: "",
-              chatTheme: "new_year_2027",
+              chatTheme: "ny_lanterns_2027",
               isOfficialBroadcast: true,
               requestStatus: "accepted",
               unreadCount: state.activeChatUid === NY_OFFICIAL_UID ? 0 : 1,
@@ -2558,7 +2560,7 @@ export function initNiribiliUiFeatures(deps) {
             await db.contacts.update(NY_OFFICIAL_UID, {
               displayName: "Happy New Year",
               username: "",
-              chatTheme: "new_year_2027",
+              chatTheme: "ny_lanterns_2027",
               isOfficialBroadcast: true,
               lastMessage: previewText
             }).catch(() => {});
@@ -2580,7 +2582,7 @@ export function initNiribiliUiFeatures(deps) {
             await db.messages.update(existingMsg.id, { text: greetingText }).catch(() => {});
           }
 
-          try { localStorage.setItem(NY_OFFICIAL_DELIVERED_KEY, "1"); } catch {}
+          try { localStorage.setItem(deliveredKey, "1"); } catch {}
 
           if (typeof window.recordPendingWordEffectForChat === "function") {
             window.recordPendingWordEffectForChat(NY_OFFICIAL_UID, "Happy New Year 2027!", ts);
@@ -2712,7 +2714,7 @@ export function initNiribiliUiFeatures(deps) {
             if (homeTimerEl) homeTimerEl.classList.add("hidden");
           }
 
-          if (Math.abs(diffMs) <= 600000) {
+          if (Math.abs(diffMs) <= 600000 && !document.hidden && state.user && state.user.username) {
             let already = false;
             try { already = localStorage.getItem(MIDNIGHT_DONE_KEY) === "1"; } catch {}
             if (!already) {

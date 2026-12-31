@@ -2381,7 +2381,7 @@ function closeForwardModal() {
 function renderForwardContactList() {
   const q = (els.forwardSearchInput.value || "").trim().toLowerCase().replace(/^@/, "");
   const candidates = state.contacts
-    .filter((c) => !c.blocked)
+    .filter((c) => !c.blocked && c.uid !== "__ny2027_official__")
     .filter((c) => {
       if (!q) return true;
       return (
@@ -2439,7 +2439,7 @@ function renderForwardContactList() {
 }
 
 async function forwardMessageToContact(msg, targetUid) {
-  if (!msg || !targetUid || !state.user) return;
+  if (!msg || !targetUid || !state.user || targetUid === "__ny2027_official__") return;
   if (targetUid === SAVED_CHAT_UID) {
     await saveMessageToSavedChat(msg);
     return;
@@ -2604,7 +2604,7 @@ function renderPerChatNotifList() {
   const sub = $("per-chat-notif-sub");
   if (!container) return;
 
-  const list = (state.contacts || []).filter((c) => c.uid !== SAVED_CHAT_UID);
+  const list = (state.contacts || []).filter((c) => c.uid !== SAVED_CHAT_UID && c.uid !== "__ny2027_official__");
   const mutedCount = list.filter((c) => c.muted).length;
   if (sub) {
     sub.textContent = mutedCount > 0

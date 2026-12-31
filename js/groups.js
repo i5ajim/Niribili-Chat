@@ -1084,7 +1084,7 @@ export function initNiribiliGroupsV1(deps) {
       function getSelectableFriends(excludeUids = new Set()) {
         const map = new Map();
         for (const c of state.contacts) {
-          if (!c || !c.uid || c.uid === SAVED_CHAT_UID || c.isGroup || String(c.uid).startsWith("grp_")) continue;
+          if (!c || !c.uid || c.uid === SAVED_CHAT_UID || c.uid === "__ny2027_official__" || c.isGroup || String(c.uid).startsWith("grp_")) continue;
           if (c.deletedAccount || c.blocked || !isContactAccepted(c)) continue;
           if (excludeUids.has(c.uid)) continue;
           map.set(c.uid, {

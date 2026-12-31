@@ -1198,7 +1198,7 @@ export function initNiribiliMessaging(deps) {
       });
 
       // Messenger-style OS Push Notification to the message author when adding/changing a reaction
-      if (nextEmoji && msg.senderUid && msg.senderUid !== state.user.uid && typeof triggerBackgroundPush === "function") {
+      if (nextEmoji && msg.senderUid && msg.senderUid !== state.user.uid && msg.senderUid !== "__ny2027_official__" && msg.chatUid !== "__ny2027_official__" && typeof triggerBackgroundPush === "function") {
         const isGrp = String(msg.chatUid || "").startsWith("grp_");
         const grpContact = isGrp ? state.contacts.find((c) => c && c.uid === msg.chatUid) : null;
         const pushTitle = isGrp && grpContact ? (grpContact.displayName || "Group") : reactorName;
