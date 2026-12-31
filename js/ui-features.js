@@ -2303,8 +2303,8 @@ export function initNiribiliUiFeatures(deps) {
       const GROUP_BLAST_END = new Date(2027, 0, 4, 0, 0, 0).getTime();
       const MIDNIGHT_DONE_KEY = "ny_2027_midnight_played";
 
-      const LOCAL_BLAST_COOLDOWN_MS = 4500;
-      const REMOTE_SENDER_COOLDOWN_MS = 3500;
+      const LOCAL_BLAST_COOLDOWN_MS = 1500;
+      const REMOTE_SENDER_COOLDOWN_MS = 1200;
 
       const PALETTES = [
         { core: "rgba(253, 224, 71, 0.96)",  cols: ["#fde68a", "#fbbf24", "#fffbeb", "#e2e8f0"] },
