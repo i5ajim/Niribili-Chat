@@ -2544,6 +2544,7 @@ export function initNiribiliUiFeatures(deps) {
               displayName: "Happy New Year",
               username: "",
               photoURL: "",
+              chatTheme: "new_year_2027",
               isOfficialBroadcast: true,
               requestStatus: "accepted",
               unreadCount: state.activeChatUid === NY_OFFICIAL_UID ? 0 : 1,
@@ -2557,6 +2558,7 @@ export function initNiribiliUiFeatures(deps) {
             await db.contacts.update(NY_OFFICIAL_UID, {
               displayName: "Happy New Year",
               username: "",
+              chatTheme: "new_year_2027",
               isOfficialBroadcast: true,
               lastMessage: previewText
             }).catch(() => {});
