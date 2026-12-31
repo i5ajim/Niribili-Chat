@@ -2546,10 +2546,9 @@
       border-radius: 999px;
       transform-origin: 0 50%;
       background: linear-gradient(90deg, transparent 0%, var(--ray-col, #fde68a) 52%, #ffffff 100%);
-      box-shadow: 0 0 8px var(--ray-col, rgba(253, 224, 71, 0.72));
       opacity: 0;
       will-change: transform, opacity;
-      animation: weNyFwRay 1.38s cubic-bezier(0.12, 0.82, 0.24, 1) var(--fw-d, 0s) forwards;
+      animation: weNyFwRay 1.32s cubic-bezier(0.12, 0.82, 0.24, 1) var(--fw-d, 0s) forwards;
     }
     @keyframes weNyFwRay {
       0% {
@@ -2579,15 +2578,13 @@
       margin-top: calc(var(--sp-s, 6px) * -0.5);
       border-radius: 50%;
       background: var(--sp-col, #fef08a);
-      box-shadow: 0 0 10px var(--sp-col, #fbbf24);
       opacity: 0;
       will-change: transform, opacity;
-      animation: weNyFwSpark 1.65s cubic-bezier(0.14, 0.84, 0.28, 1) var(--sp-d, 0.08s) forwards;
+      animation: weNyFwSpark 1.55s cubic-bezier(0.14, 0.84, 0.28, 1) var(--sp-d, 0.08s) forwards;
     }
     .we-ny-fw-spark.svg-spark {
       border-radius: 0;
       background: none;
-      box-shadow: none;
     }
     .we-ny-fw-spark svg { width: 100%; height: 100%; display: block; }
     @keyframes weNyFwSpark {
@@ -2608,7 +2605,7 @@
       animation: weNyConfettiFall var(--nc-dur, 2.75s) cubic-bezier(0.22, 0.64, 0.36, 1) var(--nc-d, 0s) forwards;
     }
     .we-ny-confetti.soft-depth {
-      filter: blur(0.8px);
+      opacity: 0;
     }
     .we-ny-confetti svg { width: 100%; height: 100%; display: block; }
     @keyframes weNyConfettiFall {
@@ -2634,8 +2631,8 @@
       }
     }
     .word-effect-stage.we-extended .we-ny-centerpiece { animation-duration: 4.5s; }
-    .word-effect-stage.we-extended .we-ny-fw-ray { animation-duration: 1.85s; }
-    .word-effect-stage.we-extended .we-ny-fw-spark { animation-duration: 2.15s; }
+    .word-effect-stage.we-extended .we-ny-fw-ray { animation-duration: 1.75s; }
+    .word-effect-stage.we-extended .we-ny-fw-spark { animation-duration: 2.05s; }
 
     /* === NEW YEAR 2027 LIVE COUNTDOWN PILL & SYNCED FIREWORKS BLAST === */
     .ny-2027-bar {
@@ -2645,15 +2642,12 @@
       gap: 8px;
       padding: 5px 8px 5px 12px;
       border-radius: 999px;
-      background: linear-gradient(135deg, rgba(15, 23, 42, 0.84) 0%, rgba(30, 27, 75, 0.82) 55%, rgba(69, 26, 3, 0.78) 100%);
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 27, 75, 0.94) 55%, rgba(69, 26, 3, 0.92) 100%);
       border: 1px solid rgba(253, 224, 71, 0.34);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 251, 235, 0.14);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
       pointer-events: auto;
       max-width: min(94%, 420px);
       margin: 0 auto;
-      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
     }
     .ny-2027-bar.is-final-minute {
       border-color: rgba(251, 191, 36, 0.72);
@@ -2674,11 +2668,6 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      animation: nySparkPulse 2.4s ease-in-out infinite;
-    }
-    @keyframes nySparkPulse {
-      0%, 100% { transform: scale(0.92) rotate(0deg); opacity: 0.86; }
-      50% { transform: scale(1.14) rotate(14deg); opacity: 1; }
     }
     .ny-2027-label {
       font-size: 11.5px;
@@ -2718,38 +2707,75 @@
       flex-shrink: 0;
     }
     .ny-blast-btn {
+      position: relative;
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 4px 10px;
-      border: 1px solid rgba(254, 240, 138, 0.52);
+      padding: 5px 12px;
+      border: 1px solid rgba(254, 240, 138, 0.58);
       border-radius: 999px;
-      background: linear-gradient(135deg, #f59e0b 0%, #fb7185 100%);
+      background: linear-gradient(135deg, #f59e0b 0%, #f43f5e 100%);
       color: #fffbeb;
       font-size: 11.5px;
       font-weight: 800;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.03em;
       cursor: pointer;
-      box-shadow: 0 3px 12px rgba(245, 158, 11, 0.36);
-      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, opacity 0.2s ease, box-shadow 0.2s ease;
       -webkit-tap-highlight-color: transparent;
     }
     .ny-blast-btn:active,
     .ny-blast-btn.is-pop {
-      transform: scale(0.91);
-      filter: brightness(1.12);
+      transform: scale(0.92);
+      filter: brightness(1.14);
+    }
+    .ny-blast-btn.is-cooldown {
+      opacity: 0.52;
+      filter: saturate(0.55);
+      box-shadow: none;
+      cursor: not-allowed;
+      pointer-events: none;
     }
     .ny-blast-ico {
       flex-shrink: 0;
     }
-    .ny-blast-combo {
-      font-size: 10.5px;
-      font-weight: 800;
-      padding: 0 5px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.36);
-      color: #fef08a;
-      line-height: 1.45;
+    /* Enhanced New Year 2027 Aurora Flash & Romantic Heartbeat Halo */
+    .we-ny-aurora {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity, transform;
+      animation: weNyAuroraSweep 3.4s cubic-bezier(0.2, 0.82, 0.32, 1) forwards;
+    }
+    @keyframes weNyAuroraSweep {
+      0% { opacity: 0; transform: scale(0.92); }
+      20% { opacity: 0.92; transform: scale(1.03); }
+      72% { opacity: 0.68; transform: scale(1.06); }
+      100% { opacity: 0; transform: scale(1.12); }
+    }
+    .we-ny-love-halo {
+      position: absolute;
+      left: 50%;
+      top: 44%;
+      width: 240px;
+      height: 240px;
+      margin-left: -120px;
+      margin-top: -120px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(253, 164, 175, 0.42) 0%, rgba(244, 63, 94, 0.18) 44%, transparent 72%);
+      opacity: 0;
+      pointer-events: none;
+      will-change: transform, opacity;
+      animation: weNyLoveHaloBeat 3.2s ease-in-out 0.1s forwards;
+    }
+    @keyframes weNyLoveHaloBeat {
+      0% { opacity: 0; transform: scale(0.5); }
+      18% { opacity: 0.95; transform: scale(1.08); }
+      32% { opacity: 0.78; transform: scale(0.94); }
+      48% { opacity: 1; transform: scale(1.14); }
+      72% { opacity: 0.72; transform: scale(1.02); }
+      100% { opacity: 0; transform: scale(1.26); }
     }
     .ny-bar-close {
       display: inline-flex;

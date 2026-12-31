@@ -3935,6 +3935,7 @@ async function openChat(uid) {
   }
   applyChatBubbleTheme(contact.chatTheme);
   syncBlockedComposerUI(contact);
+  if (typeof window.syncNewYear2027BarForActiveChat === "function") window.syncNewYear2027BarForActiveChat();
   updateActivePeerStatus();
 
   state.messages = msgs;

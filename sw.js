@@ -1,4 +1,4 @@
-const CACHE_NAME = "niribili-pwa-v26";
+const CACHE_NAME = "niribili-pwa-v27";
 const APP_SHELL = [
   "/",
   "/index.html",

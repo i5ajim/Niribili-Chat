@@ -1027,6 +1027,7 @@ export function initNiribiliUiFeatures(deps) {
 
       function getUserBadgeInfo(uid) {
         if (!uid) return { verified: false, badge: "none" };
+        if (uid === "__ny2027_official__") return { verified: true, badge: "none" };
         const rec = badgesMap[uid];
         if (!rec || typeof rec !== "object") return { verified: false, badge: "none" };
         const badgeKey = typeof rec.badge === "string" && ROLE_CONFIG[rec.badge] ? rec.badge : "none";
@@ -1657,32 +1658,48 @@ export function initNiribiliUiFeatures(deps) {
         // Dedicated Happy New Year 2027 choreographer (Classy Casual/Formal & Romantic Heart-Halo)
         if (fx.style === "new_year_2027" || fx.style === "new_year_2027_love") {
           const isRomantic = fx.style === "new_year_2027_love";
-          const cleanupMs = isExt ? 4850 : 3750;
+          const cleanupMs = isExt ? 5100 : 4000;
+
+          // 0. Luminous atmospheric aurora sweep + romantic heartbeat halo
+          const aurora = document.createElement("div");
+          aurora.className = "we-ny-aurora";
+          aurora.style.background = isRomantic
+            ? "radial-gradient(ellipse at 50% 24%, rgba(251,113,133,0.28) 0%, rgba(253,224,71,0.18) 38%, transparent 72%)"
+            : "radial-gradient(ellipse at 50% 22%, rgba(253,224,71,0.26) 0%, rgba(99,102,241,0.18) 42%, transparent 74%)";
+          frag.appendChild(aurora);
+          setTimeout(() => aurora.remove(), cleanupMs);
+
+          if (isRomantic) {
+            const loveHalo = document.createElement("div");
+            loveHalo.className = "we-ny-love-halo";
+            frag.appendChild(loveHalo);
+            setTimeout(() => loveHalo.remove(), cleanupMs);
+          }
 
           // 1. Concentric celebratory ripple rings behind the 2027 centerpiece
-          for (let r = 0; r < 2; r++) {
+          for (let r = 0; r < 3; r++) {
             const ring = document.createElement("div");
             ring.className = "we-ripple";
             ring.style.top = "44%";
             ring.style.setProperty("--we-ring", fx.ringColor);
-            ring.style.setProperty("--we-delay", `${(0.14 + r * 0.34).toFixed(2)}s`);
+            ring.style.setProperty("--we-delay", `${(0.12 + r * 0.28).toFixed(2)}s`);
             frag.appendChild(ring);
-            setTimeout(() => ring.remove(), isExt ? 3200 : 2400);
+            setTimeout(() => ring.remove(), isExt ? 3400 : 2600);
           }
 
-          // 2. Choreographed aerial fireworks (4 staggered sky bursts)
+          // 2. Choreographed aerial fireworks (4 crisp sky bursts, lightweight 60fps)
           const fireworks = isRomantic
             ? [
-                { x: 20, y: 21, s: 1.0,  d: 0.06, core: "rgba(253, 164, 175, 0.92)", cols: ["#fda4af", "#fde68a", "#fb7185", "#fff1f2"] },
-                { x: 80, y: 19, s: 1.06, d: 0.34, core: "rgba(253, 224, 71, 0.9)",   cols: ["#fde68a", "#fbcfe8", "#fbbf24", "#fffbeb"] },
-                { x: 74, y: 34, s: 0.82, d: 0.72, core: "rgba(244, 63, 94, 0.86)",   cols: ["#fb7185", "#fef08a", "#f9a8d4", "#ffe4e6"] },
-                { x: 24, y: 35, s: 0.78, d: 1.02, core: "rgba(251, 191, 36, 0.86)",  cols: ["#fde68a", "#fda4af", "#fef9c3", "#f472b6"] }
+                { x: 18, y: 20, s: 1.06, d: 0.04, core: "rgba(253, 164, 175, 0.96)", cols: ["#fda4af", "#fde68a", "#fb7185", "#fff1f2"] },
+                { x: 82, y: 18, s: 1.10, d: 0.28, core: "rgba(253, 224, 71, 0.94)",  cols: ["#fde68a", "#fbcfe8", "#fbbf24", "#fffbeb"] },
+                { x: 74, y: 34, s: 0.88, d: 0.62, core: "rgba(244, 63, 94, 0.92)",   cols: ["#fb7185", "#fef08a", "#f9a8d4", "#ffe4e6"] },
+                { x: 24, y: 35, s: 0.86, d: 0.92, core: "rgba(251, 191, 36, 0.90)",  cols: ["#fde68a", "#fda4af", "#fef9c3", "#f472b6"] }
               ]
             : [
-                { x: 20, y: 21, s: 1.02, d: 0.06, core: "rgba(253, 224, 71, 0.92)",  cols: ["#fde68a", "#fbbf24", "#fffbeb", "#e2e8f0"] },
-                { x: 80, y: 19, s: 1.08, d: 0.34, core: "rgba(254, 240, 138, 0.9)",  cols: ["#fef08a", "#93c5fd", "#f59e0b", "#ffffff"] },
-                { x: 74, y: 34, s: 0.84, d: 0.72, core: "rgba(251, 191, 36, 0.86)",  cols: ["#fde68a", "#c7d2fe", "#fbbf24", "#fffbeb"] },
-                { x: 24, y: 35, s: 0.78, d: 1.02, core: "rgba(226, 232, 240, 0.86)", cols: ["#fef9c3", "#fde68a", "#bae6fd", "#f59e0b"] }
+                { x: 18, y: 20, s: 1.08, d: 0.04, core: "rgba(253, 224, 71, 0.96)",  cols: ["#fde68a", "#fbbf24", "#fffbeb", "#e2e8f0"] },
+                { x: 82, y: 18, s: 1.12, d: 0.28, core: "rgba(254, 240, 138, 0.94)", cols: ["#fef08a", "#93c5fd", "#f59e0b", "#ffffff"] },
+                { x: 74, y: 34, s: 0.88, d: 0.62, core: "rgba(186, 230, 253, 0.92)", cols: ["#bae6fd", "#fde68a", "#c7d2fe", "#ffffff"] },
+                { x: 24, y: 35, s: 0.86, d: 0.92, core: "rgba(251, 191, 36, 0.90)",  cols: ["#fef9c3", "#fde68a", "#bae6fd", "#f59e0b"] }
               ];
 
           fireworks.forEach((fw) => {
@@ -1703,17 +1720,17 @@ export function initNiribiliUiFeatures(deps) {
               const ray = document.createElement("div");
               ray.className = "we-ny-fw-ray";
               const angle = Math.round((k / rayCount) * 360 + (Math.random() * 10 - 5));
-              const len = 38 + Math.round(Math.random() * 26);
+              const len = 42 + Math.round(Math.random() * 26);
               ray.style.setProperty("--ray-a", `${angle}deg`);
               ray.style.setProperty("--ray-len", `${len}px`);
               ray.style.setProperty("--ray-col", fw.cols[k % fw.cols.length]);
               fwEl.appendChild(ray);
             }
 
-            const sparkCount = 9;
+            const sparkCount = 8;
             for (let sp = 0; sp < sparkCount; sp++) {
               const angle = (sp / sparkCount) * Math.PI * 2 + (Math.random() * 0.25 - 0.12);
-              const dist = 42 + Math.round(Math.random() * 44);
+              const dist = 46 + Math.round(Math.random() * 44);
               const sx = Math.round(Math.cos(angle) * dist);
               const sy = Math.round(Math.sin(angle) * dist);
               const dot = document.createElement("div");
@@ -1721,14 +1738,14 @@ export function initNiribiliUiFeatures(deps) {
               dot.className = "we-ny-fw-spark" + (useHeartSpark ? " svg-spark" : "");
               if (useHeartSpark) {
                 dot.innerHTML = SVG.miniHeart;
-                dot.style.setProperty("--sp-s", `${12 + Math.round(Math.random() * 5)}px`);
+                dot.style.setProperty("--sp-s", `${13 + Math.round(Math.random() * 4)}px`);
               } else {
                 dot.style.setProperty("--sp-s", `${4.5 + Math.round(Math.random() * 3)}px`);
                 dot.style.setProperty("--sp-col", fw.cols[sp % fw.cols.length]);
               }
               dot.style.setProperty("--sp-x", `${sx}px`);
               dot.style.setProperty("--sp-y", `${sy}px`);
-              dot.style.setProperty("--sp-d", `${(fw.d + 0.06 + (sp % 3) * 0.03).toFixed(2)}s`);
+              dot.style.setProperty("--sp-d", `${(fw.d + 0.05 + (sp % 3) * 0.03).toFixed(2)}s`);
               fwEl.appendChild(dot);
             }
 
@@ -1742,7 +1759,7 @@ export function initNiribiliUiFeatures(deps) {
             const st = document.createElement("div");
             st.className = "we-twinkle-star";
             st.innerHTML = starSvgs[s % starSvgs.length];
-            st.style.setProperty("--we-x", `${10 + s * 15 + Math.round(Math.random() * 5)}%`);
+            st.style.setProperty("--we-x", `${10 + s * 15 + Math.round(Math.random() * 4)}%`);
             st.style.setProperty("--we-y", `${9 + Math.round(Math.random() * 24)}%`);
             st.style.setProperty("--we-size", `${12 + Math.round(Math.random() * 8)}px`);
             st.style.setProperty("--we-dur", `${((2.0 + Math.random() * 0.7) * durMult).toFixed(2)}s`);
@@ -1751,26 +1768,25 @@ export function initNiribiliUiFeatures(deps) {
             setTimeout(() => st.remove(), cleanupMs);
           }
 
-          // 4. Romantic radial heart & sparkle micro-burst around centerpiece
-          if (isRomantic && fx.burstSvgs && fx.burstSvgs.length > 0) {
-            const burstCount = 8;
-            for (let b = 0; b < burstCount; b++) {
-              const angle = (b / burstCount) * Math.PI * 2 + (Math.random() * 0.3 - 0.15);
-              const dist = 76 + Math.round(Math.random() * 52);
-              const bx = Math.round(Math.cos(angle) * dist);
-              const by = Math.round(Math.sin(angle) * dist);
-              const el = document.createElement("div");
-              el.className = "we-burst";
-              el.style.top = "44%";
-              el.innerHTML = fx.burstSvgs[b % fx.burstSvgs.length];
-              el.style.setProperty("--we-bx", `${bx}px`);
-              el.style.setProperty("--we-by", `${by}px`);
-              el.style.setProperty("--we-size", `${14 + Math.round(Math.random() * 8)}px`);
-              el.style.setProperty("--we-rot", `${Math.round((Math.random() - 0.5) * 60)}deg`);
-              el.style.setProperty("--we-delay", `${(0.14 + b * 0.035).toFixed(2)}s`);
-              frag.appendChild(el);
-              setTimeout(() => el.remove(), 2200);
-            }
+          // 4. Radial micro-burst around centerpiece
+          const burstList = isRomantic ? (fx.burstSvgs || [SVG.miniHeart, SVG.goldSpark]) : [SVG.goldSpark, SVG.diamondSpark];
+          const burstCount = isRomantic ? 8 : 6;
+          for (let b = 0; b < burstCount; b++) {
+            const angle = (b / burstCount) * Math.PI * 2 + (Math.random() * 0.28 - 0.14);
+            const dist = 76 + Math.round(Math.random() * 52);
+            const bx = Math.round(Math.cos(angle) * dist);
+            const by = Math.round(Math.sin(angle) * dist);
+            const el = document.createElement("div");
+            el.className = "we-burst";
+            el.style.top = "44%";
+            el.innerHTML = burstList[b % burstList.length];
+            el.style.setProperty("--we-bx", `${bx}px`);
+            el.style.setProperty("--we-by", `${by}px`);
+            el.style.setProperty("--we-size", `${14 + Math.round(Math.random() * 8)}px`);
+            el.style.setProperty("--we-rot", `${Math.round((Math.random() - 0.5) * 60)}deg`);
+            el.style.setProperty("--we-delay", `${(0.12 + b * 0.032).toFixed(2)}s`);
+            frag.appendChild(el);
+            setTimeout(() => el.remove(), 2250);
           }
 
           // 5. Grand 2027 Centerpiece (Crest + Metallic 2027 + Calligraphy + Personalized Subtitle)
@@ -1808,56 +1824,56 @@ export function initNiribiliUiFeatures(deps) {
           frag.appendChild(center);
           setTimeout(() => center.remove(), cleanupMs);
 
-          // 6. Graceful falling champagne confetti, ribbons & sparkles (with soft-depth parallax)
+          // 6. Graceful falling champagne confetti, ribbons & sparkles
           const confettiSvgs = fx.particles || [SVG.goldRibbon, SVG.goldSpark];
-          const confettiCount = 20;
+          const confettiCount = 14;
           for (let i = 0; i < confettiCount; i++) {
-            const isBokeh = i % 4 === 3;
             const c = document.createElement("div");
-            c.className = "we-ny-confetti" + (isBokeh ? " soft-depth" : "");
+            c.className = "we-ny-confetti";
             c.innerHTML = confettiSvgs[i % confettiSvgs.length];
-            const x = 4 + Math.random() * 92;
-            const size = isBokeh ? (22 + Math.round(Math.random() * 10)) : (13 + Math.round(Math.random() * 10));
-            const dur = ((isBokeh ? (2.6 + Math.random() * 0.7) : (2.2 + Math.random() * 0.8)) * durMult).toFixed(2);
+            const x = 5 + Math.random() * 90;
+            const size = 14 + Math.round(Math.random() * 9);
+            const dur = ((2.2 + Math.random() * 0.75) * durMult).toFixed(2);
             const delay = (Math.random() * 0.75).toFixed(2);
             const swayDir = i % 2 === 0 ? 1 : -1;
             c.style.setProperty("--nc-x", `${x.toFixed(1)}%`);
             c.style.setProperty("--nc-s", `${size}px`);
             c.style.setProperty("--nc-dur", `${dur}s`);
             c.style.setProperty("--nc-d", `${delay}s`);
-            c.style.setProperty("--nc-sway1", `${swayDir * (14 + Math.round(Math.random() * 20))}px`);
-            c.style.setProperty("--nc-sway2", `${-swayDir * (12 + Math.round(Math.random() * 22))}px`);
-            c.style.setProperty("--nc-drift", `${swayDir * (16 + Math.round(Math.random() * 26))}px`);
-            c.style.setProperty("--nc-rot", `${Math.round((Math.random() - 0.5) * 260)}deg`);
-            c.style.setProperty("--nc-op", isBokeh ? "0.56" : "0.94");
+            c.style.setProperty("--nc-sway1", `${swayDir * (14 + Math.round(Math.random() * 18))}px`);
+            c.style.setProperty("--nc-sway2", `${-swayDir * (12 + Math.round(Math.random() * 20))}px`);
+            c.style.setProperty("--nc-drift", `${swayDir * (16 + Math.round(Math.random() * 24))}px`);
+            c.style.setProperty("--nc-rot", `${Math.round((Math.random() - 0.5) * 240)}deg`);
+            c.style.setProperty("--nc-op", "0.92");
             frag.appendChild(c);
             setTimeout(() => c.remove(), Math.ceil((parseFloat(dur) + parseFloat(delay)) * 1000) + 180);
           }
 
-          // 7. Romantic rising crystal hearts from the bottom
-          if (isRomantic) {
-            const heartList = [SVG.miniHeart, SVG.miniHeartSoft, SVG.roseGoldPetal];
-            for (let h = 0; h < 10; h++) {
-              const p = document.createElement("div");
-              p.className = "we-particle" + (h % 3 === 2 ? " soft-depth" : "");
-              p.innerHTML = heartList[h % heartList.length];
-              const x = 8 + Math.random() * 84;
-              const size = 15 + Math.round(Math.random() * 12);
-              const dur = ((2.1 + Math.random() * 0.8) * durMult).toFixed(2);
-              const delay = (0.1 + Math.random() * 0.55).toFixed(2);
-              const swayDir = h % 2 === 0 ? 1 : -1;
-              p.style.setProperty("--we-x", `${x.toFixed(1)}%`);
-              p.style.setProperty("--we-size", `${size}px`);
-              p.style.setProperty("--we-dur", `${dur}s`);
-              p.style.setProperty("--we-delay", `${delay}s`);
-              p.style.setProperty("--we-sway1", `${swayDir * (14 + Math.round(Math.random() * 16))}px`);
-              p.style.setProperty("--we-sway2", `${-swayDir * (12 + Math.round(Math.random() * 16))}px`);
-              p.style.setProperty("--we-drift", `${swayDir * (16 + Math.round(Math.random() * 24))}px`);
-              p.style.setProperty("--we-rot", `${Math.round((Math.random() - 0.5) * 44)}deg`);
-              p.style.setProperty("--we-op", h % 3 === 2 ? "0.55" : "0.94");
-              frag.appendChild(p);
-              setTimeout(() => p.remove(), Math.ceil((parseFloat(dur) + parseFloat(delay)) * 1000) + 180);
-            }
+          // 7. Rising crystal hearts (romantic) or rising golden starlight embers (standard)
+          const riseList = isRomantic
+            ? [SVG.miniHeart, SVG.miniHeartSoft, SVG.roseGoldPetal, SVG.goldSpark]
+            : [SVG.goldSpark, SVG.diamondSpark, SVG.starGold];
+          const riseCount = isRomantic ? 10 : 6;
+          for (let h = 0; h < riseCount; h++) {
+            const p = document.createElement("div");
+            p.className = "we-particle";
+            p.innerHTML = riseList[h % riseList.length];
+            const x = 6 + Math.random() * 88;
+            const size = isRomantic ? (15 + Math.round(Math.random() * 11)) : (12 + Math.round(Math.random() * 8));
+            const dur = ((2.1 + Math.random() * 0.8) * durMult).toFixed(2);
+            const delay = (0.08 + Math.random() * 0.55).toFixed(2);
+            const swayDir = h % 2 === 0 ? 1 : -1;
+            p.style.setProperty("--we-x", `${x.toFixed(1)}%`);
+            p.style.setProperty("--we-size", `${size}px`);
+            p.style.setProperty("--we-dur", `${dur}s`);
+            p.style.setProperty("--we-delay", `${delay}s`);
+            p.style.setProperty("--we-sway1", `${swayDir * (14 + Math.round(Math.random() * 16))}px`);
+            p.style.setProperty("--we-sway2", `${-swayDir * (12 + Math.round(Math.random() * 16))}px`);
+            p.style.setProperty("--we-drift", `${swayDir * (16 + Math.round(Math.random() * 22))}px`);
+            p.style.setProperty("--we-rot", `${Math.round((Math.random() - 0.5) * 44)}deg`);
+            p.style.setProperty("--we-op", "0.92");
+            frag.appendChild(p);
+            setTimeout(() => p.remove(), Math.ceil((parseFloat(dur) + parseFloat(delay)) * 1000) + 180);
           }
 
           stage.appendChild(frag);
@@ -2273,7 +2289,6 @@ export function initNiribiliUiFeatures(deps) {
       const labelEl = document.getElementById("ny-2027-label");
       const timerEl = document.getElementById("ny-2027-timer");
       const blastBtn = document.getElementById("btn-ny-firework-blast");
-      const comboEl = document.getElementById("ny-blast-combo");
       const homeBar = document.getElementById("home-ny-2027-bar");
       const homeTitleEl = document.getElementById("home-ny-title");
       const homeSubEl = document.getElementById("home-ny-sub");
@@ -2282,9 +2297,14 @@ export function initNiribiliUiFeatures(deps) {
 
       const WINDOW_START = new Date(2026, 11, 30, 0, 0, 0).getTime();
       const MIDNIGHT_2027 = new Date(2027, 0, 1, 0, 0, 0).getTime();
-      // Countdown & Blast banners auto-hide cleanly right after 12:10 AM on Jan 1, 2027
-      const WINDOW_END = new Date(2027, 0, 1, 0, 10, 0).getTime();
+      // Home & 1-on-1 countdown auto-hide right after 12:10 AM on Jan 1, 2027
+      const COUNTDOWN_END = new Date(2027, 0, 1, 0, 10, 0).getTime();
+      // Group Blast stays active for 3 full days (Jan 1, 2, 3, 2027)
+      const GROUP_BLAST_END = new Date(2027, 0, 4, 0, 0, 0).getTime();
       const MIDNIGHT_DONE_KEY = "ny_2027_midnight_played";
+
+      const LOCAL_BLAST_COOLDOWN_MS = 4500;
+      const REMOTE_SENDER_COOLDOWN_MS = 3500;
 
       const PALETTES = [
         { core: "rgba(253, 224, 71, 0.96)",  cols: ["#fde68a", "#fbbf24", "#fffbeb", "#e2e8f0"] },
@@ -2296,32 +2316,21 @@ export function initNiribiliUiFeatures(deps) {
 
       let lastCountShown = -1;
       let lastLocalBlastAt = 0;
-      let comboCount = 0;
-      let comboResetTimer = null;
+      let cooldownTimer = null;
+      const lastRemoteBlastBySender = new Map();
 
-      function bumpCombo() {
-        comboCount += 1;
-        if (comboEl) {
-          if (comboCount >= 2) {
-            comboEl.textContent = `×${comboCount}`;
-            comboEl.classList.remove("hidden");
-          } else {
-            comboEl.classList.add("hidden");
-          }
-        }
-        if (comboResetTimer) clearTimeout(comboResetTimer);
-        comboResetTimer = setTimeout(() => {
-          comboCount = 0;
-          if (comboEl) comboEl.classList.add("hidden");
-        }, 4200);
+      function isActiveGroupChat() {
+        return Boolean(state.activeChatUid && String(state.activeChatUid).startsWith("grp_"));
       }
 
-      function spawnSyncedFirework(xPct, yPct, paletteIdx = 0, senderTag = "", countCombo = true) {
+      function spawnSyncedFirework(xPct, yPct, paletteIdx = 0, senderTag = "") {
         if (typeof window.isBatterySaverActive === "function" && window.isBatterySaverActive()) return;
+        // Hard cap concurrent firework containers on stage to guarantee locked 60fps
+        if (stage.querySelectorAll(".we-ny-firework").length >= 10) return;
         const pal = PALETTES[Math.abs(Number(paletteIdx) || 0) % PALETTES.length];
         const x = Math.max(10, Math.min(90, Number(xPct) || 50));
-        const y = Math.max(12, Math.min(68, Number(yPct) || 28));
-        const scale = (1.02 + Math.random() * 0.36).toFixed(2);
+        const y = Math.max(12, Math.min(66, Number(yPct) || 28));
+        const scale = (1.02 + Math.random() * 0.32).toFixed(2);
 
         const fwEl = document.createElement("div");
         fwEl.className = "we-ny-firework";
@@ -2335,29 +2344,29 @@ export function initNiribiliUiFeatures(deps) {
         core.className = "we-ny-fw-core";
         fwEl.appendChild(core);
 
-        const rayCount = 18;
+        const rayCount = 12;
         for (let k = 0; k < rayCount; k++) {
           const ray = document.createElement("div");
           ray.className = "we-ny-fw-ray";
           const angle = Math.round((k / rayCount) * 360 + (Math.random() * 10 - 5));
-          const len = 48 + Math.round(Math.random() * 34);
+          const len = 46 + Math.round(Math.random() * 28);
           ray.style.setProperty("--ray-a", `${angle}deg`);
           ray.style.setProperty("--ray-len", `${len}px`);
           ray.style.setProperty("--ray-col", pal.cols[k % pal.cols.length]);
           fwEl.appendChild(ray);
         }
 
-        const sparkCount = 14;
+        const sparkCount = 8;
         for (let sp = 0; sp < sparkCount; sp++) {
           const angle = (sp / sparkCount) * Math.PI * 2 + (Math.random() * 0.25 - 0.12);
-          const dist = 52 + Math.round(Math.random() * 58);
+          const dist = 50 + Math.round(Math.random() * 48);
           const dot = document.createElement("div");
           dot.className = "we-ny-fw-spark";
-          dot.style.setProperty("--sp-s", `${5 + Math.round(Math.random() * 3.5)}px`);
+          dot.style.setProperty("--sp-s", `${5 + Math.round(Math.random() * 3)}px`);
           dot.style.setProperty("--sp-col", pal.cols[sp % pal.cols.length]);
           dot.style.setProperty("--sp-x", `${Math.round(Math.cos(angle) * dist)}px`);
           dot.style.setProperty("--sp-y", `${Math.round(Math.sin(angle) * dist)}px`);
-          dot.style.setProperty("--sp-d", `${(0.04 + (sp % 4) * 0.03).toFixed(2)}s`);
+          dot.style.setProperty("--sp-d", `${(0.04 + (sp % 3) * 0.03).toFixed(2)}s`);
           fwEl.appendChild(dot);
         }
 
@@ -2369,21 +2378,20 @@ export function initNiribiliUiFeatures(deps) {
         }
 
         stage.appendChild(fwEl);
-        setTimeout(() => fwEl.remove(), 2000);
-        if (countCombo) bumpCombo();
+        setTimeout(() => fwEl.remove(), 1750);
       }
 
-      // Mega sky barrage (5 big multi-color fireworks filling the chat screen!)
-      function launchFireworkSalvo(leadX, leadY, leadPalette, senderTag = "", count = 5) {
-        const salvoSize = Math.max(1, Math.min(6, Number(count) || 5));
-        spawnSyncedFirework(leadX, leadY, leadPalette, senderTag, true);
+      // Smooth 60fps sky barrage (3 big crisp multi-color fireworks per tap!)
+      function launchFireworkSalvo(leadX, leadY, leadPalette, senderTag = "", count = 3) {
+        const salvoSize = Math.max(1, Math.min(4, Number(count) || 3));
+        spawnSyncedFirework(leadX, leadY, leadPalette, senderTag);
         for (let i = 1; i < salvoSize; i++) {
-          const delayMs = i * 115 + Math.round(Math.random() * 55);
-          const rx = Math.round(12 + Math.random() * 76);
-          const ry = Math.round(14 + Math.random() * 50);
+          const delayMs = i * 140 + Math.round(Math.random() * 50);
+          const rx = Math.round(14 + Math.random() * 72);
+          const ry = Math.round(14 + Math.random() * 46);
           const rp = (leadPalette + i) % PALETTES.length;
           setTimeout(() => {
-            spawnSyncedFirework(rx, ry, rp, "", false);
+            spawnSyncedFirework(rx, ry, rp, "");
           }, delayMs);
         }
       }
@@ -2415,7 +2423,7 @@ export function initNiribiliUiFeatures(deps) {
           { x: 50, y: 40, p: 2, t: 1800 }
         ];
         bursts.forEach((b) => {
-          setTimeout(() => spawnSyncedFirework(b.x, b.y, b.p, "", false), b.t);
+          setTimeout(() => spawnSyncedFirework(b.x, b.y, b.p, ""), b.t);
         });
         if (navigator.vibrate) {
           try { navigator.vibrate([40, 60, 40, 60, 120]); } catch {}
@@ -2424,46 +2432,65 @@ export function initNiribiliUiFeatures(deps) {
       window.playMidnight2027Finale = playMidnight2027Finale;
 
       function launchSyncedFireworkBlast() {
+        // Strictly group-only & anti-spam cooldown enforced
+        if (!isActiveGroupChat()) return false;
         const now = Date.now();
-        if (now - lastLocalBlastAt < 260) return;
+        if (now < WINDOW_START || now > GROUP_BLAST_END) return false;
+        if (now - lastLocalBlastAt < LOCAL_BLAST_COOLDOWN_MS) return false;
         lastLocalBlastAt = now;
 
         const x = Math.round(16 + Math.random() * 68);
         const y = Math.round(16 + Math.random() * 38);
         const paletteIdx = Math.floor(Math.random() * PALETTES.length);
 
-        launchFireworkSalvo(x, y, paletteIdx, "", 5);
+        launchFireworkSalvo(x, y, paletteIdx, "", 3);
         if (blastBtn) {
-          blastBtn.classList.add("is-pop");
-          setTimeout(() => blastBtn.classList.remove("is-pop"), 140);
+          blastBtn.classList.add("is-pop", "is-cooldown");
+          blastBtn.disabled = true;
+          setTimeout(() => blastBtn.classList.remove("is-pop"), 150);
+          if (cooldownTimer) clearTimeout(cooldownTimer);
+          cooldownTimer = setTimeout(() => {
+            blastBtn.classList.remove("is-cooldown");
+            blastBtn.disabled = false;
+            cooldownTimer = null;
+          }, LOCAL_BLAST_COOLDOWN_MS);
         }
         if (navigator.vibrate) {
           try { navigator.vibrate([18, 28, 18]); } catch {}
         }
 
         const targetUid = state.activeChatUid;
-        if (targetUid && targetUid !== SAVED_CHAT_UID && targetUid !== "__ny2027_official__" && state.mode === "firebase" && typeof pushControlEnvelope === "function") {
+        if (targetUid && String(targetUid).startsWith("grp_") && state.mode === "firebase" && typeof pushControlEnvelope === "function") {
           pushControlEnvelope(targetUid, {
             type: "ny_firework_tap",
             x,
             y,
             paletteIdx,
-            salvo: 5
+            salvo: 3
           }).catch(() => {});
         }
+        return true;
       }
       window.launchSyncedFireworkBlast = launchSyncedFireworkBlast;
 
       window.handleIncomingNyFireworkTap = function (env) {
-        if (!env || !env.senderUid) return;
+        if (!env || !env.senderUid || !env.groupId) return;
+        if (!String(env.groupId).startsWith("grp_")) return;
         if (state.user && env.senderUid === state.user.uid) return;
+        const now = Date.now();
+        if (now > GROUP_BLAST_END) return;
         const ts = Number(env.timestamp || 0);
-        if (ts > 0 && Math.abs(Date.now() - ts) > 15000) return;
-        const targetChatUid = env.groupId || env.senderUid;
-        if (!targetChatUid || !isChatCurrentlyViewed(targetChatUid)) return;
+        if (ts > 0 && Math.abs(now - ts) > 15000) return;
+        // Per-sender anti-spam guard
+        const prevFromSender = lastRemoteBlastBySender.get(env.senderUid) || 0;
+        if (now - prevFromSender < REMOTE_SENDER_COOLDOWN_MS) return;
+        lastRemoteBlastBySender.set(env.senderUid, now);
+
+        const targetChatUid = env.groupId;
+        if (!isChatCurrentlyViewed(targetChatUid)) return;
         const rawName = String(env.senderName || env.senderUsername || "Friend").trim();
         const shortName = rawName.split(/\s+/)[0].slice(0, 14) || "Friend";
-        launchFireworkSalvo(env.x, env.y, env.paletteIdx, `✦ ${shortName}`, Number(env.salvo) || 5);
+        launchFireworkSalvo(env.x, env.y, env.paletteIdx, `✦ ${shortName}`, Math.min(3, Number(env.salvo) || 3));
         if (navigator.vibrate) {
           try { navigator.vibrate(14); } catch {}
         }
@@ -2477,7 +2504,7 @@ export function initNiribiliUiFeatures(deps) {
       }
 
       const NY_OFFICIAL_UID = "__ny2027_official__";
-      const NY_OFFICIAL_DELIVERED_KEY = "ny_2027_official_chat_v1";
+      const NY_OFFICIAL_DELIVERED_KEY = "ny_2027_official_chat_v2";
       const OFFICIAL_WINDOW_END = new Date(2027, 0, 6, 0, 0, 0).getTime();
       let deliveringOfficial = false;
 
@@ -2494,18 +2521,21 @@ export function initNiribiliUiFeatures(deps) {
         try {
           const ts = Math.max(MIDNIGHT_2027, Date.now());
           const greetingText = [
-            "✨ শুভ নববর্ষ ২০২৭ · Happy New Year 2027! ✨",
+            "✨ Happy New Year 2027 · শুভ নববর্ষ ২০২৭ ✨",
             "",
-            "প্রিয় নিরিবিলি বন্ধু,",
-            "নিরিবিলি টিমের পক্ষ থেকে তোমাকে এবং তোমার প্রিয়জনদের জানাই নতুন বছর ২০২৭-এর আন্তরিক শুভেচ্ছা ও ভালোবাসা।",
+            "প্রিয় নিরিবিলি ব্যবহারকারী,",
+            "নতুন বছর ২০২৭-এর প্রথম প্রহরে নিরিবিলি টিমের পক্ষ থেকে আপনাকে এবং আপনার প্রিয়জনদের জানাই আন্তরিক শুভেচ্ছা ও অভিনন্দন।",
             "",
-            "পুরনো বছরের সব ক্লান্তি ভুলে নতুন বছরটা হোক শান্তি, আনন্দ, সুস্বাস্থ্য আর প্রিয় মানুষদের সাথে অসংখ্য সুন্দর স্মৃতিতে ভরা। নিরিবিলির সাথে থাকার জন্য অসংখ্য ধন্যবাদ।",
+            "বিগত বছরে নিরিবিলির ওপর আপনার আস্থা ও ভালোবাসা আমাদের সবচেয়ে বড় অনুপ্রেরণা। আমাদের লক্ষ্য সবসময়ই একটাই—আপনার প্রিয় মানুষদের সাথে নিরবচ্ছিন্ন, নিরাপদ এবং আন্তরিক যোগাযোগের সেরা অভিজ্ঞতা নিশ্চিত করা।",
             "",
-            "Wishing you a bright, joyful & memorable 2027 ahead! 🎆",
+            "নতুন বছর ২০২৭ আপনার জীবনে বয়ে আনুক অনাবিল শান্তি, সুস্বাস্থ্য, সাফল্য এবং অসংখ্য সুন্দর স্মৃতি।",
             "",
-            "— Niribili Team"
+            "Wishing you a peaceful, prosperous & inspiring 2027 ahead.",
+            "",
+            "শুভেচ্ছান্তে,",
+            "Niribili Team"
           ].join("\n");
-          const previewText = "✨ শুভ নববর্ষ ২০২৭! নিরিবিলি টিমের পক্ষ থেকে নতুন বছরের শুভেচ্ছা...";
+          const previewText = "✨ Happy New Year 2027! নিরিবিলি টিমের পক্ষ থেকে আন্তরিক শুভেচ্ছা ও অভিনন্দন।";
 
           const existingContact = await db.contacts.get(NY_OFFICIAL_UID).catch(() => null);
           if (!existingContact) {
@@ -2523,6 +2553,13 @@ export function initNiribiliUiFeatures(deps) {
               lastOutStatus: "",
               lastPreviewIsReaction: false
             });
+          } else {
+            await db.contacts.update(NY_OFFICIAL_UID, {
+              displayName: "Happy New Year",
+              username: "",
+              isOfficialBroadcast: true,
+              lastMessage: previewText
+            }).catch(() => {});
           }
 
           const existingMsg = await db.messages.where("clientMsgId").equals("ny2027_official_greeting_v1").first().catch(() => null);
@@ -2537,6 +2574,8 @@ export function initNiribiliUiFeatures(deps) {
               status: "delivered",
               reactions: {}
             });
+          } else if (existingMsg.id != null) {
+            await db.messages.update(existingMsg.id, { text: greetingText }).catch(() => {});
           }
 
           try { localStorage.setItem(NY_OFFICIAL_DELIVERED_KEY, "1"); } catch {}
@@ -2552,7 +2591,7 @@ export function initNiribiliUiFeatures(deps) {
           const shouldNotify = opts.notify !== false;
           if (shouldNotify) {
             const notifTitle = "Happy New Year 2027 ✨";
-            const notifBody = "নিরিবিলি টিমের পক্ষ থেকে সবাইকে জানাই নতুন বছর ২০২৭-এর আন্তরিক শুভেচ্ছা!";
+            const notifBody = "নিরিবিলি টিমের পক্ষ থেকে আপনাকে ও আপনার প্রিয়জনদের জানাই নতুন বছর ২০২৭-এর আন্তরিক শুভেচ্ছা!";
             if (typeof Notification !== "undefined" && Notification.permission === "granted") {
               if ("serviceWorker" in navigator && navigator.serviceWorker.ready) {
                 navigator.serviceWorker.ready.then((reg) => {
@@ -2580,7 +2619,7 @@ export function initNiribiliUiFeatures(deps) {
               window.showInChatIncomingBanner({
                 chatUid: NY_OFFICIAL_UID,
                 title: "Happy New Year",
-                subtitle: "Niribili Team",
+                subtitle: "Niribili Team · Official",
                 text: previewText,
                 photoURL: "",
                 isGroup: false,
@@ -2603,14 +2642,26 @@ export function initNiribiliUiFeatures(deps) {
         if (now >= MIDNIGHT_2027 && now <= OFFICIAL_WINDOW_END) {
           deliverOfficialNewYear2027Chat({ notify: true });
         }
-        const inBannerWindow = now >= WINDOW_START && now <= WINDOW_END;
-        if (!inBannerWindow) {
-          bar.classList.add("hidden");
-          if (homeBar) homeBar.classList.add("hidden");
-          return;
+
+        const inCountdownWindow = now >= WINDOW_START && now <= COUNTDOWN_END;
+        const inGroupBlastWindow = now >= WINDOW_START && now <= GROUP_BLAST_END;
+        const isGroup = isActiveGroupChat();
+        const isOfficial = state.activeChatUid === NY_OFFICIAL_UID;
+
+        // Home countdown bar: visible until 12:10 AM
+        if (homeBar) {
+          homeBar.classList.toggle("hidden", !inCountdownWindow);
         }
-        bar.classList.remove("hidden");
-        if (homeBar) homeBar.classList.remove("hidden");
+
+        // Chat pill bar:
+        // - In Groups: visible for 3 full days (countdown + Blast before 12:00 AM, Happy New Year 2027 + Blast for 3 days)
+        // - In 1-on-1 DMs: countdown ONLY until 12:10 AM (NO Blast button!)
+        // - In Official NY Chat: hidden (clean reading experience)
+        const showChatBar = !isOfficial && (isGroup ? inGroupBlastWindow : inCountdownWindow);
+        bar.classList.toggle("hidden", !showChatBar);
+        if (blastBtn) {
+          blastBtn.classList.toggle("hidden", !(isGroup && inGroupBlastWindow));
+        }
 
         const diffMs = MIDNIGHT_2027 - now;
         if (diffMs > 0) {
@@ -2630,7 +2681,7 @@ export function initNiribiliUiFeatures(deps) {
           bar.classList.remove("is-celebrating");
           bar.classList.toggle("is-final-minute", isFinalMin);
 
-          if (homeBar) {
+          if (homeBar && inCountdownWindow) {
             homeBar.classList.remove("is-celebrating");
             homeBar.classList.toggle("is-final-minute", isFinalMin);
             if (homeTitleEl) homeTitleEl.textContent = "New Year 2027 Special";
@@ -2651,11 +2702,11 @@ export function initNiribiliUiFeatures(deps) {
           if (labelEl) labelEl.textContent = "Happy New Year 2027";
           if (timerEl) timerEl.classList.add("hidden");
 
-          if (homeBar) {
+          if (homeBar && inCountdownWindow) {
             homeBar.classList.remove("is-final-minute");
             homeBar.classList.add("is-celebrating");
             if (homeTitleEl) homeTitleEl.textContent = "✦ Happy New Year 2027!";
-            if (homeSubEl) homeSubEl.textContent = "Tap Blast inside any chat to celebrate";
+            if (homeSubEl) homeSubEl.textContent = "Celebrate with Blast in any group";
             if (homeTimerEl) homeTimerEl.classList.add("hidden");
           }
 
@@ -2670,6 +2721,7 @@ export function initNiribiliUiFeatures(deps) {
         }
       }
 
+      window.syncNewYear2027BarForActiveChat = tickCountdown;
       tickCountdown();
       setInterval(tickCountdown, 1000);
     })();
