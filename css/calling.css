@@ -531,31 +531,36 @@
     .nb-call-overlay.is-video-mode .nb-call-net-pill,
     .nb-call-overlay.is-video-mode .nb-call-min-btn,
     .nb-call-overlay.is-video-mode .nb-call-quality-btn,
+    .nb-call-overlay.is-video-mode .nb-call-quality-menu,
+    .nb-call-overlay.is-video-mode .nb-call-flash-menu,
     .nb-call-overlay.is-video-mode .nb-call-flip-btn,
     .nb-call-overlay.is-video-mode .nb-call-status-row,
     .nb-call-overlay.is-video-mode .nb-call-grp-tile-name,
     .nb-call-overlay.is-video-mode .nb-call-remote-paused-badge {
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.84);
     }
     .nb-call-remote-video,
     .nb-call-local-video,
     .nb-mini-vid-remote,
     .nb-mini-vid-local {
-      transform: translateZ(0);
+      transform: translate3d(0, 0, 0);
       backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      contain: strict;
     }
     .nb-call-remote-video {
-      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, opacity 0.24s ease;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
     }
     .nb-call-remote-video.is-mirrored {
-      transform: scaleX(-1) translateZ(0);
+      transform: scaleX(-1) translate3d(0, 0, 0);
     }
     .nb-call-remote-video.is-flipping {
       will-change: filter, opacity;
       filter: blur(8px) brightness(1.06);
       opacity: 0.55;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease, opacity 0.22s ease;
     }
     .nb-call-local-video,
     .nb-mini-vid-local {

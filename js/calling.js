@@ -159,11 +159,30 @@ export function initNiribiliVoiceCalling(deps) {
       // Live open Voice Rooms advertised by peers: Map<peerUid, { roomId, peerName, openedAt }>
       const openRoomsMap = new Map();
 
-      function detectLowRamDevice() {
+      function detectDeviceProfile() {
         const mem = Number(navigator.deviceMemory || 0);
         const cores = Number(navigator.hardwareConcurrency || 0);
+        const ua = navigator.userAgent || "";
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
         const bsActive = Boolean(typeof window.isBatterySaverActive === "function" && window.isBatterySaverActive());
-        return bsActive || (mem > 0 && mem <= 3) || (cores > 0 && cores <= 4);
+        let tier = "high";
+        if (bsActive || (mem > 0 && mem <= 3) || (cores > 0 && cores <= 4)) {
+          tier = "low";
+        } else if (isMobile && ((mem > 0 && mem <= 4) || (cores > 0 && cores <= 6))) {
+          tier = "mid";
+        } else if (isMobile && mem === 0 && cores === 0) {
+          // Safari/iOS or browsers hiding deviceMemory/hardwareConcurrency: start safe at mid
+          tier = "mid";
+        }
+        const profiles = {
+          low:  { tier: "low",  maxCaptureW: 480,  maxCaptureH: 360, maxCaptureFps: 24, maxAutoTier: "smooth_sd", maxRxH: 360, maxRxFps: 24, maxRxBps: 450000  },
+          mid:  { tier: "mid",  maxCaptureW: 640,  maxCaptureH: 360, maxCaptureFps: 30, maxAutoTier: "hd",        maxRxH: 540, maxRxFps: 30, maxRxBps: 1150000 },
+          high: { tier: "high", maxCaptureW: 960,  maxCaptureH: 540, maxCaptureFps: 30, maxAutoTier: "super_hd",  maxRxH: 720, maxRxFps: 30, maxRxBps: 1850000 }
+        };
+        return { ...profiles[tier], mem, cores, isMobile, bsActive };
+      }
+      function detectLowRamDevice() {
+        return detectDeviceProfile().tier === "low";
       }
       function isWeakNetworkNow() {
         try {
@@ -174,20 +193,54 @@ export function initNiribiliVoiceCalling(deps) {
           if (conn) {
             if (conn.saveData) return true;
             if (/2g|3g/i.test(String(conn.effectiveType || ""))) return true;
-            if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 1.35) return true;
+            if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 1.5) return true;
+            if (typeof conn.rtt === "number" && conn.rtt > 260) return true;
           }
         } catch {}
         return false;
       }
-      let isLowRamDeviceCached = detectLowRamDevice();
+      let deviceProfileCached = detectDeviceProfile();
+      let isLowRamDeviceCached = deviceProfileCached.tier === "low";
+      let runtimeDevicePressure = 0; // 0 = healthy, 1 = mild CPU/decode lag, 2 = heavy CPU/decode lag
+      let cleanDeviceStreak = 0;
+      let remotePeerRxCap = null;    // { devTier, maxH, maxFps, maxBps, freeze, decodeLag, rxLoss, ts }
+      let callCtrlDc = null;
+      const groupPeerDcs = new Map();
+      let lastRxCapSentTs = 0;
+      let lastScaleChangeTs = 0;
+      let lastAppliedVideoEncKey = "";
+      let lastPlayoutDelayMap = new WeakMap();
+      let remoteTrackMuteGraceTimer = 0;
       let hudHidden = false;
       let iceRestartTimer = 0;
       let reconnectGraceTimer = 0;
       let prevStatsSample = null;
+      let prevEncodeSample = null;
+      let prevDecodeSample = null;
       let emaRttMs = 0;
       let emaLossPct = 0;
+      let emaJitterMs = 0;
       let cleanUpgradeStreak = 0;
       let prevVideoFreezes = 0;
+      let prevFreezeDurSec = 0;
+      function getEffectiveDeviceProfile() {
+        const base = detectDeviceProfile();
+        deviceProfileCached = base;
+        isLowRamDeviceCached = base.tier === "low" || runtimeDevicePressure >= 2;
+        if (runtimeDevicePressure >= 2) {
+          return { ...base, tier: "low", maxCaptureW: 480, maxCaptureH: 360, maxCaptureFps: 24, maxAutoTier: "low", maxRxH: 270, maxRxFps: 20, maxRxBps: 280000 };
+        }
+        if (runtimeDevicePressure === 1) {
+          if (base.tier === "low") {
+            return { ...base, tier: "low", maxCaptureW: 480, maxCaptureH: 360, maxCaptureFps: 20, maxAutoTier: "low", maxRxH: 270, maxRxFps: 20, maxRxBps: 280000 };
+          }
+          if (base.tier === "mid") {
+            return { ...base, tier: "low", maxCaptureW: 480, maxCaptureH: 360, maxCaptureFps: 24, maxAutoTier: "smooth_sd", maxRxH: 360, maxRxFps: 24, maxRxBps: 450000 };
+          }
+          return { ...base, tier: "mid", maxCaptureW: 640, maxCaptureH: 360, maxCaptureFps: 30, maxAutoTier: "balanced", maxRxH: 480, maxRxFps: 30, maxRxBps: 800000 };
+        }
+        return base;
+      }
       function setNetSignalLevel(lvl) {
         if (!netBarsEl) return;
         const clamped = Math.max(1, Math.min(4, Number(lvl) || 1));
@@ -275,16 +328,26 @@ export function initNiribiliVoiceCalling(deps) {
       }
       const VIDEO_QUALITY_KEY = "nb_video_quality_v1";
       const VIDEO_QUALITY_PRESETS = {
-        auto:     { key: "auto",     shortLabel: "Auto",     name: "Auto",       width: 960,  height: 540, fps: 28, maxBitrate: 850000,  grpBitrate: 420000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-auto"     },
-        ultralow: { key: "ultralow", shortLabel: "2G/3G",    name: "Ultra-Low",  width: 320,  height: 240, fps: 16, maxBitrate: 165000,  grpBitrate: 115000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-ultralow" },
-        saver:    { key: "saver",    shortLabel: "Saver",    name: "Data Saver", width: 480,  height: 360, fps: 22, maxBitrate: 340000,  grpBitrate: 220000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-saver"    },
-        medium:   { key: "medium",   shortLabel: "HD",       name: "HD",         width: 960,  height: 540, fps: 30, maxBitrate: 1150000, grpBitrate: 600000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-medium"   },
-        ultra:    { key: "ultra",    shortLabel: "Ultra HD", name: "Ultra HD",   width: 1280, height: 720, fps: 30, maxBitrate: 2000000, grpBitrate: 1050000, scaleDown: 1.0, deg: "balanced",           cls: "q-ultra"    }
+        auto:     { key: "auto",     shortLabel: "Auto",     name: "Auto",       width: 960,  height: 540, fps: 30, maxBitrate: 900000,  grpBitrate: 450000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-auto"     },
+        ultralow: { key: "ultralow", shortLabel: "2G/3G",    name: "Ultra-Low",  width: 320,  height: 240, fps: 15, maxBitrate: 170000,  grpBitrate: 120000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-ultralow" },
+        saver:    { key: "saver",    shortLabel: "Saver",    name: "Data Saver", width: 480,  height: 360, fps: 24, maxBitrate: 380000,  grpBitrate: 240000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-saver"    },
+        medium:   { key: "medium",   shortLabel: "HD",       name: "HD",         width: 960,  height: 540, fps: 30, maxBitrate: 1200000, grpBitrate: 620000,  scaleDown: 1.0, deg: "maintain-framerate", cls: "q-medium"   },
+        ultra:    { key: "ultra",    shortLabel: "Ultra HD", name: "Ultra HD",   width: 1280, height: 720, fps: 30, maxBitrate: 2100000, grpBitrate: 1050000, scaleDown: 1.0, deg: "maintain-framerate", cls: "q-ultra"    }
+      };
+      // 6-tier WhatsApp-grade SmoothFlow Adaptive Video Ladder (always favors smooth fluid motion!)
+      const ADAPTIVE_TIER_ORDER = ["ultra_low", "low", "smooth_sd", "balanced", "hd", "super_hd"];
+      const ADAPTIVE_VIDEO_TIERS = {
+        ultra_low: { key: "ultra_low", label: "2G/3G Smooth",   short: "240p", bps: 145000,  minBps: 90000,   fps: 15, targetH: 216, deg: "maintain-framerate" },
+        low:       { key: "low",       label: "Low-Net Smooth", short: "270p", bps: 265000,  minBps: 150000,  fps: 20, targetH: 270, deg: "maintain-framerate" },
+        smooth_sd: { key: "smooth_sd", label: "Smooth 360p",    short: "360p", bps: 450000,  minBps: 260000,  fps: 24, targetH: 360, deg: "maintain-framerate" },
+        balanced:  { key: "balanced",  label: "Smooth 480p",    short: "480p", bps: 780000,  minBps: 440000,  fps: 30, targetH: 480, deg: "maintain-framerate" },
+        hd:        { key: "hd",        label: "HD Smooth",      short: "540p", bps: 1200000, minBps: 720000,  fps: 30, targetH: 540, deg: "maintain-framerate" },
+        super_hd:  { key: "super_hd",  label: "Ultra Smooth",   short: "720p", bps: 1750000, minBps: 1100000, fps: 30, targetH: 720, deg: "maintain-framerate" }
       };
       let videoQualityKey = (localStorage.getItem(VIDEO_QUALITY_KEY) || "auto");
       if (!VIDEO_QUALITY_PRESETS[videoQualityKey]) videoQualityKey = "auto";
       let autoNetTick = 0;
-      let autoLastTier = "mid";
+      let autoLastTier = "smooth_sd";
       function getVideoPreset() {
         return VIDEO_QUALITY_PRESETS[videoQualityKey] || VIDEO_QUALITY_PRESETS.auto;
       }
@@ -598,26 +661,60 @@ export function initNiribiliVoiceCalling(deps) {
         if (!sdp) return sdp;
         const lines = sdp.split("\r\n");
         let opusPt = null;
+        const videoPts = [];
+        let inVideoSection = false;
         for (const l of lines) {
-          const m = l.match(/^a=rtpmap:(\d+) opus\/48000/i);
-          if (m) { opusPt = m[1]; break; }
-        }
-        if (!opusPt) return sdp;
-        const weak = isWeakNetworkNow();
-        const opusBps = weak ? 20000 : 38000;
-        const maxRate = weak ? 24000 : 48000;
-        const params = `minptime=10;ptime=20;useinbandfec=1;usedtx=1;stereo=0;sprop-stereo=0;maxaveragebitrate=${opusBps};maxplaybackrate=${maxRate};cbr=0`;
-        let foundFmtp = false;
-        const out = lines.map((l) => {
-          if (l.startsWith(`a=fmtp:${opusPt} `)) {
-            foundFmtp = true;
-            return `a=fmtp:${opusPt} ${params}`;
+          if (l.startsWith("m=video ")) inVideoSection = true;
+          else if (l.startsWith("m=")) inVideoSection = false;
+          if (!opusPt) {
+            const m = l.match(/^a=rtpmap:(\d+) opus\/48000/i);
+            if (m) opusPt = m[1];
           }
-          return l;
-        });
-        if (!foundFmtp) {
-          const idx = out.findIndex((l) => l.startsWith(`a=rtpmap:${opusPt} `));
-          if (idx >= 0) out.splice(idx + 1, 0, `a=fmtp:${opusPt} ${params}`);
+          if (inVideoSection) {
+            const vm = l.match(/^a=rtpmap:(\d+) (VP8|H264|VP9)\/90000/i);
+            if (vm) videoPts.push(vm[1]);
+          }
+        }
+        const weak = isWeakNetworkNow();
+        const devProf = getEffectiveDeviceProfile();
+        let out = [...lines];
+        if (opusPt) {
+          const opusBps = weak ? 20000 : 38000;
+          const maxRate = weak ? 24000 : 48000;
+          const params = `minptime=10;ptime=20;useinbandfec=1;usedtx=1;stereo=0;sprop-stereo=0;maxaveragebitrate=${opusBps};maxplaybackrate=${maxRate};cbr=0`;
+          let foundFmtp = false;
+          out = out.map((l) => {
+            if (l.startsWith(`a=fmtp:${opusPt} `)) {
+              foundFmtp = true;
+              return `a=fmtp:${opusPt} ${params}`;
+            }
+            return l;
+          });
+          if (!foundFmtp) {
+            const idx = out.findIndex((l) => l.startsWith(`a=rtpmap:${opusPt} `));
+            if (idx >= 0) out.splice(idx + 1, 0, `a=fmtp:${opusPt} ${params}`);
+          }
+        }
+        // Smooth video ramp-up: prevent WebRTC from blasting 1.5Mbps in the first 2 seconds and freezing low-net/low-end phones
+        if (callMode === "video" && videoPts.length > 0) {
+          const startKbps = weak ? 180 : (devProf.tier === "low" ? 280 : (devProf.tier === "mid" ? 420 : 560));
+          const minKbps = 95;
+          const primaryPt = videoPts[0];
+          let patchedFmtp = false;
+          out = out.map((l) => {
+            if (l.startsWith(`a=fmtp:${primaryPt} `)) {
+              patchedFmtp = true;
+              if (/x-google-start-bitrate=/i.test(l)) return l;
+              return `${l};x-google-start-bitrate=${startKbps};x-google-min-bitrate=${minKbps}`;
+            }
+            return l;
+          });
+          if (!patchedFmtp) {
+            const idx = out.findIndex((l) => l.startsWith(`a=rtpmap:${primaryPt} `));
+            if (idx >= 0) {
+              out.splice(idx + 1, 0, `a=fmtp:${primaryPt} x-google-start-bitrate=${startKbps};x-google-min-bitrate=${minKbps}`);
+            }
+          }
         }
         return out.join("\r\n");
       }
@@ -954,23 +1051,226 @@ export function initNiribiliVoiceCalling(deps) {
         return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
       }
 
-      function tuneReceiverPlayoutSmoothness(targetPc, tierKey) {
+      function tuneReceiverPlayoutSmoothness(targetPc, tierKey, jitterMs = 0) {
         if (!targetPc || typeof targetPc.getReceivers !== "function") return;
-        const delaySec = tierKey === "micro" ? 0.16 : (tierKey === "ultralow" ? 0.13 : (tierKey === "low" ? 0.09 : 0.055));
+        const vidBaseMap = {
+          ultra_low: 0.21,
+          low:       0.165,
+          smooth_sd: 0.125,
+          balanced:  0.095,
+          hd:        0.08,
+          super_hd:  0.075
+        };
+        const audBaseMap = {
+          ultra_low: 0.12,
+          low:       0.095,
+          smooth_sd: 0.075,
+          balanced:  0.055,
+          hd:        0.045,
+          super_hd:  0.045
+        };
+        const jitterExtraSec = jitterMs > 25 ? Math.min(0.08, (jitterMs - 25) / 1000) : 0;
+        const vidDelay = Math.min(0.28, (vidBaseMap[tierKey] || 0.11) + jitterExtraSec);
+        const audDelay = Math.min(0.16, (audBaseMap[tierKey] || 0.06) + jitterExtraSec * 0.5);
         try {
           targetPc.getReceivers().forEach((r) => {
             if (!r) return;
+            const kind = r.track ? r.track.kind : "video";
+            const targetSec = kind === "audio" ? audDelay : vidDelay;
+            const prevSec = lastPlayoutDelayMap.get(r);
+            // Only update when delta >= 15ms so we never perturb the jitter buffer unnecessarily!
+            if (typeof prevSec === "number" && Math.abs(prevSec - targetSec) < 0.015) return;
+            lastPlayoutDelayMap.set(r, targetSec);
             if ("playoutDelayHint" in r) {
-              try { r.playoutDelayHint = delaySec; } catch {}
+              try { r.playoutDelayHint = targetSec; } catch {}
             }
             if ("jitterBufferTarget" in r) {
-              try { r.jitterBufferTarget = Math.round(delaySec * 1000); } catch {}
+              try { r.jitterBufferTarget = Math.round(targetSec * 1000); } catch {}
             }
           });
         } catch {}
       }
 
-      const ADAPTIVE_TIER_ORDER = ["micro", "ultralow", "low", "mid", "high"];
+      function computeSmartScaleDown(track, targetH) {
+        if (!targetH || targetH <= 0) return 1.0;
+        let srcH = 0;
+        try {
+          const st = track && typeof track.getSettings === "function" ? track.getSettings() : null;
+          if (st) {
+            // Handle portrait vs landscape capture cleanly using the shorter edge
+            const w = Number(st.width || 0);
+            const h = Number(st.height || 0);
+            if (w > 0 && h > 0) srcH = Math.min(w, h);
+          }
+        } catch {}
+        if (!srcH) {
+          const devProf = getEffectiveDeviceProfile();
+          srcH = videoQualityKey === "auto" ? devProf.maxCaptureH : getVideoPreset().height;
+        }
+        if (srcH <= targetH * 1.08) return 1.0;
+        const raw = srcH / targetH;
+        // Quantize to encoder-friendly steps so hardware codecs don't glitch
+        const steps = [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
+        let best = 1.0;
+        let bestDiff = Infinity;
+        for (const s of steps) {
+          const d = Math.abs(s - raw);
+          if (d < bestDiff) { bestDiff = d; best = s; }
+        }
+        return best;
+      }
+
+      async function setVideoSenderParamsSafe(sender, cfg) {
+        if (!sender || typeof sender.getParameters !== "function") return;
+        try {
+          const vp = sender.getParameters();
+          if (!vp.encodings || vp.encodings.length === 0) vp.encodings = [{}];
+          const enc = vp.encodings[0];
+          enc.maxBitrate = Math.max(85000, Math.round(cfg.bps));
+          enc.maxFramerate = Math.max(12, Math.min(30, Math.round(cfg.fps)));
+          enc.scaleResolutionDownBy = Math.max(1.0, Math.min(3.5, Number(cfg.scale) || 1.0));
+          try {
+            enc.priority = "medium";
+            enc.networkPriority = "medium";
+          } catch {}
+          // Enable L1T2 temporal scalability for WhatsApp-like butter-smooth motion under packet loss
+          if (cfg.useTemporal !== false) {
+            try { enc.scalabilityMode = "L1T2"; } catch {}
+          }
+          vp.degradationPreference = cfg.deg || "maintain-framerate";
+          if (sender.track && "contentHint" in sender.track) {
+            try { sender.track.contentHint = "motion"; } catch {}
+          }
+          try {
+            await sender.setParameters(vp);
+          } catch {
+            // Fallback cleanly if browser/codec rejects scalabilityMode
+            try {
+              if (vp.encodings && vp.encodings[0] && "scalabilityMode" in vp.encodings[0]) {
+                delete vp.encodings[0].scalabilityMode;
+              }
+              await sender.setParameters(vp);
+            } catch {}
+          }
+        } catch {}
+      }
+
+      function handleIncomingCtrlMessage(rawData) {
+        if (!rawData || typeof rawData !== "string") return;
+        try {
+          const msg = JSON.parse(rawData);
+          if (!msg || msg.t !== "rx_cap") return;
+          remotePeerRxCap = {
+            devTier: msg.devTier || "mid",
+            maxH: Math.max(180, Math.min(720, Number(msg.maxH) || 480)),
+            maxFps: Math.max(15, Math.min(30, Number(msg.maxFps) || 24)),
+            maxBps: Math.max(110000, Math.min(2000000, Number(msg.maxBps) || 760000)),
+            freeze: Boolean(msg.freeze),
+            decodeLag: Boolean(msg.decodeLag),
+            rxLoss: Number(msg.rxLoss || 0),
+            ts: Date.now()
+          };
+          // If remote low-end peer is actively freezing or lagging on decode, immediately step down our outgoing stream!
+          if (callMode === "video" && videoQualityKey === "auto" && (remotePeerRxCap.freeze || remotePeerRxCap.decodeLag)) {
+            const curIdx = Math.max(0, ADAPTIVE_TIER_ORDER.indexOf(autoLastTier));
+            if (curIdx > 0) {
+              const stepped = ADAPTIVE_TIER_ORDER[curIdx - 1];
+              autoLastTier = stepped;
+              cleanUpgradeStreak = 0;
+              const tier = ADAPTIVE_VIDEO_TIERS[stepped];
+              const pcsAll = isGroupCall ? Array.from(groupPeerPcs.values()) : (pc ? [pc] : []);
+              const grpFactor = isGroupCall ? Math.max(1, groupPeerPcs.size * 0.65) : 1;
+              for (const pConn of pcsAll) {
+                const vs = pConn.getSenders().find((s) => s.track && s.track.kind === "video");
+                if (vs) {
+                  const targetH = Math.min(tier.targetH, remotePeerRxCap.maxH);
+                  const targetFps = Math.min(tier.fps, remotePeerRxCap.maxFps);
+                  const targetBps = Math.min(Math.round(tier.bps / grpFactor), remotePeerRxCap.maxBps);
+                  const scale = computeSmartScaleDown(vs.track, targetH);
+                  lastScaleChangeTs = Date.now();
+                  lastAppliedVideoEncKey = `${Math.round(targetBps / 25000)}|${targetFps}|${scale}|${tier.deg}`;
+                  setVideoSenderParamsSafe(vs, { bps: targetBps, fps: targetFps, scale, deg: tier.deg });
+                }
+              }
+            }
+          }
+        } catch {}
+      }
+
+      function attachCallControlDataChannel(dc, memberUid = "") {
+        if (!dc) return;
+        const sendInitialCap = () => {
+          if (dc.readyState !== "open" || callMode !== "video") return;
+          const prof = getEffectiveDeviceProfile();
+          const weak = isWeakNetworkNow();
+          try {
+            dc.send(JSON.stringify({
+              t: "rx_cap",
+              devTier: prof.tier,
+              maxH: weak ? Math.min(prof.maxRxH, 360) : prof.maxRxH,
+              maxFps: weak ? Math.min(prof.maxRxFps, 24) : prof.maxRxFps,
+              maxBps: weak ? Math.min(prof.maxRxBps, 420000) : prof.maxRxBps,
+              freeze: false,
+              decodeLag: runtimeDevicePressure > 0,
+              rxLoss: 0
+            }));
+          } catch {}
+        };
+        dc.onopen = sendInitialCap;
+        dc.onmessage = (ev) => {
+          if (ev && typeof ev.data === "string") handleIncomingCtrlMessage(ev.data);
+        };
+        dc.onclose = () => {
+          if (memberUid) groupPeerDcs.delete(memberUid);
+          else if (callCtrlDc === dc) callCtrlDc = null;
+        };
+        if (memberUid) groupPeerDcs.set(memberUid, dc);
+        else callCtrlDc = dc;
+        if (dc.readyState === "open") sendInitialCap();
+      }
+
+      function sendRxCapabilityFeedback(payload) {
+        const now = Date.now();
+        if (!payload.freeze && !payload.decodeLag && (now - lastRxCapSentTs) < 3500) return;
+        lastRxCapSentTs = now;
+        const serialized = JSON.stringify({ t: "rx_cap", ...payload });
+        if (isGroupCall) {
+          for (const gdc of groupPeerDcs.values()) {
+            if (gdc && gdc.readyState === "open") {
+              try { gdc.send(serialized); } catch {}
+            }
+          }
+        } else if (callCtrlDc && callCtrlDc.readyState === "open") {
+          try { callCtrlDc.send(serialized); } catch {}
+        }
+      }
+
+      function applySmartVideoCodecPreferences(conn) {
+        try {
+          if (typeof RTCRtpSender === "undefined" || typeof RTCRtpSender.getCapabilities !== "function") return;
+          const caps = RTCRtpSender.getCapabilities("video");
+          if (!caps || !Array.isArray(caps.codecs) || caps.codecs.length === 0) return;
+          const devProf = getEffectiveDeviceProfile();
+          const weakNet = isWeakNetworkNow();
+          // Separate H.264 Constrained Baseline (42e01f / packetization-mode=1) from risky High/Main profiles
+          const h264Cb = caps.codecs.filter((c) => /h264/i.test(c.mimeType) && /profile-level-id=42e0/i.test(c.sdpFmtpLine || "") && /packetization-mode=1/i.test(c.sdpFmtpLine || ""));
+          const h264Other = caps.codecs.filter((c) => /h264/i.test(c.mimeType) && !h264Cb.includes(c));
+          const vp8 = caps.codecs.filter((c) => /vp8/i.test(c.mimeType));
+          const vp9 = caps.codecs.filter((c) => /vp9/i.test(c.mimeType));
+          const rest = caps.codecs.filter((c) => !/h264|vp8|vp9/i.test(c.mimeType));
+          // Low-end devices & weak networks: VP8 first (ultra-smooth motion, fast loss recovery, zero Android H264 overshoot freeze!)
+          // Mid/High devices on good networks: H.264 Constrained Baseline first (hardware-accelerated 30fps, low heat), VP8 right behind.
+          const preferVp8First = devProf.tier === "low" || weakNet;
+          const ordered = preferVp8First
+            ? [...vp8, ...h264Cb, ...h264Other, ...vp9, ...rest]
+            : [...h264Cb, ...vp8, ...h264Other, ...vp9, ...rest];
+          const vTrans = conn.getTransceivers().find((tr) => tr.sender && tr.sender.track && tr.sender.track.kind === "video");
+          if (vTrans && typeof vTrans.setCodecPreferences === "function" && ordered.length > 0) {
+            vTrans.setCodecPreferences(ordered);
+          }
+        } catch {}
+      }
+
       async function applyAdaptiveNetworkTelemetry(targetPc, isGroup = false) {
         if (!targetPc || typeof targetPc.getStats !== "function") return;
         try {
@@ -981,6 +1281,15 @@ export function initNiribiliVoiceCalling(deps) {
           let packetsRecv = 0;
           let limitReason = "none";
           let videoFreezes = 0;
+          let freezeDurSec = 0;
+          let rxJitterMs = 0;
+          let framesEncoded = 0;
+          let totalEncodeTime = 0;
+          let framesDecoded = 0;
+          let totalDecodeTime = 0;
+          let framesDropped = 0;
+          let txFps = 0;
+          let rxFps = 0;
 
           stats.forEach((r) => {
             if (r.type === "candidate-pair" && (r.state === "succeeded" || r.nominated)) {
@@ -992,12 +1301,21 @@ export function initNiribiliVoiceCalling(deps) {
             if (r.type === "inbound-rtp" && !r.isRemote) {
               if (typeof r.packetsLost === "number") packetsLost += Math.max(0, r.packetsLost);
               if (typeof r.packetsReceived === "number") packetsRecv += Math.max(0, r.packetsReceived);
-              if (r.kind === "video" && typeof r.freezeCount === "number") {
-                videoFreezes += r.freezeCount;
+              if (r.kind === "video") {
+                if (typeof r.freezeCount === "number") videoFreezes += r.freezeCount;
+                if (typeof r.totalFreezesDuration === "number") freezeDurSec += r.totalFreezesDuration;
+                if (typeof r.jitter === "number") rxJitterMs = Math.max(rxJitterMs, r.jitter * 1000);
+                if (typeof r.framesDecoded === "number") framesDecoded += r.framesDecoded;
+                if (typeof r.totalDecodeTime === "number") totalDecodeTime += r.totalDecodeTime;
+                if (typeof r.framesDropped === "number") framesDropped += r.framesDropped;
+                if (typeof r.framesPerSecond === "number") rxFps = Math.max(rxFps, r.framesPerSecond);
               }
             }
-            if (r.type === "outbound-rtp" && r.kind === "video" && r.qualityLimitationReason) {
-              limitReason = r.qualityLimitationReason;
+            if (r.type === "outbound-rtp" && r.kind === "video") {
+              if (r.qualityLimitationReason) limitReason = r.qualityLimitationReason;
+              if (typeof r.framesEncoded === "number") framesEncoded += r.framesEncoded;
+              if (typeof r.totalEncodeTime === "number") totalEncodeTime += r.totalEncodeTime;
+              if (typeof r.framesPerSecond === "number") txFps = Math.max(txFps, r.framesPerSecond);
             }
           });
 
@@ -1009,68 +1327,157 @@ export function initNiribiliVoiceCalling(deps) {
           }
           prevStatsSample = { lost: packetsLost, recv: packetsRecv };
 
-          const freezeSpike = videoFreezes > prevVideoFreezes;
-          prevVideoFreezes = videoFreezes;
+          // Real-time encode & decode frame time measurement (detects CPU/GPU thermal throttling on ANY phone!)
+          let avgEncodeMs = 0;
+          if (prevEncodeSample && framesEncoded > prevEncodeSample.frames) {
+            const df = framesEncoded - prevEncodeSample.frames;
+            const dt = Math.max(0, totalEncodeTime - prevEncodeSample.time);
+            avgEncodeMs = (dt / df) * 1000;
+          }
+          prevEncodeSample = { frames: framesEncoded, time: totalEncodeTime };
 
-          // Smooth RTT & packet-loss with EMA so brief jitter spikes don't cause quality yo-yoing
+          let avgDecodeMs = 0;
+          let deltaDropped = 0;
+          if (prevDecodeSample) {
+            const df = Math.max(0, framesDecoded - prevDecodeSample.frames);
+            const dt = Math.max(0, totalDecodeTime - prevDecodeSample.time);
+            if (df > 0) avgDecodeMs = (dt / df) * 1000;
+            deltaDropped = Math.max(0, framesDropped - prevDecodeSample.dropped);
+          }
+          prevDecodeSample = { frames: framesDecoded, time: totalDecodeTime, dropped: framesDropped };
+
+          const freezeSpike = videoFreezes > prevVideoFreezes || (freezeDurSec - prevFreezeDurSec) > 0.25;
+          prevVideoFreezes = videoFreezes;
+          prevFreezeDurSec = freezeDurSec;
+
+          // Update dynamic runtime device pressure (adapts automatically to CPU/GPU load!)
+          const heavyDeviceLag = (limitReason === "cpu" && (txFps > 0 && txFps < 16)) || avgEncodeMs > 36 || avgDecodeMs > 30 || deltaDropped >= 8;
+          const mildDeviceLag = limitReason === "cpu" || avgEncodeMs > 25 || avgDecodeMs > 20 || deltaDropped >= 4;
+          if (heavyDeviceLag) {
+            runtimeDevicePressure = 2;
+            cleanDeviceStreak = 0;
+          } else if (mildDeviceLag) {
+            runtimeDevicePressure = Math.max(runtimeDevicePressure, 1);
+            cleanDeviceStreak = 0;
+          } else {
+            cleanDeviceStreak += 1;
+            if (cleanDeviceStreak >= 6 && runtimeDevicePressure > 0) {
+              runtimeDevicePressure -= 1;
+              cleanDeviceStreak = 0;
+            }
+          }
+
+          const devProf = getEffectiveDeviceProfile();
+
+          // Smooth RTT, loss & jitter with EMA so brief spikes don't cause quality yo-yoing
           if (rttMs > 0) emaRttMs = emaRttMs > 0 ? (emaRttMs * 0.55 + rttMs * 0.45) : rttMs;
           emaLossPct = emaLossPct * 0.5 + lossPct * 0.5;
+          if (rxJitterMs > 0) emaJitterMs = emaJitterMs > 0 ? (emaJitterMs * 0.6 + rxJitterMs * 0.4) : rxJitterMs;
           const effRtt = emaRttMs || rttMs;
           const effLoss = Math.max(lossPct, emaLossPct);
+          const effJitter = emaJitterMs || rxJitterMs;
 
-          // 5-tier smooth adaptive quality (instant downshift on freeze/loss, hysteresis upshift)
-          let desiredTier = "mid";
-          if (effRtt > 560 || effLoss > 10 || (availOutBps > 0 && availOutBps < 145000)) {
-            desiredTier = "micro";
-          } else if (effRtt > 360 || effLoss > 5.5 || freezeSpike || (availOutBps > 0 && availOutBps < 260000)) {
-            desiredTier = "ultralow";
-          } else if (effRtt > 210 || effLoss > 2.5 || limitReason === "bandwidth" || limitReason === "cpu" || (availOutBps > 0 && availOutBps < 560000)) {
-            desiredTier = "low";
-          } else if (effRtt > 0 && effRtt < 115 && effLoss < 0.8 && !isLowRamDeviceCached && (availOutBps === 0 || availOutBps > 1100000)) {
-            desiredTier = "high";
+          // Report our receiver capability & freeze/decode status to remote peer over DataChannel
+          if (callMode === "video") {
+            const weakRxNow = effLoss > 4 || effRtt > 340 || isWeakNetworkNow();
+            sendRxCapabilityFeedback({
+              devTier: devProf.tier,
+              maxH: weakRxNow ? Math.min(devProf.maxRxH, 360) : devProf.maxRxH,
+              maxFps: weakRxNow ? Math.min(devProf.maxRxFps, 24) : devProf.maxRxFps,
+              maxBps: weakRxNow ? Math.min(devProf.maxRxBps, 420000) : devProf.maxRxBps,
+              freeze: freezeSpike,
+              decodeLag: avgDecodeMs > 22 || deltaDropped >= 5,
+              rxLoss: Math.round(effLoss * 10) / 10
+            });
+          }
+
+          // Compute network-desired tier across 6 smooth levels
+          let netTier = "balanced";
+          if (effRtt > 560 || effLoss > 9.5 || (availOutBps > 0 && availOutBps < 175000)) {
+            netTier = "ultra_low";
+          } else if (effRtt > 360 || effLoss > 5.0 || freezeSpike || (availOutBps > 0 && availOutBps < 320000)) {
+            netTier = "low";
+          } else if (effRtt > 220 || effLoss > 2.4 || effJitter > 45 || limitReason === "bandwidth" || (availOutBps > 0 && availOutBps < 580000)) {
+            netTier = "smooth_sd";
+          } else if (effRtt > 135 || effLoss > 1.2 || (availOutBps > 0 && availOutBps < 950000)) {
+            netTier = "balanced";
+          } else if (effRtt > 0 && effRtt < 85 && effLoss < 0.6 && effJitter < 18 && (availOutBps === 0 || availOutBps > 1950000)) {
+            netTier = "super_hd";
+          } else if (effRtt > 0 && effRtt < 130 && effLoss < 1.0 && (availOutBps === 0 || availOutBps > 1300000)) {
+            netTier = "hd";
+          }
+
+          // Cap by local device capability (hardware + live thermal/CPU pressure)
+          const devMaxIdx = Math.max(0, ADAPTIVE_TIER_ORDER.indexOf(devProf.maxAutoTier));
+          let desiredIdx = Math.min(ADAPTIVE_TIER_ORDER.indexOf(netTier), devMaxIdx);
+
+          // Cap by remote peer's reported capability (if fresh within 20s)
+          const remoteCapFresh = remotePeerRxCap && (Date.now() - remotePeerRxCap.ts) < 20000 ? remotePeerRxCap : null;
+          if (remoteCapFresh) {
+            const remoteMaxTier = remoteCapFresh.maxH <= 240 ? "ultra_low"
+              : (remoteCapFresh.maxH <= 270 ? "low"
+              : (remoteCapFresh.maxH <= 360 ? "smooth_sd"
+              : (remoteCapFresh.maxH <= 480 ? "balanced"
+              : (remoteCapFresh.maxH <= 540 ? "hd" : "super_hd"))));
+            desiredIdx = Math.min(desiredIdx, ADAPTIVE_TIER_ORDER.indexOf(remoteMaxTier));
           }
 
           const curIdx = Math.max(0, ADAPTIVE_TIER_ORDER.indexOf(autoLastTier));
-          const desIdx = Math.max(0, ADAPTIVE_TIER_ORDER.indexOf(desiredTier));
-          let nextTier = autoLastTier;
-          if (desIdx < curIdx) {
-            // Instant downshift prevents freezing immediately on low net!
+          let nextIdx = curIdx;
+          const severeDrop = freezeSpike || effLoss > 6.5 || heavyDeviceLag || (remoteCapFresh && (remoteCapFresh.freeze || remoteCapFresh.decodeLag));
+
+          if (desiredIdx < curIdx) {
+            // Instant downshift (1 step normally, or straight to desired on severe congestion/freeze)
             cleanUpgradeStreak = 0;
-            nextTier = desiredTier;
-          } else if (desIdx > curIdx) {
-            // Require 2 clean samples before stepping up one tier at a time
-            cleanUpgradeStreak += 1;
-            if (cleanUpgradeStreak >= 2) {
+            nextIdx = severeDrop ? desiredIdx : Math.max(desiredIdx, curIdx - 1);
+          } else if (desiredIdx > curIdx) {
+            // Hysteresis upshift: require 3 consecutive clean samples (~6s) + bandwidth headroom before stepping up 1 tier
+            const candTier = ADAPTIVE_VIDEO_TIERS[ADAPTIVE_TIER_ORDER[Math.min(ADAPTIVE_TIER_ORDER.length - 1, curIdx + 1)]];
+            const hasBwHeadroom = availOutBps === 0 || availOutBps >= candTier.bps * 1.2;
+            if (hasBwHeadroom && !mildDeviceLag && effLoss < 1.2) {
+              cleanUpgradeStreak += 1;
+              if (cleanUpgradeStreak >= 3) {
+                cleanUpgradeStreak = 0;
+                nextIdx = Math.min(ADAPTIVE_TIER_ORDER.length - 1, curIdx + 1);
+              }
+            } else {
               cleanUpgradeStreak = 0;
-              nextTier = ADAPTIVE_TIER_ORDER[Math.min(ADAPTIVE_TIER_ORDER.length - 1, curIdx + 1)];
             }
           } else {
             cleanUpgradeStreak = 0;
           }
 
+          const nextTier = ADAPTIVE_TIER_ORDER[Math.max(0, Math.min(ADAPTIVE_TIER_ORDER.length - 1, nextIdx))];
+          const tierObj = ADAPTIVE_VIDEO_TIERS[nextTier] || ADAPTIVE_VIDEO_TIERS.smooth_sd;
+          autoLastTier = nextTier;
+
           // Update live signal strength bars & compact pill text
-          const sigLevel = (nextTier === "micro" || nextTier === "ultralow") ? 1 : (nextTier === "low" ? 2 : (nextTier === "mid" ? 3 : 4));
+          const sigLevel = (nextTier === "ultra_low" || nextTier === "low") ? 1 : (nextTier === "smooth_sd" ? 2 : (nextTier === "balanced" ? 3 : 4));
           setNetSignalLevel(sigLevel);
           if (netDot && netText && targetPc.connectionState === "connected") {
             const rttBadge = effRtt > 0 ? `${Math.round(effRtt)}ms` : "P2P";
-            if (nextTier === "micro" || nextTier === "ultralow") {
+            if (nextTier === "ultra_low" || nextTier === "low") {
               netDot.style.background = "#f97316";
-              netText.textContent = callMode === "video" ? `Low-Net Smooth · ${rttBadge}` : `Low-Net Clear · ${rttBadge}`;
-            } else if (nextTier === "low") {
+              netText.textContent = callMode === "video" ? `${tierObj.label} · ${rttBadge}` : `Low-Net Clear · ${rttBadge}`;
+            } else if (nextTier === "smooth_sd") {
               netDot.style.background = "#facc15";
-              netText.textContent = callMode === "video" ? `Smooth Saver · ${rttBadge}` : `Clear Audio · ${rttBadge}`;
+              netText.textContent = callMode === "video" ? `${tierObj.label} · ${rttBadge}` : `Clear Audio · ${rttBadge}`;
             } else {
               netDot.style.background = "#22c55e";
               netText.textContent = callMode === "video"
-                ? (nextTier === "high" ? `HD Smooth · ${rttBadge}` : `Clear Video · ${rttBadge}`)
+                ? `${tierObj.label} · ${rttBadge}`
                 : `Crystal HD · ${rttBadge}`;
             }
           }
+          // Show live Auto tier resolution on the quality pill when in Auto mode
+          if (callMode === "video" && videoQualityKey === "auto" && callQualityLabel) {
+            callQualityLabel.textContent = `Auto · ${tierObj.short}`;
+          }
 
-          // Tune receiver jitter buffer / playout delay for buttery smooth playback
+          // Tune receiver jitter buffer / playout delay smoothly (only writes when changed >= 15ms!)
           const pcsAll = isGroup ? Array.from(groupPeerPcs.values()) : [targetPc];
           for (const pConn of pcsAll) {
-            tuneReceiverPlayoutSmoothness(pConn, nextTier);
+            tuneReceiverPlayoutSmoothness(pConn, nextTier, effJitter);
           }
 
           // Adapt audio bitrate smoothly (18–44 kbps with priority high for crystal-clear voice)
@@ -1078,34 +1485,51 @@ export function initNiribiliVoiceCalling(deps) {
           if (audioSender && typeof audioSender.getParameters === "function") {
             const ap = audioSender.getParameters();
             if (!ap.encodings || ap.encodings.length === 0) ap.encodings = [{}];
-            const targetAudioBps = nextTier === "micro" ? 18000 : (nextTier === "ultralow" ? 22000 : (nextTier === "low" ? 28000 : (nextTier === "high" ? 44000 : 36000)));
+            const targetAudioBps = nextTier === "ultra_low" ? 18000 : (nextTier === "low" ? 22000 : (nextTier === "smooth_sd" ? 28000 : (nextTier === "super_hd" ? 44000 : 36000)));
             if (ap.encodings[0].maxBitrate !== targetAudioBps) {
               ap.encodings[0].maxBitrate = targetAudioBps;
               audioSender.setParameters(ap).catch(() => {});
             }
           }
 
-          // Adapt video bitrate, FPS, and resolution scale WITHOUT restarting camera (zero flicker!)
-          if (callMode === "video" && videoQualityKey === "auto" && nextTier !== autoLastTier) {
-            autoLastTier = nextTier;
+          // Adapt video bitrate, FPS, and resolution scale smoothly WITHOUT restarting camera
+          if (callMode === "video" && videoQualityKey === "auto") {
             const grpFactor = isGroup ? Math.max(1, groupPeerPcs.size * 0.65) : 1;
-            const tierCfg = {
-              micro:    { bps: Math.round(115000 / grpFactor),  fps: 15, scale: 2.5, deg: "maintain-framerate" },
-              ultralow: { bps: Math.round(195000 / grpFactor),  fps: 18, scale: 2.0, deg: "maintain-framerate" },
-              low:      { bps: Math.round(370000 / grpFactor),  fps: 22, scale: 1.5, deg: "maintain-framerate" },
-              mid:      { bps: Math.round(760000 / grpFactor),  fps: isLowRamDeviceCached ? 22 : 26, scale: 1.0, deg: "maintain-framerate" },
-              high:     { bps: Math.round(1450000 / grpFactor), fps: 30, scale: 1.0, deg: "balanced" }
-            }[nextTier];
+            let targetBps = Math.round(tierObj.bps / grpFactor);
+            let targetFps = Math.min(tierObj.fps, devProf.maxCaptureFps);
+            let targetH = Math.min(tierObj.targetH, devProf.maxCaptureH);
+            if (remoteCapFresh) {
+              targetBps = Math.min(targetBps, remoteCapFresh.maxBps);
+              targetFps = Math.min(targetFps, remoteCapFresh.maxFps);
+              targetH = Math.min(targetH, remoteCapFresh.maxH);
+            }
+            // Smooth bitrate pacing: leave ~18% headroom for audio + FEC/RTX so router buffers never bloat!
+            if (availOutBps > 0 && !isGroup) {
+              const pacedBps = Math.round(availOutBps * 0.82);
+              targetBps = Math.max(tierObj.minBps, Math.min(targetBps, pacedBps));
+            }
+            targetBps = Math.max(90000, targetBps);
+            const nowMs = Date.now();
+            const canChangeScale = severeDrop || (nowMs - lastScaleChangeTs) >= 4000;
+
             for (const pConn of pcsAll) {
               const vs = pConn.getSenders().find((s) => s.track && s.track.kind === "video");
-              if (vs && typeof vs.getParameters === "function") {
-                const vp = vs.getParameters();
-                if (!vp.encodings || vp.encodings.length === 0) vp.encodings = [{}];
-                vp.encodings[0].maxBitrate = Math.max(95000, tierCfg.bps);
-                vp.encodings[0].maxFramerate = tierCfg.fps;
-                vp.encodings[0].scaleResolutionDownBy = tierCfg.scale;
-                vp.degradationPreference = tierCfg.deg;
-                vs.setParameters(vp).catch(() => {});
+              if (!vs || typeof vs.getParameters !== "function") continue;
+              const curParams = vs.getParameters();
+              const curScale = (curParams.encodings && curParams.encodings[0] && curParams.encodings[0].scaleResolutionDownBy) || 1.0;
+              const desiredScale = computeSmartScaleDown(vs.track, targetH);
+              const nextScale = canChangeScale ? desiredScale : curScale;
+              const bpsBucket = Math.round(targetBps / 25000);
+              const encKey = `${bpsBucket}|${targetFps}|${nextScale}|${tierObj.deg}`;
+              if (encKey !== lastAppliedVideoEncKey) {
+                if (nextScale !== curScale) lastScaleChangeTs = nowMs;
+                lastAppliedVideoEncKey = encKey;
+                setVideoSenderParamsSafe(vs, {
+                  bps: targetBps,
+                  fps: targetFps,
+                  scale: nextScale,
+                  deg: tierObj.deg
+                });
               }
             }
           }
@@ -1188,8 +1612,9 @@ export function initNiribiliVoiceCalling(deps) {
 
       function buildAntiEchoOutgoingStream(rawMicStream) {
         teardownAntiEchoDsp();
-        // Low-RAM optimization during video calls: use native hardware echoCancellation directly (saves AudioContext RAM/CPU)
-        if (isLowRamDeviceCached && callMode === "video") {
+        // Mobile video calls: use native hardware AEC/NS/AGC directly on low/mid devices to eliminate AudioContext CPU/thread contention!
+        const devProf = getEffectiveDeviceProfile();
+        if (callMode === "video" && (devProf.tier === "low" || (devProf.isMobile && devProf.tier === "mid"))) {
           return rawMicStream;
         }
         try {
@@ -1235,6 +1660,8 @@ export function initNiribiliVoiceCalling(deps) {
       function startRemoteAntiEchoDuckMonitor(stream) {
         if (aecDuckTimer) { clearInterval(aecDuckTimer); aecDuckTimer = 0; }
         if (aecRemoteMeterCtx) { try { aecRemoteMeterCtx.close(); } catch {} aecRemoteMeterCtx = null; }
+        // On low-end phones in active video mode without DSP ducking, skip extra AudioContext analyser completely to save CPU/RAM
+        if (callMode === "video" && !aecTxGain && isLowRamDeviceCached) return;
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return;
@@ -1263,10 +1690,14 @@ export function initNiribiliVoiceCalling(deps) {
           let lastSpeaking = false;
           let lastDuckGain = -1;
           const pollMs = callMode === "video"
-            ? (isLowRamDeviceCached ? 160 : 100)
+            ? (isLowRamDeviceCached ? 200 : 120)
             : (isLowRamDeviceCached ? 80 : 55);
           aecDuckTimer = setInterval(() => {
             if (document.hidden && !aecTxGain) return;
+            // Skip RMS work during full-screen live video when no DSP ducking is active and mini pill is hidden
+            const miniHidden = !miniPill || miniPill.classList.contains("hidden");
+            const fullVidVisible = overlay && !overlay.classList.contains("hidden") && overlay.classList.contains("has-remote-video");
+            if (!aecTxGain && miniHidden && fullVidVisible) return;
             const remoteRms = calcRms(remoteAnalyser, rBuf);
             if (!document.hidden) {
               const waveSourceRms = remoteRms;
@@ -1336,6 +1767,33 @@ export function initNiribiliVoiceCalling(deps) {
         }
       }
 
+      function getSmartVideoCaptureConstraints(preset = getVideoPreset()) {
+        const devProf = getEffectiveDeviceProfile();
+        const weakNet = isWeakNetworkNow();
+        let capW = preset.width;
+        let capH = preset.height;
+        let capFps = preset.fps;
+        if (preset.key === "auto") {
+          capW = devProf.maxCaptureW;
+          capH = devProf.maxCaptureH;
+          capFps = devProf.maxCaptureFps;
+          if (weakNet) {
+            capW = Math.min(capW, 480);
+            capH = Math.min(capH, 360);
+            capFps = Math.min(capFps, 24);
+          }
+        } else if (devProf.tier === "low") {
+          // Even if a low-end device picks a higher manual preset, keep capture FPS hardware-safe
+          capFps = Math.min(capFps, 24);
+        }
+        return {
+          width: { ideal: capW },
+          height: { ideal: capH },
+          frameRate: { ideal: capFps, max: capFps },
+          resizeMode: "crop-and-scale"
+        };
+      }
+
       async function getLocalMediaStream(mode) {
         if (mode !== "video") return getLocalMicStream();
         const audioCfg = {
@@ -1353,27 +1811,28 @@ export function initNiribiliVoiceCalling(deps) {
           googNoiseSuppression2: true,
           googHighpassFilter: true
         };
-        const q = getVideoPreset();
-        const weakNet = isWeakNetworkNow();
-        const capW = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 640 : q.width;
-        const capH = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 360 : q.height;
-        const capFps = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 22 : q.fps;
+        const vCap = getSmartVideoCaptureConstraints();
         try {
           return await navigator.mediaDevices.getUserMedia({
             audio: audioCfg,
             video: {
               facingMode: { ideal: camFacingMode },
-              width: { ideal: capW },
-              height: { ideal: capH },
-              frameRate: { ideal: capFps }
+              ...vCap
             }
           });
         } catch {
           try {
-            return await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+            return await navigator.mediaDevices.getUserMedia({
+              audio: audioCfg,
+              video: { facingMode: { ideal: camFacingMode }, width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 24 } }
+            });
           } catch {
-            showToast("Camera unavailable — joining with audio only.");
-            return getLocalMicStream();
+            try {
+              return await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+            } catch {
+              showToast("Camera unavailable — joining with audio only.");
+              return getLocalMicStream();
+            }
           }
         }
       }
@@ -1401,47 +1860,43 @@ export function initNiribiliVoiceCalling(deps) {
       async function applyVideoSenderEncoding(sender, isGroup = false) {
         if (!sender || typeof sender.getParameters !== "function") return;
         const q = getVideoPreset();
+        const devProf = getEffectiveDeviceProfile();
         const weakNet = isWeakNetworkNow();
         const grpPeers = isGroup ? Math.max(1, groupPeerPcs.size) : 1;
-        try {
-          const vp = sender.getParameters();
-          if (!vp.encodings || vp.encodings.length === 0) vp.encodings = [{}];
-          let targetBps = isGroup ? q.grpBitrate : q.maxBitrate;
-          let targetFps = q.fps;
-          let targetScale = q.scaleDown;
-          if (q.key === "auto" && weakNet) {
-            targetBps = isGroup ? 160000 : 250000;
-            targetFps = 18;
-            targetScale = 1.5;
-          }
-          if (isGroup && grpPeers >= 3) {
-            targetBps = Math.min(targetBps, Math.round(targetBps * (2.2 / grpPeers)));
-            targetFps = Math.min(targetFps, 18);
-            targetScale = Math.max(targetScale, 1.5);
-          }
-          if (isLowRamDeviceCached && q.key === "auto") {
-            targetBps = Math.min(targetBps, isGroup ? 280000 : 520000);
-            targetFps = Math.min(targetFps, 22);
-          }
-          vp.encodings[0].maxBitrate = Math.max(100000, targetBps);
-          vp.encodings[0].maxFramerate = Math.max(12, targetFps);
-          vp.encodings[0].scaleResolutionDownBy = targetScale;
-          try {
-            // Keep video priority below audio ("high") so voice NEVER breaks during weak network spikes
-            vp.encodings[0].priority = "medium";
-            vp.encodings[0].networkPriority = "medium";
-          } catch {}
-          vp.degradationPreference = q.deg;
-          if (sender.track && "contentHint" in sender.track) {
-            try { sender.track.contentHint = "motion"; } catch {}
-          }
-          await sender.setParameters(vp).catch(() => {});
-        } catch {}
+        let targetBps = isGroup ? q.grpBitrate : q.maxBitrate;
+        let targetFps = q.fps;
+        let targetScale = q.scaleDown;
+        let targetDeg = q.deg || "maintain-framerate";
+
+        if (q.key === "auto") {
+          const initTierKey = weakNet ? "low" : (devProf.tier === "low" ? "smooth_sd" : (devProf.tier === "mid" ? "balanced" : "hd"));
+          autoLastTier = initTierKey;
+          const tObj = ADAPTIVE_VIDEO_TIERS[initTierKey] || ADAPTIVE_VIDEO_TIERS.smooth_sd;
+          const grpFactor = isGroup ? Math.max(1, grpPeers * 0.65) : 1;
+          targetBps = Math.round(tObj.bps / grpFactor);
+          targetFps = Math.min(tObj.fps, devProf.maxCaptureFps);
+          targetScale = computeSmartScaleDown(sender.track, Math.min(tObj.targetH, devProf.maxCaptureH));
+          targetDeg = tObj.deg;
+        } else if (isGroup && grpPeers >= 3) {
+          targetBps = Math.min(targetBps, Math.round(targetBps * (2.2 / grpPeers)));
+          targetFps = Math.min(targetFps, 20);
+          targetScale = Math.max(targetScale, 1.5);
+        }
+
+        lastAppliedVideoEncKey = `${Math.round(targetBps / 25000)}|${targetFps}|${targetScale}|${targetDeg}`;
+        await setVideoSenderParamsSafe(sender, {
+          bps: Math.max(95000, targetBps),
+          fps: Math.max(12, targetFps),
+          scale: targetScale,
+          deg: targetDeg
+        });
       }
 
       async function applyVideoQualityPreset(nextKey) {
         if (!VIDEO_QUALITY_PRESETS[nextKey]) return;
         videoQualityKey = nextKey;
+        lastAppliedVideoEncKey = "";
+        lastScaleChangeTs = 0;
         try { localStorage.setItem(VIDEO_QUALITY_KEY, nextKey); } catch {}
         const q = getVideoPreset();
         syncQualityButtonUi();
@@ -1449,15 +1904,12 @@ export function initNiribiliVoiceCalling(deps) {
           showToast(`Camera quality: ${q.name}`);
           return;
         }
+        const vCap = getSmartVideoCaptureConstraints(q);
         const vTrack = localStream.getVideoTracks()[0];
         let appliedLive = false;
         if (vTrack && typeof vTrack.applyConstraints === "function") {
           try {
-            await vTrack.applyConstraints({
-              width: { ideal: q.width },
-              height: { ideal: q.height },
-              frameRate: { ideal: q.fps, max: q.fps }
-            });
+            await vTrack.applyConstraints(vCap);
             appliedLive = true;
           } catch {}
         }
@@ -1470,13 +1922,14 @@ export function initNiribiliVoiceCalling(deps) {
             });
             await new Promise((r) => setTimeout(r, 45));
             const vConstraint = curDevId
-              ? { deviceId: { exact: curDevId }, width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: q.fps, max: q.fps } }
-              : { facingMode: { ideal: camFacingMode }, width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: q.fps, max: q.fps } };
+              ? { deviceId: { exact: curDevId }, ...vCap }
+              : { facingMode: { ideal: camFacingMode }, ...vCap };
             const fresh = await navigator.mediaDevices.getUserMedia({ video: vConstraint })
               .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: camFacingMode } } }));
             const newVt = fresh.getVideoTracks()[0];
             if (newVt) {
               newVt.enabled = !isCamPaused;
+              try { if ("contentHint" in newVt) newVt.contentHint = "motion"; } catch {}
               localStream.addTrack(newVt);
               attachLocalVideoPreview(localStream);
               if (pc) {
@@ -1499,9 +1952,9 @@ export function initNiribiliVoiceCalling(deps) {
           if (gvs) await applyVideoSenderEncoding(gvs, true);
         }
         if (netText && callState === "active" && !isGroupCall) {
-          netText.textContent = `${q.name} Video · Live`;
+          netText.textContent = q.key === "auto" ? "Auto Smooth · Adapting" : `${q.name} Video · Live`;
         }
-        showToast(`Video quality: ${q.name} (${q.height}p)`);
+        showToast(q.key === "auto" ? "Auto Smart Smooth enabled (Network + Device)" : `Video quality: ${q.name} (${q.height}p)`);
       }
 
       function syncMiniVideoStreams() {
@@ -1574,15 +2027,27 @@ export function initNiribiliVoiceCalling(deps) {
         remoteVideoStream = stream;
         lastMainStageTrackId = "";
         if (isVideoSwapped) lastPipStageTrackId = "";
+        if (remoteTrackMuteGraceTimer) { clearTimeout(remoteTrackMuteGraceTimer); remoteTrackMuteGraceTimer = 0; }
         syncCallUi();
         vTracks.forEach((vt) => {
           vt.onmute = () => {
-            syncCallUi();
+            // Brief 200-800ms packet jitter on mobile fires onmute; hold last smooth frame instead of flashing to avatar!
+            if (isRemoteCamPaused) { syncCallUi(); return; }
+            if (remoteTrackMuteGraceTimer) clearTimeout(remoteTrackMuteGraceTimer);
+            remoteTrackMuteGraceTimer = setTimeout(() => {
+              remoteTrackMuteGraceTimer = 0;
+              if (callState !== "idle" && vt.muted) syncCallUi();
+            }, 1400);
           };
           vt.onunmute = () => {
+            if (remoteTrackMuteGraceTimer) { clearTimeout(remoteTrackMuteGraceTimer); remoteTrackMuteGraceTimer = 0; }
             syncCallUi();
+            if (remoteVideoEl && remoteVideoEl.srcObject && remoteVideoEl.paused) {
+              remoteVideoEl.play().catch(() => {});
+            }
           };
           vt.onended = () => {
+            if (remoteTrackMuteGraceTimer) { clearTimeout(remoteTrackMuteGraceTimer); remoteTrackMuteGraceTimer = 0; }
             syncCallUi();
           };
         });
@@ -1713,15 +2178,42 @@ export function initNiribiliVoiceCalling(deps) {
 
       function createPeerConnection() {
         if (pc) { try { pc.close(); } catch {} pc = null; }
+        if (callCtrlDc) { try { callCtrlDc.close(); } catch {} callCtrlDc = null; }
         if (iceRestartTimer) { clearTimeout(iceRestartTimer); iceRestartTimer = 0; }
         if (reconnectGraceTimer) { clearTimeout(reconnectGraceTimer); reconnectGraceTimer = 0; }
         prevStatsSample = null;
+        prevEncodeSample = null;
+        prevDecodeSample = null;
+        remotePeerRxCap = null;
+        runtimeDevicePressure = 0;
+        cleanDeviceStreak = 0;
+        lastRxCapSentTs = 0;
+        lastScaleChangeTs = 0;
+        lastAppliedVideoEncKey = "";
+        lastPlayoutDelayMap = new WeakMap();
         emaRttMs = 0;
         emaLossPct = 0;
+        emaJitterMs = 0;
         cleanUpgradeStreak = 0;
         prevVideoFreezes = 0;
-        autoLastTier = isWeakNetworkNow() ? "low" : "mid";
+        prevFreezeDurSec = 0;
+        const devProf = getEffectiveDeviceProfile();
+        autoLastTier = isWeakNetworkNow() ? "low" : (devProf.tier === "low" ? "smooth_sd" : (devProf.tier === "mid" ? "balanced" : "hd"));
         const conn = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 4, bundlePolicy: "max-bundle", rtcpMuxPolicy: "require" });
+        // Unordered, unreliable P2P control channel for zero-latency receiver capability & freeze feedback
+        if (callMode === "video") {
+          if (roomRole === "host") {
+            try {
+              const dc = conn.createDataChannel("nb_video_ctrl", { ordered: false, maxRetransmits: 0 });
+              attachCallControlDataChannel(dc, "");
+            } catch {}
+          }
+          conn.ondatachannel = (ev) => {
+            if (ev && ev.channel && ev.channel.label === "nb_video_ctrl") {
+              attachCallControlDataChannel(ev.channel, "");
+            }
+          };
+        }
         if (localStream) {
           const txStream = buildAntiEchoOutgoingStream(localStream);
           const initAudioBps = isWeakNetworkNow() ? 20000 : 36000;
@@ -1746,22 +2238,7 @@ export function initNiribiliVoiceCalling(deps) {
               const vSender = conn.addTrack(vt, localStream);
               applyVideoSenderEncoding(vSender, false);
             });
-            try {
-              if (typeof RTCRtpSender !== "undefined" && typeof RTCRtpSender.getCapabilities === "function") {
-                const caps = RTCRtpSender.getCapabilities("video");
-                if (caps && Array.isArray(caps.codecs) && caps.codecs.length > 0) {
-                  const h264 = caps.codecs.filter((c) => /h264/i.test(c.mimeType));
-                  const vp8 = caps.codecs.filter((c) => /vp8/i.test(c.mimeType));
-                  const vp9 = caps.codecs.filter((c) => /vp9/i.test(c.mimeType));
-                  const rest = caps.codecs.filter((c) => !/h264|vp8|vp9/i.test(c.mimeType));
-                  const ordered = [...h264, ...vp8, ...vp9, ...rest];
-                  const vTrans = conn.getTransceivers().find((tr) => tr.sender && tr.sender.track && tr.sender.track.kind === "video");
-                  if (vTrans && typeof vTrans.setCodecPreferences === "function" && ordered.length > 0) {
-                    vTrans.setCodecPreferences(ordered);
-                  }
-                }
-              }
-            } catch {}
+            applySmartVideoCodecPreferences(conn);
           }
         }
         conn.onicecandidate = (ev) => {
@@ -1776,7 +2253,11 @@ export function initNiribiliVoiceCalling(deps) {
         conn.ontrack = (ev) => {
           try {
             if (ev.receiver) {
-              const initDelay = isWeakNetworkNow() ? 0.11 : 0.055;
+              const isVidTrack = ev.track && ev.track.kind === "video";
+              const initDelay = isVidTrack
+                ? (isWeakNetworkNow() ? 0.16 : 0.095)
+                : (isWeakNetworkNow() ? 0.09 : 0.05);
+              lastPlayoutDelayMap.set(ev.receiver, initDelay);
               if ("playoutDelayHint" in ev.receiver) ev.receiver.playoutDelayHint = initDelay;
               if ("jitterBufferTarget" in ev.receiver) ev.receiver.jitterBufferTarget = Math.round(initDelay * 1000);
             }
@@ -1800,7 +2281,7 @@ export function initNiribiliVoiceCalling(deps) {
             callState = "active";
             setNetSignalLevel(4);
             netDot.style.background = "#22c55e";
-            netText.textContent = callMode === "video" ? "Clear Video · Live" : "Crystal HD · Live";
+            netText.textContent = callMode === "video" ? "Auto Smooth · Live" : "Crystal HD · Live";
             startCallTimer();
             syncCallUi();
             if (callMode === "video") broadcastCamPausedState();
@@ -2341,6 +2822,8 @@ export function initNiribiliVoiceCalling(deps) {
         if (groupWaveTimer) { clearInterval(groupWaveTimer); groupWaveTimer = 0; }
         if (groupWaveCtx) { try { groupWaveCtx.close(); } catch {} groupWaveCtx = null; }
         groupWaveAnalysers.clear();
+        for (const gdc of groupPeerDcs.values()) { try { gdc.close(); } catch {} }
+        groupPeerDcs.clear();
         for (const gpc of groupPeerPcs.values()) { try { gpc.close(); } catch {} }
         groupPeerPcs.clear();
         groupPeerStreams.clear();
@@ -2446,6 +2929,19 @@ export function initNiribiliVoiceCalling(deps) {
         const gpc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 4, bundlePolicy: "max-bundle", rtcpMuxPolicy: "require" });
         groupPeerPcs.set(memberUid, gpc);
         if (!groupPeerIceQueues.has(memberUid)) groupPeerIceQueues.set(memberUid, []);
+        if (callMode === "video") {
+          if (shouldOffer) {
+            try {
+              const gdc = gpc.createDataChannel("nb_video_ctrl", { ordered: false, maxRetransmits: 0 });
+              attachCallControlDataChannel(gdc, memberUid);
+            } catch {}
+          }
+          gpc.ondatachannel = (ev) => {
+            if (ev && ev.channel && ev.channel.label === "nb_video_ctrl") {
+              attachCallControlDataChannel(ev.channel, memberUid);
+            }
+          };
+        }
 
         const txStream = aecProcessedStream || localStream;
         if (txStream) {
@@ -2469,22 +2965,7 @@ export function initNiribiliVoiceCalling(deps) {
             const gvs = gpc.addTrack(vt, localStream);
             applyVideoSenderEncoding(gvs, true);
           });
-          try {
-            if (typeof RTCRtpSender !== "undefined" && typeof RTCRtpSender.getCapabilities === "function") {
-              const caps = RTCRtpSender.getCapabilities("video");
-              if (caps && Array.isArray(caps.codecs) && caps.codecs.length > 0) {
-                const h264 = caps.codecs.filter((c) => /h264/i.test(c.mimeType));
-                const vp8 = caps.codecs.filter((c) => /vp8/i.test(c.mimeType));
-                const vp9 = caps.codecs.filter((c) => /vp9/i.test(c.mimeType));
-                const rest = caps.codecs.filter((c) => !/h264|vp8|vp9/i.test(c.mimeType));
-                const ordered = [...h264, ...vp8, ...vp9, ...rest];
-                const vTrans = gpc.getTransceivers().find((tr) => tr.sender && tr.sender.track && tr.sender.track.kind === "video");
-                if (vTrans && typeof vTrans.setCodecPreferences === "function" && ordered.length > 0) {
-                  vTrans.setCodecPreferences(ordered);
-                }
-              }
-            }
-          } catch {}
+          applySmartVideoCodecPreferences(gpc);
         }
 
         gpc.onicecandidate = (ev) => {
@@ -2500,7 +2981,11 @@ export function initNiribiliVoiceCalling(deps) {
         gpc.ontrack = (ev) => {
           try {
             if (ev.receiver) {
-              const initDelay = isWeakNetworkNow() ? 0.12 : 0.06;
+              const isVidTrack = ev.track && ev.track.kind === "video";
+              const initDelay = isVidTrack
+                ? (isWeakNetworkNow() ? 0.17 : 0.105)
+                : (isWeakNetworkNow() ? 0.095 : 0.055);
+              lastPlayoutDelayMap.set(ev.receiver, initDelay);
               if ("playoutDelayHint" in ev.receiver) ev.receiver.playoutDelayHint = initDelay;
               if ("jitterBufferTarget" in ev.receiver) ev.receiver.jitterBufferTarget = Math.round(initDelay * 1000);
             }
@@ -2907,6 +3392,10 @@ export function initNiribiliVoiceCalling(deps) {
                   if (ael && ael.srcObject && ael.paused) ael.play().catch(() => {});
                 }
               }
+              if (++autoNetTick % 2 === 0 && groupPeerPcs.size > 0) {
+                const firstGroupPc = groupPeerPcs.values().next().value;
+                if (firstGroupPc) applyAdaptiveNetworkTelemetry(firstGroupPc, true);
+              }
             }
           }, 1000);
           syncCallUi();
@@ -3099,11 +3588,24 @@ export function initNiribiliVoiceCalling(deps) {
         if (recConsentTimer) { clearTimeout(recConsentTimer); recConsentTimer = 0; }
         if (iceRestartTimer) { clearTimeout(iceRestartTimer); iceRestartTimer = 0; }
         if (reconnectGraceTimer) { clearTimeout(reconnectGraceTimer); reconnectGraceTimer = 0; }
+        if (remoteTrackMuteGraceTimer) { clearTimeout(remoteTrackMuteGraceTimer); remoteTrackMuteGraceTimer = 0; }
+        if (callCtrlDc) { try { callCtrlDc.close(); } catch {} callCtrlDc = null; }
         prevStatsSample = null;
+        prevEncodeSample = null;
+        prevDecodeSample = null;
+        remotePeerRxCap = null;
+        runtimeDevicePressure = 0;
+        cleanDeviceStreak = 0;
+        lastRxCapSentTs = 0;
+        lastScaleChangeTs = 0;
+        lastAppliedVideoEncKey = "";
+        lastPlayoutDelayMap = new WeakMap();
         emaRttMs = 0;
         emaLossPct = 0;
+        emaJitterMs = 0;
         cleanUpgradeStreak = 0;
         prevVideoFreezes = 0;
+        prevFreezeDurSec = 0;
         hudHidden = false;
         if (recMenu) recMenu.classList.add("hidden");
         if (callFlashMenu) callFlashMenu.classList.add("hidden");
@@ -3625,16 +4127,7 @@ export function initNiribiliVoiceCalling(deps) {
         if (callMode !== "video" || !localStream || isFlippingCam) return;
         isFlippingCam = true;
         const nextFacing = camFacingMode === "user" ? "environment" : "user";
-        const q = getVideoPreset();
-        const weakNet = isWeakNetworkNow();
-        const capW = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 640 : q.width;
-        const capH = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 360 : q.height;
-        const capFps = (q.key === "auto" && (isLowRamDeviceCached || weakNet)) ? 22 : q.fps;
-        const softCfg = {
-          width: { ideal: capW },
-          height: { ideal: capH },
-          frameRate: { ideal: capFps }
-        };
+        const softCfg = getSmartVideoCaptureConstraints();
         const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
 
         // Instant visual feedback on whichever video surface currently displays self-camera

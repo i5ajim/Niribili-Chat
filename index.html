@@ -2274,12 +2274,12 @@
   </div>
 
   <div id="nb-call-overlay" class="nb-call-overlay hidden" role="dialog" aria-modal="true" aria-label="Voice Room">
-    <video id="nb-call-remote-video" class="nb-call-remote-video hidden" autoplay playsinline></video>
+    <video id="nb-call-remote-video" class="nb-call-remote-video hidden" autoplay playsinline disablepictureinpicture disableremoteplayback></video>
     <div id="nb-call-group-video-grid" class="nb-call-group-video-grid hidden"></div>
     <div id="nb-call-flash-frame" class="nb-call-flash-frame" aria-hidden="true"></div>
     <div id="nb-call-snap-fx" class="nb-call-snap-fx" aria-hidden="true"></div>
     <div id="nb-call-local-pip" class="nb-call-local-pip hidden">
-      <video id="nb-call-local-video" class="nb-call-local-video" autoplay playsinline muted></video>
+      <video id="nb-call-local-video" class="nb-call-local-video" autoplay playsinline muted disablepictureinpicture disableremoteplayback></video>
       <div class="nb-call-local-paused">
         <div id="nb-call-local-paused-avatar" class="avatar nb-call-local-paused-avatar">U</div>
         <span class="nb-call-local-paused-badge">
@@ -2408,8 +2408,8 @@
       <div id="nb-call-quality-menu" class="nb-call-quality-menu hidden" role="menu" aria-label="Camera quality options">
         <button type="button" class="nb-call-q-opt is-selected" data-vid-q="auto" role="menuitem">
           <span class="nb-call-q-opt-main">
-            <span class="nb-call-q-opt-title">Auto (Smart)</span>
-            <span class="nb-call-q-opt-sub">0-Lag · Auto Low-Net &amp; RAM</span>
+            <span class="nb-call-q-opt-title">Auto (Smart Smooth)</span>
+            <span class="nb-call-q-opt-sub">Butter-Smooth · Network + Device AI</span>
           </span>
           <span class="nb-call-q-check" aria-hidden="true">✓</span>
         </button>
