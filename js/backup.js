@@ -112,11 +112,9 @@ export function initNiribiliBackup(deps) {
         return true;
       });
 
-      // Never include demo contacts/messages in real Firebase backups
-      if (state.mode === "firebase") {
-        contacts = contacts.filter((c) => !(c.uid && String(c.uid).startsWith("demo_")));
-        messages = messages.filter((m) => !(m.chatUid && String(m.chatUid).startsWith("demo_")));
-      }
+      // Never include legacy demo contacts/messages in backups
+      contacts = contacts.filter((c) => !(c.uid && (String(c.uid).startsWith("demo_") || String(c.uid).startsWith("grp_demo_"))));
+      messages = messages.filter((m) => !(m.chatUid && (String(m.chatUid).startsWith("demo_") || String(m.chatUid).startsWith("grp_demo_"))));
 
       // Gradual per-message 24h Firebase pruning: ONLY remove an individual message older than 24h
       // if we have verified it is ALREADY safely backed up in Google Drive!
@@ -225,10 +223,8 @@ export function initNiribiliBackup(deps) {
     async function mergeRestoredBackupData(data) {
       let contacts = Array.isArray(data.contacts) ? data.contacts : [];
       let messages = Array.isArray(data.messages) ? data.messages : [];
-      if (state.mode === "firebase") {
-        contacts = contacts.filter((c) => !(c.uid && String(c.uid).startsWith("demo_")));
-        messages = messages.filter((m) => !(m.chatUid && String(m.chatUid).startsWith("demo_")));
-      }
+      contacts = contacts.filter((c) => !(c.uid && (String(c.uid).startsWith("demo_") || String(c.uid).startsWith("grp_demo_"))));
+      messages = messages.filter((m) => !(m.chatUid && (String(m.chatUid).startsWith("demo_") || String(m.chatUid).startsWith("grp_demo_"))));
 
       // Merge deletedChats tombstones from local + remote backup so deleted chats NEVER resurrect
       const localDelMap = await getDeletedChatsMap();

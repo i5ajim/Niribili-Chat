@@ -3,7 +3,6 @@
 export function initNiribiliFirebaseCore(deps) {
   const {
     $,
-    DEMO_DIRECTORY,
     FIREBASE_CONFIG,
     SAVED_CHAT_UID,
     cancelEditingMessage,
@@ -119,7 +118,7 @@ export function initNiribiliFirebaseCore(deps) {
 
     async function handleGoogleSignIn() {
       if (!state.firebase) {
-        showToast("Firebase is offline in this preview. Deploy on Vercel or try Local Preview Mode.");
+        showToast("Firebase is currently offline. Please check your connection and try again.");
         return;
       }
       try {
@@ -134,8 +133,12 @@ export function initNiribiliFirebaseCore(deps) {
 
     async function purgeDemoDataFromLocalDB() {
       try {
+        const isDemoId = (val) => {
+          const s = String(val || "");
+          return s.startsWith("demo_") || s.startsWith("grp_demo_");
+        };
         const allContacts = await db.contacts.toArray();
-        const demoUids = allContacts.filter((c) => c.uid && String(c.uid).startsWith("demo_")).map((c) => c.uid);
+        const demoUids = allContacts.filter((c) => c && isDemoId(c.uid)).map((c) => c.uid);
         for (const duid of demoUids) {
           await db.messages.where("chatUid").equals(duid).delete();
           await db.contacts.delete(duid);
@@ -143,8 +146,20 @@ export function initNiribiliFirebaseCore(deps) {
         // Also remove any stray demo messages
         const allMsgs = await db.messages.toArray();
         for (const m of allMsgs) {
-          if ((m.chatUid && String(m.chatUid).startsWith("demo_")) || (m.senderUid && String(m.senderUid).startsWith("demo_"))) {
+          if (m && (isDemoId(m.chatUid) || isDemoId(m.senderUid) || isDemoId(m.clientMsgId))) {
             if (m.clientMsgId) await db.messages.where("clientMsgId").equals(m.clientMsgId).delete();
+            else if (m.id != null) await db.messages.delete(m.id);
+          }
+        }
+        // Clean up any stale demo session metadata
+        if (db && db.meta) {
+          const savedMode = await db.meta.get("appMode").catch(() => null);
+          if (savedMode && savedMode.value === "demo") {
+            await db.meta.delete("appMode").catch(() => {});
+          }
+          const savedUser = await db.meta.get("currentUser").catch(() => null);
+          if (savedUser && savedUser.value && isDemoId(savedUser.value.uid)) {
+            await db.meta.delete("currentUser").catch(() => {});
           }
         }
       } catch (_) {}
@@ -198,10 +213,6 @@ export function initNiribiliFirebaseCore(deps) {
           createdAt: Date.now()
         };
         await update(ref(rtdb), updates);
-      } else {
-        if (DEMO_DIRECTORY[handle]) {
-          throw new Error(`@${handle} is reserved. Pick another handle.`);
-        }
       }
 
       state.user.displayName = finalName;
@@ -1120,10 +1131,6 @@ export function initNiribiliFirebaseCore(deps) {
         if (oldHandle && oldHandle !== cleaned) {
           remove(ref(rtdb, `usernames/${oldHandle}`)).catch(() => {});
         }
-      } else {
-        if (DEMO_DIRECTORY[cleaned]) {
-          throw new Error(`@${cleaned} is reserved in Preview Mode.`);
-        }
       }
 
       state.user.username = cleaned;
@@ -1247,11 +1254,7 @@ export function initNiribiliFirebaseCore(deps) {
           }
         };
       } else {
-        const found = DEMO_DIRECTORY[handle];
-        if (!found) {
-          return { error: `Not found in Preview Mode. Try @maya, @rafi, or @alex.` };
-        }
-        return { user: found };
+        return { error: "Sign in online to search for @usernames." };
       }
     }
 
@@ -1482,6 +1485,7 @@ export function initNiribiliFirebaseCore(deps) {
   return {
     initFirebaseIfReady,
     handleGoogleSignIn,
+    purgeDemoDataFromLocalDB,
     resolveFirebaseProfile,
     claimUsername,
     isActiveStatusEnabled,

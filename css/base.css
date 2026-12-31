@@ -770,9 +770,6 @@
       display: inline-block;
       margin-right: 6px;
     }
-    .status-dot.demo {
-      background: var(--warning);
-    }
     .status-dot.idle {
       background: var(--text-muted);
     }

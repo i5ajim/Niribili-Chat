@@ -381,16 +381,6 @@
               <span id="post-office-badge" class="post-office-badge" title="Cloud mailbox is empty; messages live only in IndexedDB">
                 0 in cloud · Local DB
               </span>
-              <button id="btn-simulate-incoming" class="btn btn-secondary btn-sm chat-pill-surface hidden" title="Simulate typing & incoming message">
-                Reply
-              </button>
-              <button id="btn-test-bg-notif" type="button" class="btn btn-secondary btn-sm chat-pill-surface nb-bg-test-btn hidden" title="Test background message from another chat (Demo Mode)" aria-label="Test background message alert">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                </svg>
-                <span>BG</span>
-              </button>
               <button id="btn-active-chat-menu" type="button" class="chat-info-icon-btn chat-pill-surface" title="Chat info & customization" aria-label="Chat info">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4.8a1.35 1.35 0 1 1 0 2.7 1.35 1.35 0 0 1 0-2.7zm1.8 10.7h-3.6a.9.9 0 0 1 0-1.8h.9v-3.6h-.7a.9.9 0 0 1 0-1.8h1.8a.9.9 0 0 1 .9.9v4.5h.7a.9.9 0 0 1 0 1.8z"/>
@@ -1515,21 +1505,6 @@
                 <button type="button" class="nb-settings-seg-btn" data-pip-default="large">Large</button>
               </div>
             </div>
-            <button id="btn-demo-voice-room" type="button" class="settings-row" style="width:100%;text-align:left;cursor:pointer;">
-              <span class="settings-row-icon" style="color:#4ade80;">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                  <line x1="12" y1="19" x2="12" y2="23"></line>
-                  <line x1="8" y1="23" x2="16" y2="23"></line>
-                </svg>
-              </span>
-              <span class="settings-row-text">
-                <div class="settings-row-title">Test Voice Room (Solo Demo)</div>
-                <div class="settings-row-sub">Simulate a live Voice Room join &amp; recording without calling anyone</div>
-              </span>
-              <span style="font-size:12px;font-weight:700;color:#4ade80;padding:4px 10px;border-radius:999px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.32);">Try</span>
-            </button>
             <button type="button" class="settings-row settings-expand-trigger" data-panel="panel-edit-profile" aria-expanded="false">
               <span class="settings-row-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -3033,9 +3008,6 @@
         <button id="cg-close" type="button" class="icon-btn" aria-label="Close">✕</button>
       </div>
       <div id="cg-step-1" class="grp-modal-body">
-        <button id="cg-load-demo-btn" type="button" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;gap:6px;border-style:dashed;">
-          🧪 Load Demo Group (4 members · 100 messages)
-        </button>
         <div style="display:flex;gap:6px;">
           <input id="cg-member-search" type="text" class="grp-input" placeholder="Filter friends or type @username..." />
           <button id="cg-find-username" type="button" class="btn btn-secondary btn-sm" style="flex-shrink:0;">Find</button>

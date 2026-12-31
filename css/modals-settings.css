@@ -2537,15 +2537,6 @@
       display: none !important;
     }
 
-    .chat-floating-top #btn-simulate-incoming {
-      height: 40px;
-      padding: 0 11px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 600;
-      pointer-events: auto;
-    }
-
     /* Row 2: Floating Nagram Pinned Message Pill */
     .chat-floating-top .pinned-msg-bar {
       margin: 0 !important;

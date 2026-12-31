@@ -440,7 +440,7 @@ export function initNiribiliVoiceCalling(deps) {
         syncCallFlashUi();
       }
       function broadcastCamPausedState() {
-        if (callMode !== "video" || callState === "idle" || isDemoRoom) return;
+        if (callMode !== "video" || callState === "idle") return;
         const effectivePaused = Boolean(isCamPaused || autoPausedCamForScreenOff);
         if (isGroupCall && activeGroupId) {
           for (const mUid of groupPeerPcs.keys()) {
@@ -468,7 +468,6 @@ export function initNiribiliVoiceCalling(deps) {
       let isRecWaiting = false;
       let recStartTs = 0;
       let recTimerInt = 0;
-      let isDemoRoom = false;
       let isGroupCall = false;
       let activeGroupId = "";
       const groupPeerPcs = new Map();        // Map<memberUid, RTCPeerConnection>
@@ -545,7 +544,7 @@ export function initNiribiliVoiceCalling(deps) {
         if (roomData && roomData.roomId && roomData.targetUid === state.user.uid) {
           const age = roomData.openedAt ? (Date.now() - Number(roomData.openedAt)) : 0;
           if (age > 30 * 60 * 1000) {
-            if (openRoomsMap.has(uid) && !openRoomsMap.get(uid).isDemo) {
+            if (openRoomsMap.has(uid)) {
               openRoomsMap.delete(uid);
               syncVoiceRoomBarForChat(state.activeChatUid);
             }
@@ -553,7 +552,7 @@ export function initNiribiliVoiceCalling(deps) {
           }
           const c = state.contacts.find((x) => x.uid === uid);
           if (c && c.blocked) return;
-          if (callState === "waiting" && peerUid === uid && !isDemoRoom) {
+          if (callState === "waiting" && peerUid === uid) {
             handleSignal({
               type: "call_room_open",
               senderUid: uid,
@@ -576,7 +575,7 @@ export function initNiribiliVoiceCalling(deps) {
           syncVoiceRoomBarForChat(state.activeChatUid);
         } else {
           const prev = openRoomsMap.get(uid);
-          if (prev && prev.fromPresence && !prev.isDemo) {
+          if (prev && prev.fromPresence) {
             openRoomsMap.delete(uid);
             if (prev.roomId && !loggedCallRoomIds.has(prev.roomId) && !(callState !== "idle" && peerUid === uid)) {
               saveCallSummaryBubble(uid, prev.roomId, prev.mode || "audio", false, 0, true);
@@ -1242,20 +1241,13 @@ export function initNiribiliVoiceCalling(deps) {
           aecRemoteMeterCtx = new AC();
           if (aecRemoteMeterCtx.state === "suspended") aecRemoteMeterCtx.resume().catch(() => {});
           let remoteAnalyser = null;
-          let localAnalyser = null;
           if (stream && stream.getAudioTracks().length > 0) {
             remoteAnalyser = aecRemoteMeterCtx.createAnalyser();
             remoteAnalyser.fftSize = isLowRamDeviceCached ? 128 : 256;
             // Passive analysis only — NOT connected to destination so native Chrome hardware AEC stays 100% intact!
             aecRemoteMeterCtx.createMediaStreamSource(stream).connect(remoteAnalyser);
           }
-          if (isDemoRoom && localStream && localStream.getAudioTracks().length > 0) {
-            localAnalyser = aecRemoteMeterCtx.createAnalyser();
-            localAnalyser.fftSize = isLowRamDeviceCached ? 128 : 256;
-            aecRemoteMeterCtx.createMediaStreamSource(localStream).connect(localAnalyser);
-          }
           const rBuf = remoteAnalyser ? new Uint8Array(remoteAnalyser.frequencyBinCount) : null;
-          const lBuf = localAnalyser ? new Uint8Array(localAnalyser.frequencyBinCount) : null;
           const calcRms = (an, buf) => {
             if (!an || !buf) return 0;
             an.getByteTimeDomainData(buf);
@@ -1277,8 +1269,7 @@ export function initNiribiliVoiceCalling(deps) {
             if (document.hidden && !aecTxGain) return;
             const remoteRms = calcRms(remoteAnalyser, rBuf);
             if (!document.hidden) {
-              // In real calls, ONLY the remote peer's voice drives the wave around their avatar. In Solo Demo mode, local mic drives it for preview.
-              const waveSourceRms = isDemoRoom ? (isMuted ? 0 : calcRms(localAnalyser, lBuf)) : remoteRms;
+              const waveSourceRms = remoteRms;
               const rawLvl = waveSourceRms < 0.016 ? 0 : Math.min(1, (waveSourceRms - 0.012) * 6.0);
               smoothWave = rawLvl > smoothWave
                 ? smoothWave * 0.45 + rawLvl * 0.55
@@ -1698,7 +1689,7 @@ export function initNiribiliVoiceCalling(deps) {
       }
 
       function triggerSeamlessIceRestart(conn) {
-        if (!conn || conn !== pc || callState === "idle" || isGroupCall || isDemoRoom || !peerUid || !activeRoomId) return;
+        if (!conn || conn !== pc || callState === "idle" || isGroupCall || !peerUid || !activeRoomId) return;
         if (conn.signalingState !== "stable") return;
         (async () => {
           try {
@@ -2948,9 +2939,8 @@ export function initNiribiliVoiceCalling(deps) {
         }
         if (isOpeningRoom) return;
         const existingRoom = openRoomsMap.get(targetUid);
-        const isJoiningDemo = Boolean(existingRoom && existingRoom.isDemo);
 
-        if (!isJoiningDemo && (!targetUid || !state.user || state.mode !== "firebase" || !state.firebase)) {
+        if (!targetUid || !state.user || state.mode !== "firebase" || !state.firebase) {
           showToast("Sign in online to start a call.");
           return;
         }
@@ -2992,33 +2982,12 @@ export function initNiribiliVoiceCalling(deps) {
           peerInfo = contact;
           isMuted = false;
           isBoosted = false;
-          isDemoRoom = isJoiningDemo;
           pendingIceQueue = [];
           window.__niribiliVoiceRecordingActive = true;
           startBgCallKeepAlive();
           acquireCallWakeLock();
 
           glareRebroadcastedRoomId = "";
-          if (isJoiningDemo) {
-            activeRoomId = existingRoom.roomId;
-            roomRole = "joiner";
-            callState = "active";
-            callStartTs = Date.now();
-            openRoomsMap.delete(targetUid);
-          if (typeof renderChatList === "function") renderChatList();
-          overlay.classList.remove("hidden");
-          miniPill.classList.add("hidden");
-          netDot.style.background = "#22c55e";
-          netText.textContent = "Solo Demo · Connected";
-          if (callTimerInt) clearInterval(callTimerInt);
-          callTimerInt = setInterval(() => {
-            if (callState === "active") syncCallUi();
-          }, 1000);
-          startRemoteAntiEchoDuckMonitor(null);
-          syncCallUi();
-          showToast("Demo Voice Room joined! Test Mute, Speaker, or Record.");
-          return;
-        }
 
         if (isJoiningExisting) {
           activeRoomId = existingRoom.roomId;
@@ -3156,14 +3125,13 @@ export function initNiribiliVoiceCalling(deps) {
           teardownGroupMesh();
           isGroupCall = false;
           activeGroupId = "";
-        } else if (notifyPeer && !isDemoRoom && peerUid && activeRoomId) {
+        } else if (notifyPeer && peerUid && activeRoomId) {
           sendCallSignal(peerUid, {
             type: "call_room_close",
             callId: activeRoomId,
             mode: logMode
           });
         }
-        isDemoRoom = false;
         setupSpeakerBoost(false);
         teardownAntiEchoDsp();
         if (pc) { try { pc.close(); } catch {} pc = null; }
@@ -4523,17 +4491,6 @@ export function initNiribiliVoiceCalling(deps) {
           startLocalRecordingSession(true, recAudioOnlyPref);
           return;
         }
-        if (isDemoRoom) {
-          showToast("Demo: requesting peer permission...");
-          recConsentTimer = setTimeout(() => {
-            recConsentTimer = 0;
-            if (callState === "active" && isDemoRoom && isRecWaiting) {
-              isRecWaiting = false;
-              startLocalRecordingSession(true, recAudioOnlyPref);
-            }
-          }, 800);
-          return;
-        }
         sendCallSignal(peerUid, {
           type: "call_rec_request",
           callId: activeRoomId,
@@ -4674,45 +4631,6 @@ export function initNiribiliVoiceCalling(deps) {
         syncVoiceRoomBarForChat(contact ? contact.uid : null);
       }
 
-      async function startDemoVoiceRoom() {
-        if (callState !== "idle") {
-          overlay.classList.remove("hidden");
-          miniPill.classList.add("hidden");
-          return;
-        }
-        const targetContact =
-          (state.activeChatUid && state.contacts.find((c) => c && c.uid === state.activeChatUid && !c.isGroup && c.uid !== SAVED_CHAT_UID)) ||
-          state.contacts.find((c) => c && !c.isGroup && !String(c.uid || "").startsWith("grp_") && c.uid !== SAVED_CHAT_UID && !c.blocked && !c.deletedAccount);
-        if (!targetContact) {
-          showToast("Add or open a 1-on-1 chat first to run the Voice Room Demo.");
-          return;
-        }
-        if (typeof closeSettingsModal === "function") closeSettingsModal();
-        else {
-          const sm = $("settings-modal");
-          if (sm) sm.classList.add("hidden");
-        }
-        openRoomsMap.set(targetContact.uid, {
-          roomId: "demo_room_" + Date.now(),
-          peerName: targetContact.nickname || targetContact.displayName || targetContact.username || "Friend",
-          openedAt: Date.now(),
-          isDemo: true
-        });
-        if (typeof renderChatList === "function") renderChatList();
-        if (state.activeChatUid !== targetContact.uid && typeof openChat === "function") {
-          await openChat(targetContact.uid);
-        }
-        syncVoiceRoomBarForChat(targetContact.uid);
-        showToast(`Demo: ${targetContact.nickname || targetContact.displayName || "Friend"} opened a Voice Room — tap Join above!`);
-      }
-
-      const btnDemoVoiceRoom = $("btn-demo-voice-room");
-      if (btnDemoVoiceRoom) {
-        btnDemoVoiceRoom.addEventListener("click", () => {
-          startDemoVoiceRoom();
-        });
-      }
-
       window.NiribiliCall = {
         openOrJoinVoiceRoom,
         handleSignal,
@@ -4720,7 +4638,6 @@ export function initNiribiliVoiceCalling(deps) {
         leaveVoiceRoom,
         hasOpenRoom,
         getMyRoomPresence,
-        syncPeerPresenceRoom,
-        startDemoVoiceRoom
+        syncPeerPresenceRoom
       };
 }

@@ -633,7 +633,7 @@ function applyChatBubbleTheme(themeKey) {
 }
 
 const state = {
-  mode: "guest", // "guest" | "firebase" | "demo"
+  mode: "guest", // "guest" | "firebase"
   user: null,
   contacts: [],
   activeChatUid: null,
@@ -666,19 +666,6 @@ const state = {
   myTypingTarget: null
 };
 
-const DEMO_DIRECTORY = {
-  maya: { uid: "demo_maya", username: "maya", displayName: "Maya Rahman", photoURL: "" },
-  rafi: { uid: "demo_rafi", username: "rafi", displayName: "Rafi Hasan", photoURL: "" },
-  alex: { uid: "demo_alex", username: "alex", displayName: "Alex Chen", photoURL: "" }
-};
-
-const DEMO_REPLIES = [
-  "Got it! Tap my message to react, or long-press your own message to edit or unsend.",
-  "Look at those double aqua ticks when a message is seen!",
-  "Clean, unique bubbles and zero server storage cost.",
-  "Testing live typing, reactions, and receipts—super smooth."
-];
-
 /* =========================================================================
    4. DOM REFERENCES
    ========================================================================= */
@@ -710,7 +697,6 @@ const els = {
   emptySubtitle: $("empty-subtitle"),
   emptyGuestActions: $("empty-guest-actions"),
   btnEmptySignin: $("btn-empty-signin"),
-  btnEmptyDemo: $("btn-empty-demo"),
 
   activeChat: $("active-chat"),
   btnMobileBack: $("btn-mobile-back"),
@@ -816,7 +802,6 @@ const els = {
   btnConfirmProfDelete: $("btn-confirm-prof-delete"),
   btnCancelProfDelete: $("btn-cancel-prof-delete"),
   postOfficeBadge: $("post-office-badge"),
-  btnSimulateIncoming: $("btn-simulate-incoming"),
   btnActiveChatMenu: $("btn-active-chat-menu"),
   messagesContainer: $("messages-container"),
   editBanner: $("edit-banner"),
@@ -831,7 +816,6 @@ const els = {
   btnCloseAuth: $("btn-close-auth"),
   firebaseStatusPill: $("firebase-status-pill"),
   btnGoogleSignin: $("btn-google-signin"),
-  btnDemoMode: $("btn-demo-mode"),
 
   usernameModal: $("username-modal"),
   btnCloseUsername: $("btn-close-username"),
@@ -2707,7 +2691,7 @@ async function openSettingsModal() {
 
   // Sync active session info
   const devLabel = detectDeviceLabel();
-  const modeText = state.mode === "firebase" ? "Firebase RTDB Live" : state.mode === "demo" ? "Local Preview Mode" : "Guest";
+  const modeText = state.mode === "firebase" ? "Firebase RTDB Live" : "Guest";
   const sessDev = $("session-device-label");
   const sessMeta = $("session-meta-label");
   const sessSub = $("active-session-sub");
@@ -2743,6 +2727,7 @@ function closeSettingsModal() {
 const {
   initFirebaseIfReady,
   handleGoogleSignIn,
+  purgeDemoDataFromLocalDB,
   resolveFirebaseProfile,
   claimUsername,
   isActiveStatusEnabled,
@@ -2779,7 +2764,6 @@ const {
   getMonotonicChatTimestamp
 } = initNiribiliFirebaseCore({
   $,
-  DEMO_DIRECTORY,
   FIREBASE_CONFIG,
   SAVED_CHAT_UID,
   cancelEditingMessage,
@@ -2928,92 +2912,6 @@ const {
 });
 
 /* =========================================================================
-   11. DEMO MODE SEEDING & SIMULATION
-   ========================================================================= */
-async function startDemoMode() {
-  closeAuthModal();
-  state.mode = "demo";
-  const savedUser = await db.meta.get("currentUser");
-  const savedMode = await db.meta.get("appMode");
-
-  state.presenceMap.set(DEMO_DIRECTORY.maya.uid, { online: true, lastSeen: Date.now() });
-  state.presenceMap.set(DEMO_DIRECTORY.rafi.uid, { online: false, lastSeen: Date.now() - 8 * 60000 });
-  state.presenceMap.set(DEMO_DIRECTORY.alex.uid, { online: true, lastSeen: Date.now() });
-
-  if (savedUser && savedUser.value?.username && savedMode?.value === "demo") {
-    state.user = savedUser.value;
-    if (window.NiribiliGroups && typeof window.NiribiliGroups.seedDemoGroup === "function") {
-      await window.NiribiliGroups.seedDemoGroup(false);
-    }
-    await syncShellState();
-    return;
-  }
-
-  state.user = {
-    uid: "demo_me_" + Date.now(),
-    username: "",
-    displayName: "You (Preview)",
-    photoURL: ""
-  };
-
-  const existingCount = await db.contacts.count();
-  if (existingCount === 0) {
-    const now = Date.now();
-    await db.contacts.put({
-      ...DEMO_DIRECTORY.maya,
-      lastMessage: "Tap my message to react, or long-press yours to edit/unsend!",
-      lastMessageAt: now - 120000,
-      unreadCount: 1,
-      pinned: true,
-      muted: false,
-      archived: false
-    });
-    await db.messages.add({
-      clientMsgId: makeClientId(),
-      chatUid: DEMO_DIRECTORY.maya.uid,
-      senderUid: DEMO_DIRECTORY.maya.uid,
-      text: "Tap my message to react, or long-press yours to edit/unsend!",
-      timestamp: now - 120000,
-      status: "received",
-      reactions: {}
-    });
-  }
-
-  if (window.NiribiliGroups && typeof window.NiribiliGroups.seedDemoGroup === "function") {
-    await window.NiribiliGroups.seedDemoGroup(false);
-  }
-  openUsernameModal();
-}
-
-async function simulateIncomingReply() {
-  if (state.mode !== "demo" || !state.activeChatUid) return;
-  const peer = await db.contacts.get(state.activeChatUid);
-  if (!peer) return;
-
-  const replyText = DEMO_REPLIES[Math.floor(Math.random() * DEMO_REPLIES.length)];
-
-  state.typingMap.set(peer.uid, true);
-  renderChatList();
-  updateActivePeerStatus();
-  flashPostOfficeBadge("Peer is typing...");
-
-  setTimeout(async () => {
-    state.typingMap.delete(peer.uid);
-    await ingestIncomingEnvelope({
-      clientMsgId: makeClientId(),
-      senderUid: peer.uid,
-      senderUsername: peer.username,
-      senderName: peer.displayName,
-      senderPhoto: peer.photoURL || "",
-      text: replyText,
-      timestamp: Date.now()
-    });
-    updateActivePeerStatus();
-    flashPostOfficeBadge("Saved locally & deleted from cloud");
-  }, 1100);
-}
-
-/* =========================================================================
    12. UI RENDERING
    ========================================================================= */
 async function syncShellState() {
@@ -3038,25 +2936,17 @@ async function syncShellState() {
 
     els.emptyTitle.textContent = "Select a chat or find a @username";
     els.emptySubtitle.textContent =
-      state.mode === "demo"
-        ? "Search @alex, @maya, or @rafi on the left to start a conversation."
-        : "Search any friend's @username on the left to start a 1-on-1 conversation.";
+      "Search any friend's @username on the left to start a 1-on-1 conversation.";
 
     if (state.mode === "firebase") {
       els.connectionIndicator.innerHTML = `<span class="status-dot"></span>Firebase RTDB Live`;
-      els.btnSimulateIncoming.classList.add("hidden");
-      const _btnBgTstFb = $("btn-test-bg-notif");
-      if (_btnBgTstFb) _btnBgTstFb.classList.add("hidden");
       startMyPresence();
       startInboxListener();
       startTypingListener();
       if (typeof autoSyncCloudBackupOnLogin === "function") autoSyncCloudBackupOnLogin();
       if (typeof autoCheckDailyDriveBackup === "function") autoCheckDailyDriveBackup();
     } else {
-      els.connectionIndicator.innerHTML = `<span class="status-dot demo"></span>Local Preview Mode`;
-      els.btnSimulateIncoming.classList.remove("hidden");
-      const _btnBgTstDm = $("btn-test-bg-notif");
-      if (_btnBgTstDm) _btnBgTstDm.classList.remove("hidden");
+      els.connectionIndicator.innerHTML = `<span class="status-dot idle"></span>Offline`;
     }
   } else {
     stopAllRealtimeListeners();
@@ -3158,21 +3048,7 @@ function renderChatList() {
     signBtn.textContent = "Sign In / Sign Up";
     signBtn.addEventListener("click", openAuthModal);
 
-    const demoGrpBtn = document.createElement("button");
-    demoGrpBtn.type = "button";
-    demoGrpBtn.className = "btn btn-secondary";
-    demoGrpBtn.style.cssText = "width:100%;margin-top:8px;justify-content:center;border-style:dashed;";
-    demoGrpBtn.textContent = "🧪 Open Demo Group (4 members · 100 msgs)";
-    demoGrpBtn.addEventListener("click", async () => {
-      demoGrpBtn.disabled = true;
-      if (window.NiribiliGroups && typeof window.NiribiliGroups.launchInstantDemoGroup === "function") {
-        await window.NiribiliGroups.launchInstantDemoGroup();
-      }
-      demoGrpBtn.disabled = false;
-    });
-
     card.appendChild(signBtn);
-    card.appendChild(demoGrpBtn);
     els.chatList.appendChild(card);
     return;
   }
@@ -4603,19 +4479,7 @@ async function resolveUserForContactShare(rawHandle) {
     }
   }
 
-  // 4. Demo directory fallback
-  if (typeof DEMO_DIRECTORY !== "undefined" && DEMO_DIRECTORY[handle]) {
-    const d = DEMO_DIRECTORY[handle];
-    return {
-      uid: d.uid,
-      username: handle,
-      displayName: d.displayName || handle,
-      photoURL: d.photoURL || "",
-      bio: d.bio || ""
-    };
-  }
-
-  // 5. Live Firebase lookup
+  // 4. Live Firebase lookup
   if (state.mode === "firebase" && state.firebase) {
     try {
       const { rtdb, ref, get } = state.firebase;
@@ -5579,7 +5443,7 @@ async function updateDbStats(includeByteEstimate = false) {
   els.statChats.textContent = String(chatCount);
   els.statMsgs.textContent = String(msgCount);
   els.statMode.textContent =
-    state.mode === "firebase" ? "Firebase RTDB" : state.mode === "demo" ? "Local Preview" : "Guest";
+    state.mode === "firebase" ? "Firebase RTDB" : "Guest";
 
   const storageSub = $("settings-storage-sub");
   if (storageSub) {
@@ -5718,7 +5582,6 @@ document.querySelectorAll("[data-emoji-pack]").forEach((btn) => {
 setActiveEmojiPack(activeEmojiPack);
 els.btnOpenAuth.addEventListener("click", openAuthModal);
 els.btnEmptySignin.addEventListener("click", openAuthModal);
-if (els.btnEmptyDemo) els.btnEmptyDemo.addEventListener("click", startDemoMode);
 
 els.btnCloseAuth.addEventListener("click", closeAuthModal);
 els.authModal.addEventListener("click", (e) => {
@@ -5731,7 +5594,6 @@ els.usernameModal.addEventListener("click", (e) => {
 });
 
 els.btnGoogleSignin.addEventListener("click", handleGoogleSignIn);
-if (els.btnDemoMode) els.btnDemoMode.addEventListener("click", startDemoMode);
 
 // Send seen receipts & auto-sync inbox/requests when user returns or reconnects
 let _lastWakeSyncAt = 0;
@@ -6895,8 +6757,6 @@ window.addEventListener("popstate", () => {
   }
 });
 
-els.btnSimulateIncoming.addEventListener("click", simulateIncomingReply);
-
 initInChatBackgroundAlertSystem({
   $,
   closeSettingsModal,
@@ -7091,7 +6951,6 @@ els.composerForm.addEventListener("submit", async (e) => {
 
 const { hideComposerSuggestPopup } = initComposerSuggestPopup({
   $,
-  DEMO_DIRECTORY,
   SAVED_CHAT_UID,
   els,
   state
@@ -7570,6 +7429,8 @@ async function boot() {
     if (sp) sp.classList.add("hidden-splash");
   };
 
+  await purgeDemoDataFromLocalDB();
+
   if (fbReady && state.firebase) {
     let initialAuthResolved = false;
     const splashFallback = setTimeout(async () => {
@@ -7604,11 +7465,9 @@ async function boot() {
         if (typeof window.unsubscribeMyMediaPermission === "function") {
           window.unsubscribeMyMediaPermission();
         }
-        if (state.mode !== "demo") {
-          state.mode = "guest";
-          state.user = null;
-          await syncShellState();
-        }
+        state.mode = "guest";
+        state.user = null;
+        await syncShellState();
       }
       if (!initialAuthResolved) {
         initialAuthResolved = true;

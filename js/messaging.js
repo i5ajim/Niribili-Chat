@@ -1134,22 +1134,7 @@ export function initNiribiliMessaging(deps) {
         await persistPromise;
         await db.messages.where("clientMsgId").equals(clientMsgId).modify({ status: "sent" });
         if (state.activeChatUid === receiverUid) patchMessageStatusInDom(clientMsgId, "sent");
-        flashPostOfficeBadge("Sent ✓");
-
-        if (isGrp && window.NiribiliGroups && typeof window.NiribiliGroups.simulateDemoGroupReceipts === "function") {
-          window.NiribiliGroups.simulateDemoGroupReceipts(receiverUid, clientMsgId);
-        } else {
-          setTimeout(async () => {
-            await db.messages.where("clientMsgId").equals(clientMsgId).modify({ status: "delivered" });
-            if (state.activeChatUid === receiverUid) patchMessageStatusInDom(clientMsgId, "delivered");
-          }, 500);
-
-          setTimeout(async () => {
-            await db.messages.where("clientMsgId").equals(clientMsgId).modify({ status: "seen" });
-            if (state.activeChatUid === receiverUid) patchMessageStatusInDom(clientMsgId, "seen");
-            flashPostOfficeBadge("Seen ✓✓");
-          }, 1250);
-        }
+        flashPostOfficeBadge("Saved locally");
       }
     }
 

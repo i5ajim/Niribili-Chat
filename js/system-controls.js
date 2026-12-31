@@ -26,7 +26,6 @@ export function initInChatBackgroundAlertSystem(deps) {
       const previewEl = $("nb-inchat-banner-preview");
       const closeBtn = $("nb-inchat-banner-close");
       const backBadgeEl = $("back-unread-badge");
-      const demoBgBtn = $("btn-test-bg-notif");
       const settingsTestBtn = $("btn-settings-test-bg-alert");
 
       let _bannerTimer = null;
@@ -35,7 +34,6 @@ export function initInChatBackgroundAlertSystem(deps) {
       let _touchStartY = 0;
       let _touchDeltaY = 0;
       let _isDraggingBanner = false;
-      let _demoBgCycle = 0;
 
       function hideBanner(immediate = false) {
         if (_bannerTimer) {
@@ -213,95 +211,6 @@ export function initInChatBackgroundAlertSystem(deps) {
         });
       }
 
-      // Built-in Demo Mode 1-tap Background Message Simulator
-      const DEMO_BG_SAMPLES = [
-        { text: "এই শোনো, ফ্রি আছো নাকি একটু? 👀", isGroup: false },
-        { text: "ভাই আজকের ক্লাস নোটটা দিও তো একটু!", isGroup: true, senderName: "Rafi" },
-        { text: "কই হারাইলি? মেসেজ দেখস না কেন 😂", isGroup: false },
-        { text: "সন্ধ্যায় চা খাইতে বের হবি নাকি সবাই মিলে? ☕", isGroup: true, senderName: "Maya" }
-      ];
-
-      async function simulateBackgroundIncomingMessage() {
-        if (state.mode !== "demo") return;
-        const activeUid = state.activeChatUid;
-        const allContacts = await db.contacts.toArray();
-        const others = allContacts.filter((c) =>
-          c && c.uid !== activeUid && !c.isSavedMessages && !c.archived && !c.blocked &&
-          (!c.requestStatus || c.requestStatus === "accepted")
-        );
-
-        const sample = DEMO_BG_SAMPLES[_demoBgCycle % DEMO_BG_SAMPLES.length];
-        _demoBgCycle++;
-
-        let target = null;
-        if (sample.isGroup) {
-          target = others.find((c) => c.isGroup);
-        } else {
-          target = others.find((c) => !c.isGroup);
-        }
-        if (!target) target = others[0] || null;
-
-        // If no other contact exists yet in demo mode, create a clean demo friend on the fly
-        if (!target) {
-          target = {
-            uid: "demo_maya",
-            username: "maya",
-            displayName: "Maya Rahman",
-            photoURL: "",
-            lastMessage: "",
-            lastMessageAt: Date.now(),
-            unreadCount: 0,
-            requestStatus: "accepted"
-          };
-          await db.contacts.put(target);
-        }
-
-        const ts = Date.now();
-        const isGrp = Boolean(target.isGroup);
-        const senderLabel = isGrp ? (sample.senderName || "Member") : (target.displayName || target.username || "Friend");
-        const msgObj = {
-          clientMsgId: makeClientId(),
-          chatUid: target.uid,
-          senderUid: isGrp ? `demo_member_${_demoBgCycle}` : target.uid,
-          senderName: senderLabel,
-          senderUsername: isGrp ? senderLabel.toLowerCase() : (target.username || "friend"),
-          text: sample.text,
-          timestamp: ts,
-          status: "delivered",
-          reactions: {},
-          replyTo: null,
-          forwarded: false
-        };
-
-        await db.messages.add(msgObj);
-        const listPreview = isGrp ? `${senderLabel}: ${sample.text}` : sample.text;
-        await db.contacts.update(target.uid, {
-          lastMessage: listPreview,
-          lastMessageAt: ts,
-          unreadCount: (target.unreadCount || 0) + 1,
-          lastMsgFromMe: false,
-          lastOutStatus: ""
-        });
-
-        await refreshContacts();
-        playNotificationPing();
-        showBanner({
-          chatUid: target.uid,
-          title: target.displayName || target.username || "Friend",
-          subtitle: isGrp ? senderLabel : "",
-          text: sample.text,
-          photoURL: target.photoURL || "",
-          isGroup: isGrp
-        });
-        updateBackBadge();
-      }
-
-      if (demoBgBtn) {
-        demoBgBtn.addEventListener("click", () => {
-          simulateBackgroundIncomingMessage().catch(() => {});
-        });
-      }
-
       // Live/Settings preview button (no DB write, safe on real Firebase accounts too!)
       if (settingsTestBtn) {
         settingsTestBtn.addEventListener("click", () => {
@@ -311,7 +220,7 @@ export function initInChatBackgroundAlertSystem(deps) {
           playNotificationPing();
           showBanner({
             chatUid: realOther ? realOther.uid : "",
-            title: realOther ? (realOther.displayName || realOther.username || "Friend") : "Maya Rahman",
+            title: realOther ? (realOther.displayName || realOther.username || "Friend") : "Niribili",
             subtitle: realOther && realOther.isGroup ? "Member" : "",
             text: "এভাবেই অন্য চ্যাট থেকে মেসেজ আসলে উপরে নোটিফিকেশন দেখাবে! Tap to open ✨",
             photoURL: realOther ? (realOther.photoURL || "") : "",
@@ -324,7 +233,6 @@ export function initInChatBackgroundAlertSystem(deps) {
       window.showInChatIncomingBanner = showBanner;
       window.hideInChatIncomingBanner = hideBanner;
       window.updateBackUnreadBadge = updateBackBadge;
-      window.simulateBackgroundIncomingMessage = simulateBackgroundIncomingMessage;
     })();
 
 }
@@ -507,7 +415,6 @@ export function initBatterySaverMode(deps) {
 export function initComposerSuggestPopup(deps) {
   const {
     $,
-    DEMO_DIRECTORY,
     SAVED_CHAT_UID,
     els,
     state
@@ -642,9 +549,6 @@ export function initComposerSuggestPopup(deps) {
             c.groupMembers.forEach((m) => addCandidate(m, ""));
           }
         });
-        if (typeof DEMO_DIRECTORY !== "undefined") {
-          Object.values(DEMO_DIRECTORY).forEach((d) => addCandidate(d, ""));
-        }
         if (state.user && state.user.username) {
           addCandidate(state.user, "You");
         }
