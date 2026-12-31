@@ -101,7 +101,6 @@ export function initNiribiliVoiceCalling(deps) {
       const localVideoEl = $("nb-call-local-video");
       const localPausedAvatarEl = $("nb-call-local-paused-avatar");
       const pipResizeHandle = $("nb-call-pip-resize");
-      const pipSizeTag = $("nb-call-pip-size-tag");
       const btnFlipCam = $("btn-call-flip-cam");
       const flipCamLabel = $("nb-call-flip-label");
       const btnCallQuality = $("btn-call-quality");
@@ -2330,41 +2329,167 @@ export function initNiribiliVoiceCalling(deps) {
         }
       }
 
-      // ---- Mutual-Consent Local-Only HD Call Recording (Audio + Video · Zero DB / Zero Bandwidth) ----
+      // ---- Mutual-Consent Local-Only HD Call Recording (True MP3 Audio + Universal FastStart MP4 Video · Zero DB / Zero Bandwidth) ----
       let recVideoTimer = 0;
       let recRafId = 0;
       let recCanvasStream = null;
+      let recAudioProcNode = null;
+      let recAudioSilentGain = null;
+      let recMp3Active = false;
+      let recMp3Encoder = null;
+      let recMp3Chunks = [];
+      let recMp4Active = false;
+      let recMp4Muxer = null;
+      let recMp4Target = null;
+      let recMp4VideoEncoder = null;
+      let recMp4AudioEncoder = null;
+      let recMp4StopInFlight = false;
+      let recMp4StartTsSnapshot = 0;
+      let recLameLoadPromise = null;
+      let recMp4MuxerModPromise = null;
+
+      function ensureLameJsLoaded() {
+        if (typeof window.lamejs !== "undefined" && typeof window.lamejs.Mp3Encoder === "function") {
+          return Promise.resolve(window.lamejs);
+        }
+        if (recLameLoadPromise) return recLameLoadPromise;
+        recLameLoadPromise = new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = "/js/vendor/lame.min.js";
+          s.async = true;
+          s.onload = () => {
+            if (typeof window.lamejs !== "undefined" && typeof window.lamejs.Mp3Encoder === "function") {
+              resolve(window.lamejs);
+            } else {
+              recLameLoadPromise = null;
+              reject(new Error("lamejs failed to initialize"));
+            }
+          };
+          s.onerror = () => {
+            recLameLoadPromise = null;
+            reject(new Error("Failed to load lame.min.js"));
+          };
+          document.head.appendChild(s);
+        });
+        return recLameLoadPromise;
+      }
+
+      function ensureMp4MuxerLoaded() {
+        if (!recMp4MuxerModPromise) {
+          recMp4MuxerModPromise = import("/js/vendor/mp4-muxer.mjs").catch((err) => {
+            recMp4MuxerModPromise = null;
+            throw err;
+          });
+        }
+        return recMp4MuxerModPromise;
+      }
+
+      async function pickWebCodecsH264Config(width, height, bitrate, framerate) {
+        if (typeof VideoEncoder !== "function" || typeof VideoEncoder.isConfigSupported !== "function") return null;
+        const codecs = ["avc1.4d002a", "avc1.42001f", "avc1.640028", "avc1.42E01E"];
+        for (const codec of codecs) {
+          const cfg = {
+            codec,
+            width,
+            height,
+            bitrate,
+            framerate,
+            avc: { format: "avc" },
+            latencyMode: "quality"
+          };
+          try {
+            const res = await VideoEncoder.isConfigSupported(cfg);
+            if (res && res.supported) return cfg;
+          } catch {}
+          // Retry without latencyMode for stricter browsers
+          const cfgBasic = { codec, width, height, bitrate, framerate, avc: { format: "avc" } };
+          try {
+            const res2 = await VideoEncoder.isConfigSupported(cfgBasic);
+            if (res2 && res2.supported) return cfgBasic;
+          } catch {}
+        }
+        return null;
+      }
+
+      async function pickWebCodecsAacConfig(sampleRate, numberOfChannels) {
+        if (typeof AudioEncoder !== "function" || typeof AudioEncoder.isConfigSupported !== "function") return null;
+        const candidates = [
+          { codec: "mp4a.40.2", sampleRate, numberOfChannels, bitrate: 192000 },
+          { codec: "mp4a.40.2", sampleRate, numberOfChannels, bitrate: 128000 },
+          { codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels, bitrate: 128000 }
+        ];
+        for (const cfg of candidates) {
+          try {
+            const res = await AudioEncoder.isConfigSupported(cfg);
+            if (res && res.supported) return cfg;
+          } catch {}
+        }
+        return null;
+      }
 
       function pickRecMime(isVideoRec = false) {
         const list = isVideoRec
           ? [
-              "video/mp4;codecs=avc1.640028,mp4a.40.2",
               "video/mp4;codecs=avc1.4D401F,mp4a.40.2",
-              "video/webm;codecs=vp9,opus",
-              "video/webm;codecs=h264,opus",
               "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-              "video/mp4;codecs=avc1,mp4a",
-              "video/webm;codecs=vp8,opus",
+              "video/mp4;codecs=avc1.640028,mp4a.40.2",
               "video/mp4",
+              "video/webm;codecs=h264,opus",
+              "video/webm;codecs=vp9,opus",
+              "video/webm;codecs=vp8,opus",
               "video/webm"
             ]
-          : ["audio/webm;codecs=opus", "audio/mp4;codecs=mp4a.40.2", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+          : ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
         for (const m of list) {
           try { if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) return m; } catch {}
         }
         return "";
       }
 
-      function saveRecordedBlobToPhone(blob, mime, isVideoRec = false) {
+      function formatRecDurationTag(durationMs) {
+        const totalSec = Math.max(1, Math.round(Math.max(0, Number(durationMs) || 0) / 1000));
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        const p2 = (n) => String(n).padStart(2, "0");
+        if (h > 0) return `${h}h${p2(m)}m${p2(s)}s`;
+        if (m > 0) return `${m}m${p2(s)}s`;
+        return `${s}s`;
+      }
+
+      function formatRecStartTimeTag(startTs) {
+        const d = new Date(Number(startTs) || Date.now());
+        const p2 = (n) => String(n).padStart(2, "0");
+        const yyyy = d.getFullYear();
+        const mm = p2(d.getMonth() + 1);
+        const dd = p2(d.getDate());
+        let h24 = d.getHours();
+        const ampm = h24 >= 12 ? "PM" : "AM";
+        let h12 = h24 % 12;
+        if (h12 === 0) h12 = 12;
+        const min = p2(d.getMinutes());
+        return `${yyyy}-${mm}-${dd}_${p2(h12)}-${min}${ampm}`;
+      }
+
+      function buildCallRecordingFilename(ext, startTs, durationMs) {
+        // Always use the peer's real Profile Name (not nickname)
+        const rawName = (peerInfo && (peerInfo.displayName || peerInfo.username)) || "Call";
+        const safePeer = String(rawName)
+          .trim()
+          .replace(/[\\/:*?"<>|]+/g, "")
+          .replace(/\s+/g, "_")
+          .slice(0, 32) || "Call";
+        const timeTag = formatRecStartTimeTag(startTs);
+        const durTag = formatRecDurationTag(durationMs);
+        return `${safePeer}_${timeTag}_${durTag}.${ext}`;
+      }
+
+      function saveRecordedBlobToPhone(blob, mime, isVideoRec = false, startTs = Date.now(), durationMs = 0) {
         if (!blob || blob.size === 0) return;
         const ext = isVideoRec
           ? (mime && mime.includes("mp4") ? "mp4" : "webm")
-          : (mime && mime.includes("mp4") ? "m4a" : (mime && mime.includes("ogg") ? "ogg" : "webm"));
-        const safePeer = String((peerInfo && (peerInfo.displayName || peerInfo.username)) || "Room")
-          .replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 24);
-        const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 16);
-        const prefix = isVideoRec ? "Niribili_VideoCall_HD" : "Niribili_Call";
-        const filename = `${prefix}_${safePeer}_${stamp}.${ext}`;
+          : (mime && (mime.includes("mpeg") || mime.includes("mp3")) ? "mp3" : (mime && mime.includes("mp4") ? "m4a" : "webm"));
+        const filename = buildCallRecordingFilename(ext, startTs, durationMs);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -2374,11 +2499,11 @@ export function initNiribiliVoiceCalling(deps) {
         setTimeout(() => {
           try { document.body.removeChild(a); } catch {}
           try { URL.revokeObjectURL(url); } catch {}
-        }, 1400);
+        }, 2000);
         const sizeLabel = blob.size >= 1024 * 1024
           ? `${(blob.size / (1024 * 1024)).toFixed(1)} MB`
           : `${Math.max(1, Math.round(blob.size / 1024))} KB`;
-        showToast(`${isVideoRec ? "HD Video" : "Call"} recording saved (${sizeLabel} · Local Only)`);
+        showToast(`${isVideoRec ? "HD MP4 Video" : "MP3 Audio"} saved (${sizeLabel} · ${filename})`);
       }
 
       function drawCoverVideo(ctx, vidEl, x, y, w, h, mirror = false) {
@@ -2502,7 +2627,11 @@ export function initNiribiliVoiceCalling(deps) {
       function syncRecPauseUi() {
         if (recBadge) recBadge.classList.toggle("is-paused", recPaused);
         if (btnRecPause) {
-          const canPause = isRecActive && Boolean(recMediaRecorder) && typeof recMediaRecorder.pause === "function";
+          const canPause = isRecActive && (
+            recMp3Active ||
+            recMp4Active ||
+            (Boolean(recMediaRecorder) && typeof recMediaRecorder.pause === "function")
+          );
           btnRecPause.classList.toggle("hidden", !canPause);
           btnRecPause.title = recPaused ? "Resume recording" : "Pause recording";
           btnRecPause.innerHTML = recPaused
@@ -2511,7 +2640,29 @@ export function initNiribiliVoiceCalling(deps) {
         }
       }
 
-      function startLocalRecordingSession(asInitiator, audioOnlyOverride = false) {
+      function float32ToInt16(floatArr) {
+        const len = floatArr.length;
+        const out = new Int16Array(len);
+        for (let i = 0; i < len; i++) {
+          const s = Math.max(-1, Math.min(1, floatArr[i]));
+          out[i] = s < 0 ? (s * 0x8000) | 0 : (s * 0x7fff) | 0;
+        }
+        return out;
+      }
+
+      function cleanupRecAudioNodes() {
+        if (recAudioProcNode) {
+          try { recAudioProcNode.onaudioprocess = null; } catch {}
+          try { recAudioProcNode.disconnect(); } catch {}
+          recAudioProcNode = null;
+        }
+        if (recAudioSilentGain) {
+          try { recAudioSilentGain.disconnect(); } catch {}
+          recAudioSilentGain = null;
+        }
+      }
+
+      async function startLocalRecordingSession(asInitiator, audioOnlyOverride = false) {
         if (isRecActive) return;
         isRecActive = true;
         isRecWaiting = false;
@@ -2521,13 +2672,14 @@ export function initNiribiliVoiceCalling(deps) {
         recTotalBytes = 0;
         recRamWarned = false;
         recStartTs = Date.now();
+        recMp4StartTsSnapshot = recStartTs;
         const recordWithVideo = (callMode === "video") && !audioOnlyOverride;
-        recTimerEl.textContent = recordWithVideo ? "REC HD 0:00" : "AUD 0:00";
+        recTimerEl.textContent = recordWithVideo ? "MP4 HD 0:00" : "MP3 0:00";
         if (recTimerInt) clearInterval(recTimerInt);
         recTimerInt = setInterval(() => {
           if (!isRecActive) return;
           const activeMs = (recPaused && recPausedAt > 0 ? recPausedAt : Date.now()) - recStartTs - recPausedAccumMs;
-          const prefix = recPaused ? "PAUSED" : (recordWithVideo ? "REC HD" : "AUD");
+          const prefix = recPaused ? "PAUSED" : (recordWithVideo ? "MP4 HD" : "MP3");
           const sz = recTotalBytes > 0 ? ` · ${fmtRecSize(recTotalBytes)}` : "";
           recTimerEl.textContent = `${prefix} ${fmtSec(activeMs / 1000)}${sz}`;
         }, 1000);
@@ -2537,7 +2689,12 @@ export function initNiribiliVoiceCalling(deps) {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) throw new Error("No AudioContext");
             recAudioCtx = new AC();
-            if (recAudioCtx.state === "suspended") recAudioCtx.resume().catch(() => {});
+            if (recAudioCtx.state === "suspended") await recAudioCtx.resume().catch(() => {});
+            if (!isRecActive) {
+              try { recAudioCtx.close(); } catch {}
+              recAudioCtx = null;
+              return;
+            }
             const dest = recAudioCtx.createMediaStreamDestination();
             // Warm studio recording chain: 80Hz sub-rumble filter + gentle mastering compressor
             const mixHpf = recAudioCtx.createBiquadFilter();
@@ -2576,9 +2733,74 @@ export function initNiribiliVoiceCalling(deps) {
               }
             }
 
-            let streamToRecord = dest.stream;
             const lowRam = isLowRamDeviceCached;
-            let nativeRecBps = lowRam ? 1600000 : 4200000;
+            const warnLimit = lowRam ? 95 * 1024 * 1024 : 220 * 1024 * 1024;
+            const trackRecBytes = (delta) => {
+              recTotalBytes += delta;
+              if (!recRamWarned && recTotalBytes >= warnLimit) {
+                recRamWarned = true;
+                showToast("Recording size is getting large — stop soon to save safely on this device.");
+              }
+            };
+
+            // =================================================================
+            // PATH A: AUDIO CALL RECORDING -> REAL 192 KBPS STUDIO MP3 (.mp3)
+            // =================================================================
+            if (!recordWithVideo) {
+              let startedMp3 = false;
+              try {
+                const lame = await ensureLameJsLoaded();
+                if (!isRecActive) return;
+                const sampleRate = Math.round(recAudioCtx.sampleRate || 48000);
+                recMp3Encoder = new lame.Mp3Encoder(2, sampleRate, 192);
+                recMp3Chunks = [];
+                recMp3Active = true;
+
+                const proc = recAudioCtx.createScriptProcessor(4096, 2, 2);
+                const silentGain = recAudioCtx.createGain();
+                silentGain.gain.value = 0;
+                proc.onaudioprocess = (e) => {
+                  if (!isRecActive || !recMp3Active || recPaused || !recMp3Encoder) return;
+                  try {
+                    const leftF32 = e.inputBuffer.getChannelData(0);
+                    const rightF32 = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : leftF32;
+                    const left16 = float32ToInt16(leftF32);
+                    const right16 = float32ToInt16(rightF32);
+                    const mp3Buf = recMp3Encoder.encodeBuffer(left16, right16);
+                    if (mp3Buf && mp3Buf.length > 0) {
+                      const copy = new Uint8Array(mp3Buf);
+                      recMp3Chunks.push(copy);
+                      trackRecBytes(copy.byteLength);
+                    }
+                  } catch {}
+                };
+                mixComp.connect(proc);
+                proc.connect(silentGain);
+                silentGain.connect(recAudioCtx.destination);
+                recAudioProcNode = proc;
+                recAudioSilentGain = silentGain;
+                startedMp3 = true;
+              } catch (mp3Err) {
+                console.warn("MP3 encoder init fallback:", mp3Err);
+                recMp3Active = false;
+                recMp3Encoder = null;
+                recMp3Chunks = [];
+                cleanupRecAudioNodes();
+              }
+
+              if (startedMp3) {
+                syncCallUi();
+                syncRecPauseUi();
+                showToast("Studio MP3 recording started (192 kbps · local only).");
+                return;
+              }
+            }
+
+            // =================================================================
+            // PATH B: VIDEO CALL RECORDING -> CANVAS + UNIVERSAL FASTSTART MP4
+            // =================================================================
+            let streamToRecord = dest.stream;
+            let nativeRecBps = lowRam ? 2200000 : 5000000;
             if (recordWithVideo) {
               const isMinStart = miniPill && !miniPill.classList.contains("hidden");
               const stageRemStart = (!isGroupCall && isVideoSwapped) ? localVideoEl : remoteVideoEl;
@@ -2606,8 +2828,8 @@ export function initNiribiliVoiceCalling(deps) {
               }
               const pxCount = cw * ch;
               nativeRecBps = lowRam
-                ? (pxCount >= 450000 ? 1850000 : 1450000)
-                : (pxCount >= 800000 ? 4500000 : 3200000);
+                ? (pxCount >= 450000 ? 2200000 : 1700000)
+                : (pxCount >= 800000 ? 5200000 : 3800000);
 
               const canvas = document.createElement("canvas");
               canvas.width = cw;
@@ -2617,7 +2839,7 @@ export function initNiribiliVoiceCalling(deps) {
                 ctx.imageSmoothingEnabled = true;
                 try { ctx.imageSmoothingQuality = "high"; } catch {}
               }
-              const peerLabelForRec = (peerInfo && (peerInfo.nickname || peerInfo.displayName || peerInfo.username)) || "Friend";
+              const peerLabelForRec = (peerInfo && (peerInfo.displayName || peerInfo.username)) || "Friend";
               let recAvatarImg = null;
               if (peerInfo && peerInfo.photoURL) {
                 try {
@@ -2711,7 +2933,153 @@ export function initNiribiliVoiceCalling(deps) {
                   ctx.stroke();
                 }
               };
-              // Silky-smooth rAF-paced frame capture (steady 30fps / 24fps without setTimeout jitter!)
+
+              // Try Universal FastStart MP4 via WebCodecs (H.264 + AAC) + mp4-muxer
+              let startedUniversalMp4 = false;
+              if (typeof VideoEncoder === "function" && typeof AudioEncoder === "function" && typeof VideoFrame === "function" && typeof AudioData === "function") {
+                try {
+                  const [muxerMod, h264Cfg, aacCfg] = await Promise.all([
+                    ensureMp4MuxerLoaded(),
+                    pickWebCodecsH264Config(cw, ch, nativeRecBps, recFps),
+                    pickWebCodecsAacConfig(Math.round(recAudioCtx.sampleRate || 48000), 2)
+                  ]);
+                  if (!isRecActive) return;
+                  if (muxerMod && muxerMod.Muxer && muxerMod.ArrayBufferTarget && h264Cfg && aacCfg) {
+                    const target = new muxerMod.ArrayBufferTarget();
+                    const muxer = new muxerMod.Muxer({
+                      target,
+                      video: { codec: "avc", width: cw, height: ch },
+                      audio: { codec: "aac", numberOfChannels: aacCfg.numberOfChannels, sampleRate: aacCfg.sampleRate },
+                      fastStart: "in-memory",
+                      firstTimestampBehavior: "offset"
+                    });
+
+                    const vEnc = new VideoEncoder({
+                      output: (chunk, meta) => {
+                        try {
+                          muxer.addVideoChunk(chunk, meta);
+                          trackRecBytes(chunk.byteLength || 0);
+                        } catch {}
+                      },
+                      error: (e) => console.warn("VideoEncoder error:", e)
+                    });
+                    vEnc.configure(h264Cfg);
+
+                    const aEnc = new AudioEncoder({
+                      output: (chunk, meta) => {
+                        try {
+                          muxer.addAudioChunk(chunk, meta);
+                          trackRecBytes(chunk.byteLength || 0);
+                        } catch {}
+                      },
+                      error: (e) => console.warn("AudioEncoder error:", e)
+                    });
+                    aEnc.configure(aacCfg);
+
+                    recMp4Muxer = muxer;
+                    recMp4Target = target;
+                    recMp4VideoEncoder = vEnc;
+                    recMp4AudioEncoder = aEnc;
+                    recMp4Active = true;
+
+                    // Synchronized PCM -> AAC audio capture
+                    let audioSamplesEncoded = 0;
+                    const ctxSr = Math.round(recAudioCtx.sampleRate || 48000);
+                    const proc = recAudioCtx.createScriptProcessor(2048, 2, 2);
+                    const silentGain = recAudioCtx.createGain();
+                    silentGain.gain.value = 0;
+                    proc.onaudioprocess = (e) => {
+                      if (!isRecActive || !recMp4Active || recPaused || !recMp4AudioEncoder || recMp4AudioEncoder.state !== "configured") return;
+                      try {
+                        const ch0 = e.inputBuffer.getChannelData(0);
+                        const ch1 = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : ch0;
+                        const numFrames = ch0.length;
+                        const planar = new Float32Array(numFrames * 2);
+                        planar.set(ch0, 0);
+                        planar.set(ch1, numFrames);
+                        const tsUs = Math.round((audioSamplesEncoded / ctxSr) * 1000000);
+                        const ad = new AudioData({
+                          format: "f32-planar",
+                          sampleRate: ctxSr,
+                          numberOfFrames: numFrames,
+                          numberOfChannels: 2,
+                          timestamp: tsUs,
+                          data: planar
+                        });
+                        recMp4AudioEncoder.encode(ad);
+                        ad.close();
+                        audioSamplesEncoded += numFrames;
+                      } catch {}
+                    };
+                    mixComp.connect(proc);
+                    proc.connect(silentGain);
+                    silentGain.connect(recAudioCtx.destination);
+                    recAudioProcNode = proc;
+                    recAudioSilentGain = silentGain;
+
+                    // Monotonic constant-cadence H.264 frame capture (keyframe every 2 seconds)
+                    let videoFrameIdx = 0;
+                    const frameDurUs = Math.round(1000000 / recFps);
+                    const keyEvery = recFps * 2;
+                    let lastEncodePerf = 0;
+
+                    const encodeOneCanvasFrame = () => {
+                      if (!isRecActive || !recMp4Active || recPaused || !recMp4VideoEncoder || recMp4VideoEncoder.state !== "configured") return;
+                      if (recMp4VideoEncoder.encodeQueueSize >= 6) return;
+                      try {
+                        drawFrame();
+                        const tsUs = Math.round(videoFrameIdx * (1000000 / recFps));
+                        const vf = new VideoFrame(canvas, { timestamp: tsUs, duration: frameDurUs });
+                        recMp4VideoEncoder.encode(vf, { keyFrame: (videoFrameIdx % keyEvery) === 0 });
+                        vf.close();
+                        videoFrameIdx += 1;
+                      } catch {}
+                    };
+
+                    const tickMp4Raf = (nowTs) => {
+                      if (!isRecActive || !recMp4Active) { recRafId = 0; return; }
+                      if (!recPaused && !document.hidden && (nowTs - lastEncodePerf) >= (recFrameGapMs - 2)) {
+                        lastEncodePerf = nowTs;
+                        encodeOneCanvasFrame();
+                      }
+                      recRafId = requestAnimationFrame(tickMp4Raf);
+                    };
+                    encodeOneCanvasFrame();
+                    lastEncodePerf = performance.now();
+                    recRafId = requestAnimationFrame(tickMp4Raf);
+                    // Background heartbeat so frames keep encoding if screen dims or tab hides briefly
+                    recVideoTimer = setInterval(() => {
+                      if (!isRecActive || !recMp4Active || recPaused) return;
+                      const nowP = performance.now();
+                      if (document.hidden || (nowP - lastEncodePerf) >= (recFrameGapMs * 1.4)) {
+                        lastEncodePerf = nowP;
+                        encodeOneCanvasFrame();
+                      }
+                    }, Math.round(recFrameGapMs));
+
+                    startedUniversalMp4 = true;
+                  }
+                } catch (mp4Err) {
+                  console.warn("WebCodecs MP4 init fallback to MediaRecorder:", mp4Err);
+                  recMp4Active = false;
+                  try { if (recMp4VideoEncoder) recMp4VideoEncoder.close(); } catch {}
+                  try { if (recMp4AudioEncoder) recMp4AudioEncoder.close(); } catch {}
+                  recMp4VideoEncoder = null;
+                  recMp4AudioEncoder = null;
+                  recMp4Muxer = null;
+                  recMp4Target = null;
+                  cleanupRecAudioNodes();
+                }
+              }
+
+              if (startedUniversalMp4) {
+                syncCallUi();
+                syncRecPauseUi();
+                showToast("HD MP4 recording started (Universal H.264 + AAC · local only).");
+                return;
+              }
+
+              // Fallback: MediaRecorder (single continuous file without 1s timeslice fragmentation)
               let lastDrawTs = 0;
               const tickRecRaf = (nowTs) => {
                 if (!isRecActive) { recRafId = 0; return; }
@@ -2728,11 +3096,12 @@ export function initNiribiliVoiceCalling(deps) {
               streamToRecord = new MediaStream(tracks);
             }
 
+            // Fallback MediaRecorder path (only if lamejs or WebCodecs unavailable)
             recChunks = [];
-            recMime = pickRecMime(recordWithVideo) || (recordWithVideo ? "video/webm" : "audio/webm");
+            recMime = pickRecMime(recordWithVideo) || (recordWithVideo ? "video/mp4" : "audio/webm");
             const bitrateOnlyOpts = recordWithVideo
-              ? { videoBitsPerSecond: nativeRecBps, audioBitsPerSecond: lowRam ? 96000 : 128000 }
-              : { audioBitsPerSecond: lowRam ? 64000 : 128000 };
+              ? { videoBitsPerSecond: nativeRecBps, audioBitsPerSecond: lowRam ? 128000 : 192000 }
+              : { audioBitsPerSecond: lowRam ? 128000 : 192000 };
             const opts = recMime ? { ...bitrateOnlyOpts, mimeType: recMime } : { ...bitrateOnlyOpts };
             try {
               recMediaRecorder = new MediaRecorder(streamToRecord, opts);
@@ -2742,18 +3111,13 @@ export function initNiribiliVoiceCalling(deps) {
               } catch {
                 recMediaRecorder = new MediaRecorder(streamToRecord);
               }
-              recMime = recMediaRecorder.mimeType || (recordWithVideo ? "video/webm" : "audio/webm");
+              recMime = recMediaRecorder.mimeType || (recordWithVideo ? "video/mp4" : "audio/webm");
             }
+            const fallbackStartTs = recStartTs;
             recMediaRecorder.ondataavailable = (ev) => {
               if (ev.data && ev.data.size > 0) {
                 recChunks.push(ev.data);
-                recTotalBytes += ev.data.size;
-                // Safety memory notice at 95 MB (200 MB on normal devices)
-                const warnLimit = lowRam ? 95 * 1024 * 1024 : 200 * 1024 * 1024;
-                if (!recRamWarned && recTotalBytes >= warnLimit) {
-                  recRamWarned = true;
-                  showToast("Recording size is getting large — stop soon to save safely on this device.");
-                }
+                trackRecBytes(ev.data.size);
               }
             };
             recMediaRecorder.onstop = () => {
@@ -2763,13 +3127,15 @@ export function initNiribiliVoiceCalling(deps) {
                 try { recCanvasStream.getTracks().forEach((t) => t.stop()); } catch {}
                 recCanvasStream = null;
               }
-              const blob = new Blob(recChunks, { type: recMime || (recordWithVideo ? "video/webm" : "audio/webm") });
+              const durMs = Math.max(1000, Date.now() - fallbackStartTs);
+              const blob = new Blob(recChunks, { type: recMime || (recordWithVideo ? "video/mp4" : "audio/webm") });
               recChunks = [];
               recTotalBytes = 0;
               if (recAudioCtx) { try { recAudioCtx.close(); } catch {} recAudioCtx = null; }
-              saveRecordedBlobToPhone(blob, recMime, recordWithVideo);
+              saveRecordedBlobToPhone(blob, recMime, recordWithVideo, fallbackStartTs, durMs);
             };
-            recMediaRecorder.start(1000);
+            // Start WITHOUT timeslice so container writes a single valid continuous file (no 3s fragment bug)
+            recMediaRecorder.start();
           } catch (err) {
             console.warn("Local call rec error:", err);
             showToast("Could not start local recording on this browser.");
@@ -2787,6 +3153,12 @@ export function initNiribiliVoiceCalling(deps) {
       function stopLocalRecordingSession(notifyPeer = false) {
         if (!isRecActive && !isRecWaiting) return;
         const wasActive = isRecActive;
+        const activeDurationMs = Math.max(
+          1000,
+          ((recPaused && recPausedAt > 0 ? recPausedAt : Date.now()) - (recStartTs || Date.now()) - recPausedAccumMs)
+        );
+        const startTsSnap = recStartTs || recMp4StartTsSnapshot || Date.now();
+
         isRecActive = false;
         isRecWaiting = false;
         recPaused = false;
@@ -2796,9 +3168,73 @@ export function initNiribiliVoiceCalling(deps) {
         if (recTimerInt) { clearInterval(recTimerInt); recTimerInt = 0; }
         if (recRafId) { cancelAnimationFrame(recRafId); recRafId = 0; }
         if (recVideoTimer) { clearTimeout(recVideoTimer); clearInterval(recVideoTimer); recVideoTimer = 0; }
-        if (recMediaRecorder && recMediaRecorder.state !== "inactive") {
+
+        // Finalize True MP3 Audio Recording
+        if (recMp3Active) {
+          recMp3Active = false;
+          cleanupRecAudioNodes();
+          try {
+            if (recMp3Encoder) {
+              const tail = recMp3Encoder.flush();
+              if (tail && tail.length > 0) recMp3Chunks.push(new Uint8Array(tail));
+            }
+            const mp3Blob = new Blob(recMp3Chunks, { type: "audio/mpeg" });
+            recMp3Chunks = [];
+            recMp3Encoder = null;
+            recTotalBytes = 0;
+            if (recAudioCtx) { try { recAudioCtx.close(); } catch {} recAudioCtx = null; }
+            saveRecordedBlobToPhone(mp3Blob, "audio/mpeg", false, startTsSnap, activeDurationMs);
+          } catch (e) {
+            console.warn("MP3 finalize error:", e);
+            recMp3Chunks = [];
+            recMp3Encoder = null;
+            if (recAudioCtx) { try { recAudioCtx.close(); } catch {} recAudioCtx = null; }
+          }
+        }
+        // Finalize Universal FastStart MP4 Video Recording
+        else if (recMp4Active && !recMp4StopInFlight) {
+          recMp4Active = false;
+          recMp4StopInFlight = true;
+          cleanupRecAudioNodes();
+          const vEnc = recMp4VideoEncoder;
+          const aEnc = recMp4AudioEncoder;
+          const muxer = recMp4Muxer;
+          const target = recMp4Target;
+          const ctxToClose = recAudioCtx;
+          recMp4VideoEncoder = null;
+          recMp4AudioEncoder = null;
+          recMp4Muxer = null;
+          recMp4Target = null;
+          recAudioCtx = null;
+          recTotalBytes = 0;
+
+          (async () => {
+            try {
+              const flushes = [];
+              if (vEnc && vEnc.state === "configured") flushes.push(vEnc.flush().catch(() => {}));
+              if (aEnc && aEnc.state === "configured") flushes.push(aEnc.flush().catch(() => {}));
+              await Promise.all(flushes);
+              try { if (vEnc && vEnc.state !== "closed") vEnc.close(); } catch {}
+              try { if (aEnc && aEnc.state !== "closed") aEnc.close(); } catch {}
+              if (muxer && target) {
+                muxer.finalize();
+                const mp4Blob = new Blob([target.buffer], { type: "video/mp4" });
+                saveRecordedBlobToPhone(mp4Blob, "video/mp4", true, startTsSnap, activeDurationMs);
+              }
+            } catch (e) {
+              console.warn("MP4 finalize error:", e);
+              showToast("Could not finalize MP4 video recording.");
+            } finally {
+              if (ctxToClose) { try { ctxToClose.close(); } catch {} }
+              recMp4StopInFlight = false;
+            }
+          })();
+        }
+        // Fallback MediaRecorder Stop
+        else if (recMediaRecorder && recMediaRecorder.state !== "inactive") {
           try { recMediaRecorder.stop(); } catch {}
         } else {
+          cleanupRecAudioNodes();
           if (recCanvasStream) {
             try { recCanvasStream.getTracks().forEach((t) => t.stop()); } catch {}
             recCanvasStream = null;
@@ -2809,6 +3245,7 @@ export function initNiribiliVoiceCalling(deps) {
           }
           recTotalBytes = 0;
         }
+
         recMediaRecorder = null;
         if (notifyPeer && wasActive && !isGroupCall && peerUid && activeRoomId) {
           sendCallSignal(peerUid, { type: "call_rec_stop", callId: activeRoomId });
@@ -4295,16 +4732,10 @@ export function initNiribiliVoiceCalling(deps) {
 
       // ---- Freely Draggable, Resizable & 1-Tap Swappable Video PiP ----
       if (localPipEl) {
-        let pipSizeTagTimer = 0;
         const getPipSizeBounds = () => {
           const minW = 74;
           const maxW = Math.max(132, Math.min(220, Math.round(window.innerWidth * 0.54)));
           return { minW, maxW };
-        };
-        const getPipPresetLabel = (w) => {
-          if (w <= 96) return { key: "S", name: "Small" };
-          if (w <= 136) return { key: "M", name: "Medium" };
-          return { key: "L", name: "Large" };
         };
         const getLocalPipBounds = () => {
           const w = localPipEl.offsetWidth || localPipWidth || 112;
@@ -4331,28 +4762,26 @@ export function initNiribiliVoiceCalling(deps) {
             try { localStorage.setItem(LOCAL_PIP_POS_KEY, JSON.stringify(localPipNormPos)); } catch {}
           }
         };
-        const applyLocalPipSize = (nextW, persist = false, flashTag = false) => {
+        const applyLocalPipSize = (nextW, persist = false) => {
           const { minW, maxW } = getPipSizeBounds();
           const cw = Math.round(Math.min(maxW, Math.max(minW, Number(nextW) || 112)));
           const ch = Math.round(cw * LOCAL_PIP_ASPECT);
           localPipWidth = cw;
           localPipEl.style.setProperty("--nb-pip-w", `${cw}px`);
           localPipEl.style.setProperty("--nb-pip-h", `${ch}px`);
-          // Scale paused circular avatar & pill badge proportionally so they NEVER squish or cramp at any size
-          const avPx = Math.round(Math.max(30, Math.min(82, cw * 0.44)));
-          const badgeFs = Math.round(Math.max(8, Math.min(12.5, cw * 0.082)) * 10) / 10;
-          const badgePx = Math.round(Math.max(5, Math.min(11, cw * 0.068)));
+          // Scale paused circular avatar & pill badge proportionally so they NEVER overlap the thin border at any size
+          const isCompact = cw <= 94;
+          localPipEl.classList.toggle("is-compact-pip", isCompact);
+          const avPx = Math.round(Math.max(28, Math.min(82, cw * 0.42)));
+          const badgeFs = Math.round(Math.max(7.2, Math.min(12, cw * (isCompact ? 0.095 : 0.08))) * 10) / 10;
+          const badgePx = Math.round(Math.max(4, Math.min(10, cw * 0.062)));
+          const badgeIco = Math.round(Math.max(8, Math.min(11, cw * 0.085)));
           localPipEl.style.setProperty("--nb-pip-av", `${avPx}px`);
           localPipEl.style.setProperty("--nb-pip-badge-fs", `${badgeFs}px`);
           localPipEl.style.setProperty("--nb-pip-badge-px", `${badgePx}px`);
+          localPipEl.style.setProperty("--nb-pip-badge-ico", `${badgeIco}px`);
+          localPipEl.style.setProperty("--nb-pip-badge-gap", isCompact ? "2px" : "4px");
           localPipEl.style.borderRadius = `${Math.max(14, Math.min(24, Math.round(cw * 0.175)))}px`;
-          const info = getPipPresetLabel(cw);
-          if (pipSizeTag) pipSizeTag.textContent = `${info.name}`;
-          if (flashTag) {
-            localPipEl.classList.add("show-size-tag");
-            clearTimeout(pipSizeTagTimer);
-            pipSizeTagTimer = setTimeout(() => localPipEl.classList.remove("show-size-tag"), 850);
-          }
           if (persist) {
             try { localStorage.setItem(LOCAL_PIP_SIZE_KEY, String(cw)); } catch {}
           }
@@ -5047,7 +5476,25 @@ export function initNiribiliVoiceCalling(deps) {
       if (btnRecPause) {
         btnRecPause.addEventListener("click", (e) => {
           e.stopPropagation();
-          if (!isRecActive || !recMediaRecorder) return;
+          if (!isRecActive) return;
+          if (recMp3Active || recMp4Active) {
+            if (!recPaused) {
+              recPaused = true;
+              recPausedAt = Date.now();
+              syncRecPauseUi();
+              showToast("Recording paused");
+            } else {
+              if (recPausedAt > 0) {
+                recPausedAccumMs += (Date.now() - recPausedAt);
+                recPausedAt = 0;
+              }
+              recPaused = false;
+              syncRecPauseUi();
+              showToast("Recording resumed");
+            }
+            return;
+          }
+          if (!recMediaRecorder) return;
           try {
             if (!recPaused && recMediaRecorder.state === "recording" && typeof recMediaRecorder.pause === "function") {
               recMediaRecorder.pause();

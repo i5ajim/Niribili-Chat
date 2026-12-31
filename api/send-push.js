@@ -32,13 +32,18 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true, sent: 0, expiredIds: [], errors: ["No subscriptions provided"] });
   }
 
+  const chatUid = String(body.chatUid || "").trim();
+  const isGroup = Boolean(body.isGroup || chatUid.startsWith("grp_") || String(body.tag || "").startsWith("grp-"));
   const payload = JSON.stringify({
     title: String(body.title || "Niribili Chat").slice(0, 80),
-    body: String(body.body || "New message").slice(0, 180),
-    chatUid: String(body.chatUid || ""),
-    tag: String(body.tag || "niribili-msg"),
+    body: String(body.body || "New message").slice(0, 220),
+    chatUid,
+    isGroup,
+    senderName: String(body.senderName || "").slice(0, 60),
+    timestamp: Number(body.timestamp) || Date.now(),
+    tag: String(body.tag || (chatUid ? (isGroup ? `grp-${chatUid}` : `chat-${chatUid}`) : "niribili-msg")),
     forceShow: Boolean(body.forceShow),
-    url: body.chatUid ? `/?chat=${encodeURIComponent(body.chatUid)}` : "/"
+    url: chatUid ? `/?chat=${encodeURIComponent(chatUid)}` : "/"
   });
 
   const expiredIds = [];

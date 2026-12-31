@@ -707,12 +707,18 @@ export function initNiribiliMessaging(deps) {
 
     function clearChatOsNotifications(chatUid) {
       if (!chatUid || !("serviceWorker" in navigator)) return;
+      const cid = String(chatUid).trim();
       navigator.serviceWorker.ready.then((reg) => {
         if (!reg || !reg.getNotifications) return;
-        const targetTag = `chat-${chatUid}`;
-        reg.getNotifications({ tag: targetTag }).then((list) => {
+        reg.getNotifications().then((list) => {
           list.forEach((n) => {
-            try { n.close(); } catch {}
+            try {
+              const nTag = String(n.tag || "");
+              const nChat = String((n.data && n.data.chatUid) || "");
+              if (nTag === `chat-${cid}` || nTag === `grp-${cid}` || nTag === `req-${cid}` || nChat === cid) {
+                n.close();
+              }
+            } catch {}
           });
         }).catch(() => {});
       }).catch(() => {});
@@ -893,16 +899,18 @@ export function initNiribiliMessaging(deps) {
         if (!isCurrentChat && !isMuted && !isMuteAllEnabled()) {
           playNotificationPing();
           if (state.activeChatUid && state.activeChatUid !== senderUid && typeof window.showInChatIncomingBanner === "function") {
-            const _bgText = msgRecord.imageUrl
+            const _rawBgText = msgRecord.imageUrl
               ? (msgRecord.imageCaption ? `📷 ${msgRecord.imageCaption}` : "📷 Photo")
               : (msgRecord.text || "");
+            const _bgText = existingContact.notifEncrypt ? "🔒 Encrypted message" : _rawBgText;
             window.showInChatIncomingBanner({
               chatUid: senderUid,
               title: envelope.senderName || existingContact.displayName || envelope.senderUsername || "New Message",
               subtitle: "",
               text: _bgText,
               photoURL: envelope.senderPhoto || existingContact.photoURL || "",
-              isGroup: false
+              isGroup: false,
+              timestamp
             });
           }
         }
@@ -1083,14 +1091,14 @@ export function initNiribiliMessaging(deps) {
             delete payload.replyTo;
             Object.assign(payload, enc);
           }
-          const safePushPreview = enc ? "🔒 New encrypted message" : outgoingPreview;
+          const pushPreviewText = outgoingPreview;
 
           if (window.NiribiliTurboNet && typeof window.NiribiliTurboNet.enqueueAndSend === "function") {
             const sentOk = await window.NiribiliTurboNet.enqueueAndSend({
               clientMsgId,
               receiverUid,
               payload,
-              previewText: safePushPreview,
+              previewText: pushPreviewText,
               timestamp
             });
             await persistPromise;
@@ -1101,7 +1109,7 @@ export function initNiribiliMessaging(deps) {
               }
               if (typeof triggerBackgroundPush === "function") {
                 const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-                Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, safePushPreview, `chat-${state.user.uid}`)).catch(() => {});
+                Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, pushPreviewText, `chat-${state.user.uid}`, state.user.uid, { timestamp })).catch(() => {});
               }
               if (typeof scheduleCloudAutoBackup === "function") scheduleCloudAutoBackup("auto");
             }
@@ -1110,7 +1118,7 @@ export function initNiribiliMessaging(deps) {
             await push(ref(rtdb, `inbox/${receiverUid}`), payload);
             if (typeof triggerBackgroundPush === "function") {
               const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-              Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, safePushPreview, `chat-${state.user.uid}`)).catch(() => {});
+              Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, pushPreviewText, `chat-${state.user.uid}`, state.user.uid, { timestamp })).catch(() => {});
             }
             await persistPromise;
             const upgraded = await upgradeMessageStatus(clientMsgId, "sent");
@@ -1193,10 +1201,15 @@ export function initNiribiliMessaging(deps) {
       if (nextEmoji && msg.senderUid && msg.senderUid !== state.user.uid && typeof triggerBackgroundPush === "function") {
         const isGrp = String(msg.chatUid || "").startsWith("grp_");
         const grpContact = isGrp ? state.contacts.find((c) => c && c.uid === msg.chatUid) : null;
-        const pushTitle = isGrp && grpContact ? `${grpContact.displayName || "Group"} · ${reactorName}` : reactorName;
+        const pushTitle = isGrp && grpContact ? (grpContact.displayName || "Group") : reactorName;
         const pushBody = formatReactionNotifBody(nextEmoji, msg);
         const pushTag = isGrp ? `grp-${msg.chatUid}` : `chat-${state.user.uid}`;
-        Promise.resolve(triggerBackgroundPush(msg.senderUid, pushTitle, pushBody, pushTag)).catch(() => {});
+        const explicitUid = isGrp ? msg.chatUid : state.user.uid;
+        Promise.resolve(triggerBackgroundPush(msg.senderUid, pushTitle, pushBody, pushTag, explicitUid, {
+          isGroup: isGrp,
+          senderName: isGrp ? reactorName : "",
+          timestamp: Date.now()
+        })).catch(() => {});
       }
     }
 

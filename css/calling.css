@@ -643,7 +643,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: clamp(5px, 7%, 11px);
+      gap: clamp(4px, 6%, 10px);
       padding: 8px 6px;
       color: #f1f5f9;
       opacity: 0;
@@ -651,6 +651,7 @@
       transition: opacity 0.2s ease;
       z-index: 2;
       box-sizing: border-box;
+      overflow: hidden;
     }
     .nb-call-local-pip.is-cam-paused .nb-call-local-paused {
       opacity: 1;
@@ -679,16 +680,18 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      max-width: calc(100% - 10px);
-      padding: 3px var(--nb-pip-badge-px, 8px);
+      gap: var(--nb-pip-badge-gap, 4px);
+      box-sizing: border-box;
+      max-width: calc(100% - 4px);
+      padding: 2.5px var(--nb-pip-badge-px, 7px);
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.88);
       border: 1px solid rgba(251, 191, 36, 0.52);
       color: #fde68a;
-      font-size: var(--nb-pip-badge-fs, 9.5px);
+      font-size: var(--nb-pip-badge-fs, 9px);
+      line-height: 1.15;
       font-weight: 800;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       text-transform: uppercase;
       white-space: nowrap;
       overflow: hidden;
@@ -696,7 +699,19 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
     }
     .nb-call-local-paused-badge svg {
+      width: var(--nb-pip-badge-ico, 10px);
+      height: var(--nb-pip-badge-ico, 10px);
       flex-shrink: 0;
+    }
+    .nb-call-local-pip.is-compact-pip .nb-call-local-paused {
+      padding: 6px 5px;
+      gap: 4px;
+    }
+    .nb-call-local-pip.is-compact-pip .nb-call-local-paused-badge {
+      letter-spacing: 0.015em;
+    }
+    .nb-call-local-pip.is-compact-pip .nb-call-local-paused-badge svg {
+      display: none;
     }
     .nb-call-pip-resize-handle {
       position: absolute;
@@ -721,30 +736,6 @@
     .nb-call-local-pip.is-resizing .nb-call-pip-resize-handle {
       color: #38bdf8;
       background: linear-gradient(135deg, transparent 32%, rgba(14, 165, 233, 0.45) 100%);
-    }
-    .nb-call-pip-size-tag {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%) scale(0.9);
-      padding: 4px 9px;
-      border-radius: 999px;
-      background: rgba(2, 6, 23, 0.86);
-      border: 1px solid rgba(56, 189, 248, 0.6);
-      color: #e0f2fe;
-      font-size: 10.5px;
-      font-weight: 800;
-      letter-spacing: 0.03em;
-      pointer-events: none;
-      opacity: 0;
-      z-index: 7;
-      transition: opacity 0.14s ease, transform 0.14s ease;
-      white-space: nowrap;
-    }
-    .nb-call-local-pip.is-resizing .nb-call-pip-size-tag,
-    .nb-call-local-pip.show-size-tag .nb-call-pip-size-tag {
-      opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
     }
     /* Completely Redesigned Zero-Lag Smooth Camera Switch Pill */
     .nb-call-flip-btn {
@@ -2378,7 +2369,10 @@
       transform: translateX(-50%);
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 4px;
+      box-sizing: border-box;
+      max-width: calc(100% - 16px);
       padding: 2.5px 8px;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.88);
@@ -2391,6 +2385,8 @@
       z-index: 4;
       pointer-events: none;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     }
     .nb-mini-vid-paused-pill.hidden { display: none !important; }

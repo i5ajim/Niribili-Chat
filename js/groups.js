@@ -211,7 +211,7 @@ export function initNiribiliGroupsV1(deps) {
           clientMsgId: msgId,
           text: safeText
         });
-        const pushTitle = `${grp.displayName || "Group"} · ${envelope.senderName}`;
+        const pushTitle = grp.displayName || "Group";
         const pushTag = `grp-${groupId}`;
         const useTurbo = Boolean(window.NiribiliTurboNet && typeof window.NiribiliTurboNet.enqueueAndSend === "function");
         let anyOk = false;
@@ -229,6 +229,9 @@ export function initNiribiliGroupsV1(deps) {
                 previewText: safeText,
                 pushTitle,
                 pushTag,
+                pushChatUid: groupId,
+                pushIsGroup: true,
+                pushSenderName: envelope.senderName || "",
                 timestamp: msgTs
               });
             } else {
@@ -238,7 +241,11 @@ export function initNiribiliGroupsV1(deps) {
             if (ok) {
               anyOk = true;
               if (typeof triggerBackgroundPush === "function") {
-                Promise.resolve(triggerBackgroundPush(m.uid, pushTitle, safeText, pushTag)).catch(() => {});
+                Promise.resolve(triggerBackgroundPush(m.uid, pushTitle, safeText, pushTag, groupId, {
+                  isGroup: true,
+                  senderName: envelope.senderName || "",
+                  timestamp: msgTs
+                })).catch(() => {});
               }
             }
           } catch (err) {
@@ -461,13 +468,15 @@ export function initNiribiliGroupsV1(deps) {
           } else if (!grp.muted && !isMuteAllEnabled()) {
             playNotificationPing();
             if (state.activeChatUid && state.activeChatUid !== groupId && typeof window.showInChatIncomingBanner === "function") {
+              const rawGrpText = cleanPreviewBody || (msgObj.imageUrl ? "📷 Photo" : "");
               window.showInChatIncomingBanner({
                 chatUid: groupId,
                 title: grp.displayName || "Group",
                 subtitle: msgObj.senderName || "Member",
-                text: cleanPreviewBody || (msgObj.imageUrl ? "📷 Photo" : ""),
+                text: grp.notifEncrypt ? "🔒 Encrypted message" : rawGrpText,
                 photoURL: grp.photoURL || "",
-                isGroup: true
+                isGroup: true,
+                timestamp: ts
               });
             }
           }
@@ -1469,6 +1478,17 @@ export function initNiribiliGroupsV1(deps) {
               await refreshContacts();
               renderGroupInfoPage(groupId);
               showToast(!grp.pinned ? "Group pinned." : "Group unpinned.");
+            }
+          },
+          {
+            label: grp.notifEncrypt ? "Encrypted On" : "Encrypt Notif",
+            icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`,
+            active: Boolean(grp.notifEncrypt),
+            onClick: async () => {
+              if (typeof window.toggleChatNotifEncrypt === "function") {
+                await window.toggleChatNotifEncrypt(groupId);
+                renderGroupInfoPage(groupId);
+              }
             }
           },
           {

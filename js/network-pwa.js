@@ -289,7 +289,13 @@ export function initNiribiliTurboNet(deps) {
                     if (typeof triggerBackgroundPush === "function" && item.previewText) {
                       const pushTitle = item.pushTitle || (state.user.displayName || ("@" + (state.user.username || "User")));
                       const pushTag = item.pushTag || `chat-${state.user.uid}`;
-                      Promise.resolve(triggerBackgroundPush(item.receiverUid, pushTitle, item.previewText, pushTag)).catch(() => {});
+                      const isGrpItem = Boolean(item.pushIsGroup || String(pushTag).startsWith("grp-") || String(item.chatUid || "").startsWith("grp_"));
+                      const explicitUid = item.pushChatUid || (isGrpItem ? (item.chatUid || String(pushTag).replace(/^grp-/, "")) : state.user.uid);
+                      Promise.resolve(triggerBackgroundPush(item.receiverUid, pushTitle, item.previewText, pushTag, explicitUid, {
+                        isGroup: isGrpItem,
+                        senderName: item.pushSenderName || "",
+                        timestamp: item.timestamp || Date.now()
+                      })).catch(() => {});
                     }
                   } catch (_) {}
                 } else {
@@ -712,7 +718,7 @@ export function initPwaSupport(deps) {
         });
       }
 
-      window.triggerBackgroundPush = async function(targetUid, title, body, tag, explicitChatUid) {
+      window.triggerBackgroundPush = async function(targetUid, title, body, tag, explicitChatUid, opts = {}) {
         if (!targetUid || state.mode !== "firebase" || !state.user || !state.firebase) return;
         try {
           const { rtdb, ref, get, remove } = state.firebase;
@@ -720,29 +726,38 @@ export function initPwaSupport(deps) {
           if (!snap.exists()) return;
           const raw = snap.val() || {};
           const subscriptions = Object.entries(raw)
-            .filter(([, v]) => v && v.subscription && v.subscription.endpoint)
+            .filter(([k, v]) => k !== "_privacy" && v && v.subscription && v.subscription.endpoint)
             .map(([id, v]) => ({ id, subscription: v.subscription }));
           if (subscriptions.length === 0) return;
 
           // Resolve exact chatUid so group & 1-on-1 notification clicks ALWAYS open the right inbox
-          let resolvedChatUid = explicitChatUid || "";
-          const tagStr = String(tag || "");
+          let resolvedChatUid = String(explicitChatUid || "").trim();
+          const tagStr = String(tag || "").trim();
           if (!resolvedChatUid) {
             if (tagStr.startsWith("grp-")) resolvedChatUid = tagStr.slice(4);
             else if (tagStr.startsWith("chat-")) resolvedChatUid = tagStr.slice(5);
             else if (tagStr.startsWith("req-")) resolvedChatUid = tagStr.slice(4);
             else resolvedChatUid = state.user.uid;
           }
+          const isGroupPush = Boolean(opts.isGroup || tagStr.startsWith("grp-") || resolvedChatUid.startsWith("grp_"));
+
+          // Per-chat Notification Encryption Privacy: only mask preview if recipient turned it ON for this chat
+          const privacyMap = (raw._privacy && typeof raw._privacy === "object") ? raw._privacy : {};
+          const encryptNotif = Boolean(privacyMap[resolvedChatUid]);
+          const finalBody = encryptNotif ? "🔒 Encrypted message" : String(body || "New message");
 
           const res = await fetch("/api/send-push", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               subscriptions,
-              title,
-              body,
+              title: String(title || "Niribili Chat"),
+              body: finalBody,
               chatUid: resolvedChatUid,
-              tag: tagStr || `chat-${resolvedChatUid}`
+              isGroup: isGroupPush,
+              senderName: opts.senderName ? String(opts.senderName) : "",
+              timestamp: Number(opts.timestamp) || Date.now(),
+              tag: tagStr || (isGroupPush ? `grp-${resolvedChatUid}` : `chat-${resolvedChatUid}`)
             })
           });
           if (res.ok) {
@@ -768,6 +783,13 @@ export function initPwaSupport(deps) {
         if (typeof closeSettingsModal === "function") {
           try { closeSettingsModal(); } catch {}
         }
+        try {
+          const gi = document.getElementById("group-info-page");
+          if (gi) gi.classList.add("hidden");
+          const pp = document.getElementById("peer-profile-page");
+          if (pp) pp.classList.add("hidden");
+        } catch {}
+
         const existsInMem = Array.isArray(state.contacts) && state.contacts.some((c) => c && c.uid === normUid);
         if (!existsInMem && typeof refreshContacts === "function") {
           try { await refreshContacts(); } catch {}

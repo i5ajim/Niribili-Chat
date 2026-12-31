@@ -1529,6 +1529,16 @@ async function refreshPeerProfilePage() {
   if (btnThemeToggle) btnThemeToggle.classList.toggle("hidden", isDel);
   const panelTheme = $("panel-prof-theme");
   if (isDel && panelTheme) panelTheme.classList.add("hidden");
+  const btnNotifEncrypt = $("btn-prof-notif-encrypt");
+  const notifEncryptMeta = $("profile-notif-encrypt-meta");
+  const isSavedSelf = contact.uid === SAVED_CHAT_UID;
+  if (btnNotifEncrypt) btnNotifEncrypt.classList.toggle("hidden", isDel || isSavedSelf);
+  if (notifEncryptMeta) {
+    const isEncNotif = Boolean(contact.notifEncrypt);
+    notifEncryptMeta.textContent = isEncNotif ? "On 🔒" : "Off";
+    notifEncryptMeta.style.color = isEncNotif ? "var(--accent)" : "";
+    notifEncryptMeta.style.fontWeight = isEncNotif ? "700" : "";
+  }
 
   // Quick action button active states + dynamic Mute / Unmute SVG icon
   const isMuted = Boolean(contact.muted);
@@ -5870,6 +5880,44 @@ els.btnProfPin.addEventListener("click", async () => {
   await togglePinChat(state.activeChatUid);
   await refreshPeerProfilePage();
 });
+
+async function toggleChatNotifEncrypt(chatUid) {
+  if (!chatUid || chatUid === SAVED_CHAT_UID) return false;
+  const contact = await db.contacts.get(chatUid);
+  if (!contact) return false;
+  const nextVal = !Boolean(contact.notifEncrypt);
+  await db.contacts.update(chatUid, { notifEncrypt: nextVal });
+  if (state.mode === "firebase" && state.user && state.firebase) {
+    try {
+      const { rtdb, ref, set, remove } = state.firebase;
+      const privRef = ref(rtdb, `pushSubs/${state.user.uid}/_privacy/${chatUid}`);
+      if (nextVal) {
+        await set(privRef, true);
+      } else {
+        await remove(privRef);
+      }
+    } catch (err) {
+      console.warn("Notif privacy RTDB sync error:", err);
+    }
+  }
+  await refreshContacts();
+  showToast(
+    nextVal
+      ? "Encrypted notifications ON — alerts will hide message text."
+      : "Encrypted notifications OFF — alerts will show message text normally."
+  );
+  return nextVal;
+}
+window.toggleChatNotifEncrypt = toggleChatNotifEncrypt;
+
+const btnProfNotifEncrypt = $("btn-prof-notif-encrypt");
+if (btnProfNotifEncrypt) {
+  btnProfNotifEncrypt.addEventListener("click", async () => {
+    if (!state.activeChatUid) return;
+    await toggleChatNotifEncrypt(state.activeChatUid);
+    await refreshPeerProfilePage();
+  });
+}
 
 els.btnProfCopyHandle.addEventListener("click", async () => {
   if (!state.activeChatUid) return;

@@ -55,6 +55,19 @@ export function initInChatBackgroundAlertSystem(deps) {
         }
       }
 
+      function formatBannerTime(ts) {
+        try {
+          const d = new Date(Number(ts) || Date.now());
+          return new Intl.DateTimeFormat("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true
+          }).format(d);
+        } catch {
+          return "now";
+        }
+      }
+
       function showBanner(opts = {}) {
         if (!bannerEl) return;
         const {
@@ -64,6 +77,7 @@ export function initInChatBackgroundAlertSystem(deps) {
           text = "",
           photoURL = "",
           isGroup = false,
+          timestamp = Date.now(),
           durationMs = 4200
         } = opts;
 
@@ -96,7 +110,7 @@ export function initInChatBackgroundAlertSystem(deps) {
             subEl.classList.add("hidden");
           }
         }
-        if (timeEl) timeEl.textContent = "now";
+        if (timeEl) timeEl.textContent = formatBannerTime(timestamp);
 
         // Format preview cleanly (shared contact card or plain text)
         let cleanText = String(text || "").trim();

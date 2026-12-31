@@ -2636,7 +2636,7 @@ export function initNiribiliUiFeatures(deps) {
                 patchMessageStatusInDom(clientMsgId, "sent");
               }
             } else if (item.preUploaded) {
-              const pushBody = item.wasEncrypted ? "🔒 New encrypted message" : cleanText;
+              const pushBody = cleanText;
               if (sendNow) {
                 await pushControlEnvelope(receiverUid, {
                   type: "sched_release",
@@ -2646,12 +2646,12 @@ export function initNiribiliUiFeatures(deps) {
                 });
                 if (typeof triggerBackgroundPush === "function") {
                   const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-                  triggerBackgroundPush(receiverUid, senderLabel, pushBody, `chat-${state.user.uid}`);
+                  triggerBackgroundPush(receiverUid, senderLabel, pushBody, `chat-${state.user.uid}`, state.user.uid, { timestamp });
                 }
               } else if (Math.abs(nowAccurate - (item.scheduledAt || nowAccurate)) <= 120000 && navigator.onLine) {
                 if (typeof triggerBackgroundPush === "function") {
                   const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-                  triggerBackgroundPush(receiverUid, senderLabel, pushBody, `chat-${state.user.uid}`);
+                  triggerBackgroundPush(receiverUid, senderLabel, pushBody, `chat-${state.user.uid}`, state.user.uid, { timestamp });
                 }
               }
               const upgraded = await upgradeMessageStatus(clientMsgId, "sent");
@@ -2684,8 +2684,7 @@ export function initNiribiliUiFeatures(deps) {
               await push(ref(rtdb, `inbox/${receiverUid}`), payload);
               if (typeof triggerBackgroundPush === "function") {
                 const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-                const pushBody = enc ? "🔒 New encrypted message" : cleanText;
-                triggerBackgroundPush(receiverUid, senderLabel, pushBody, `chat-${state.user.uid}`);
+                triggerBackgroundPush(receiverUid, senderLabel, cleanText, `chat-${state.user.uid}`, state.user.uid, { timestamp });
               }
               const upgraded = await upgradeMessageStatus(clientMsgId, "sent");
               if (upgraded && state.activeChatUid === receiverUid) {

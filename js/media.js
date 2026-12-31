@@ -751,7 +751,7 @@ export function initNiribiliCloudinaryHDMedia(deps) {
 
               if (typeof triggerBackgroundPush === "function") {
                 const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-                triggerBackgroundPush(receiverUid, senderLabel, summaryText, `chat-${state.user.uid}`);
+                triggerBackgroundPush(receiverUid, senderLabel, summaryText, `chat-${state.user.uid}`, state.user.uid, { timestamp });
               }
             }
             await upgradeMessageStatus(clientMsgId, "sent");
@@ -2218,11 +2218,22 @@ export function initNiribiliCloudinaryHDMedia(deps) {
               if (targets.length > 0 && !anySucceeded) {
                 throw new Error("All group voice note deliveries failed.");
               }
+              if (anySucceeded && typeof triggerBackgroundPush === "function") {
+                const grpTitle = (grp && grp.displayName) || "Group";
+                const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
+                targets.forEach((u) => {
+                  Promise.resolve(triggerBackgroundPush(u, grpTitle, summaryText, `grp-${receiverUid}`, receiverUid, {
+                    isGroup: true,
+                    senderName: senderLabel,
+                    timestamp
+                  })).catch(() => {});
+                });
+              }
             } else {
               await deliverToSingleUid(receiverUid, "");
               if (typeof triggerBackgroundPush === "function") {
                 const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-                triggerBackgroundPush(receiverUid, senderLabel, summaryText, `chat-${state.user.uid}`);
+                triggerBackgroundPush(receiverUid, senderLabel, summaryText, `chat-${state.user.uid}`, state.user.uid, { timestamp });
               }
             }
 
@@ -2411,11 +2422,22 @@ export function initNiribiliCloudinaryHDMedia(deps) {
               if (targets.length > 0 && !anySucceeded) {
                 throw new Error("All group voice forward deliveries failed.");
               }
+              if (anySucceeded && typeof triggerBackgroundPush === "function") {
+                const grpTitle = targetContact.displayName || "Group";
+                const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
+                targets.forEach((u) => {
+                  Promise.resolve(triggerBackgroundPush(u, grpTitle, `Forwarded ${summaryText}`, `grp-${targetUid}`, targetUid, {
+                    isGroup: true,
+                    senderName: senderLabel,
+                    timestamp
+                  })).catch(() => {});
+                });
+              }
             } else {
               await deliverForwardedVoice(targetUid, "");
               if (typeof triggerBackgroundPush === "function") {
                 const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-                triggerBackgroundPush(targetUid, senderLabel, `Forwarded ${summaryText}`, `chat-${state.user.uid}`);
+                triggerBackgroundPush(targetUid, senderLabel, `Forwarded ${summaryText}`, `chat-${state.user.uid}`, state.user.uid, { timestamp });
               }
             }
 

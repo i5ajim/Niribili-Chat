@@ -1,4 +1,4 @@
-const CACHE_NAME = "niribili-pwa-v16";
+const CACHE_NAME = "niribili-pwa-v17";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -20,7 +20,9 @@ const APP_SHELL = [
   "/js/network-pwa.js",
   "/js/crypto.js",
   "/js/messaging.js",
-  "/js/firebase-core.js"
+  "/js/firebase-core.js",
+  "/js/vendor/mp4-muxer.mjs",
+  "/js/vendor/lame.min.js"
 ];
 
 self.addEventListener("install", (event) => {
@@ -74,12 +76,28 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Background Web Push Notification Receiver with Unread Message Stacking
+function formatNotifTime(ts) {
+  try {
+    const d = new Date(Number(ts) || Date.now());
+    return new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true
+    }).format(d);
+  } catch {
+    return "";
+  }
+}
+
+// Background Web Push Notification Receiver with Clean Timestamp & Unread Stacking
 self.addEventListener("push", (event) => {
   let data = {
     title: "Niribili Chat",
-    body: "You have a new message",
+    body: "New message",
     chatUid: "",
+    isGroup: false,
+    senderName: "",
+    timestamp: Date.now(),
     tag: "niribili-msg",
     url: "/"
   };
@@ -102,9 +120,20 @@ self.addEventListener("push", (event) => {
       const isFocused = windowClients.some((c) => c.visibilityState === "visible" && c.focused);
       if (isFocused && !data.forceShow) return;
 
-      const tag = data.tag || "niribili-msg";
-      const baseTitle = data.title || "Niribili Chat";
+      const rawChatUid = String(data.chatUid || "").trim();
+      const isGroup = Boolean(data.isGroup || rawChatUid.startsWith("grp_") || String(data.tag || "").startsWith("grp-"));
+      const tag = String(data.tag || (rawChatUid ? (isGroup ? `grp-${rawChatUid}` : `chat-${rawChatUid}`) : "niribili-msg"));
+      const baseTitle = String(data.title || "Niribili Chat").trim();
       const incomingBody = String(data.body || "New message").trim();
+      const senderName = String(data.senderName || "").trim();
+      const msgTs = Number(data.timestamp) || Date.now();
+      const timeStr = formatNotifTime(msgTs);
+
+      // Build clean single-line entry: message + compact time (with sender prefix for groups)
+      const coreText = (isGroup && senderName && !incomingBody.startsWith(`${senderName}:`))
+        ? `${senderName}: ${incomingBody}`
+        : incomingBody;
+      const formattedLine = timeStr ? `${coreText}  · ${timeStr}` : coreText;
 
       let prevCount = 0;
       let prevLines = [];
@@ -121,8 +150,8 @@ self.addEventListener("push", (event) => {
       } catch {}
 
       const nextCount = prevCount + 1;
-      const nextLines = [...prevLines, incomingBody].slice(-5);
-      const displayTitle = nextCount > 1 ? `${baseTitle} (${nextCount} messages)` : baseTitle;
+      const nextLines = [...prevLines, formattedLine].slice(-5);
+      const displayTitle = nextCount > 1 ? `${baseTitle} (${nextCount})` : baseTitle;
       const displayBody = nextCount > 5
         ? `+${nextCount - 5} earlier…\n${nextLines.join("\n")}`
         : nextLines.join("\n");
@@ -132,11 +161,13 @@ self.addEventListener("push", (event) => {
         icon: "/icon-192.png",
         badge: "/icon-192.png",
         tag,
+        timestamp: msgTs,
         renotify: true,
-        vibrate: [140, 60, 140],
+        vibrate: [120, 50, 120],
         data: {
-          chatUid: data.chatUid || "",
-          url: data.url || "/",
+          chatUid: rawChatUid,
+          isGroup,
+          url: rawChatUid ? `/?chat=${encodeURIComponent(rawChatUid)}` : (data.url || "/"),
           baseTitle,
           count: nextCount,
           lines: nextLines
@@ -146,12 +177,13 @@ self.addEventListener("push", (event) => {
   );
 });
 
-// Tap Notification -> Open exact chat
+// Tap Notification -> Open exact DM inbox or Group chat
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const notifData = (event.notification && event.notification.data) || {};
-  const chatUid = notifData.chatUid || "";
-  const targetUrl = notifData.url || (chatUid ? `/?chat=${encodeURIComponent(chatUid)}` : "/");
+  const chatUid = String(notifData.chatUid || "").trim();
+  const isGroup = Boolean(notifData.isGroup || chatUid.startsWith("grp_"));
+  const targetUrl = chatUid ? `/?chat=${encodeURIComponent(chatUid)}` : (notifData.url || "/");
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
@@ -159,7 +191,7 @@ self.addEventListener("notificationclick", (event) => {
         if (client.url.startsWith(self.location.origin) && "focus" in client) {
           client.focus();
           if (chatUid) {
-            client.postMessage({ type: "OPEN_CHAT", chatUid });
+            client.postMessage({ type: "OPEN_CHAT", chatUid, isGroup });
           }
           return;
         }
