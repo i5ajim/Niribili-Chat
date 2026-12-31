@@ -2823,6 +2823,75 @@
       68% { opacity: 0.92; transform: translate3d(-50%, -50%, 0) scale(1); }
       100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(1.36); }
     }
+    .ny2027-avatar {
+      background: linear-gradient(135deg, #1e1b4b 0%, #92400e 52%, #f59e0b 100%) !important;
+      color: #fffbeb !important;
+      box-shadow: inset 0 0 0 1.5px rgba(254, 240, 138, 0.55), 0 4px 12px rgba(245, 158, 11, 0.28);
+    }
+    .group-restricted-banner.ny2027-official-footer {
+      background: linear-gradient(135deg, rgba(30, 27, 75, 0.78) 0%, rgba(120, 53, 15, 0.72) 100%);
+      border-top: 1px solid rgba(253, 224, 71, 0.34);
+      color: #fef3c7;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .home-ny-2027-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 6px 12px 6px;
+      padding: 9px 12px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 27, 75, 0.88) 54%, rgba(92, 34, 8, 0.84) 100%);
+      border: 1px solid rgba(253, 224, 71, 0.36);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 251, 235, 0.14);
+      flex-shrink: 0;
+    }
+    .home-ny-2027-bar.is-final-minute {
+      border-color: rgba(251, 191, 36, 0.78);
+      box-shadow: 0 6px 24px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 251, 235, 0.24);
+    }
+    .home-ny-2027-bar.is-celebrating {
+      background: linear-gradient(135deg, rgba(30, 27, 75, 0.92) 0%, rgba(120, 53, 15, 0.88) 55%, rgba(136, 19, 55, 0.86) 100%);
+      border-color: rgba(253, 224, 71, 0.62);
+    }
+    .home-ny-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .home-ny-copy {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 1px;
+    }
+    .home-ny-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, #fffbeb 0%, #fde047 58%, #fda4af 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .home-ny-sub {
+      font-size: 10.5px;
+      color: rgba(254, 243, 199, 0.78);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .home-ny-timer {
+      font-size: 13.5px;
+      padding: 3px 9px;
+      flex-shrink: 0;
+    }
 
   
     /* === SMART DRAFT INDICATOR IN CHAT LIST === */

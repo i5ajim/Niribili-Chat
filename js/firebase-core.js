@@ -785,6 +785,13 @@ export function initNiribiliFirebaseCore(deps) {
       const isTyping = Boolean(typingVal) && !isRecordingAudio;
 
       els.peerStatus.classList.remove("status-online", "status-typing", "status-recording", "status-deleted");
+      if (contact.uid === "__ny2027_official__") {
+        els.peerOnlineDot.classList.add("hidden");
+        if (els.peerAvatar) els.peerAvatar.classList.remove("avatar-deleted");
+        if (els.peerName) els.peerName.classList.remove("peer-name-deleted");
+        els.peerStatus.textContent = "Niribili Team · Official";
+        return;
+      }
       if (contact.isGroup || String(contact.uid || "").startsWith("grp_")) {
         els.peerOnlineDot.classList.add("hidden");
         if (els.peerAvatar) els.peerAvatar.classList.remove("avatar-deleted");

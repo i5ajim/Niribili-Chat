@@ -2274,23 +2274,26 @@ export function initNiribiliUiFeatures(deps) {
       const timerEl = document.getElementById("ny-2027-timer");
       const blastBtn = document.getElementById("btn-ny-firework-blast");
       const comboEl = document.getElementById("ny-blast-combo");
-      const closeBtn = document.getElementById("btn-ny-bar-close");
+      const homeBar = document.getElementById("home-ny-2027-bar");
+      const homeTitleEl = document.getElementById("home-ny-title");
+      const homeSubEl = document.getElementById("home-ny-sub");
+      const homeTimerEl = document.getElementById("home-ny-timer");
       if (!stage || !bar) return;
 
       const WINDOW_START = new Date(2026, 11, 30, 0, 0, 0).getTime();
       const MIDNIGHT_2027 = new Date(2027, 0, 1, 0, 0, 0).getTime();
-      const WINDOW_END = new Date(2027, 0, 3, 0, 0, 0).getTime();
+      // Countdown & Blast banners auto-hide cleanly right after 12:10 AM on Jan 1, 2027
+      const WINDOW_END = new Date(2027, 0, 1, 0, 10, 0).getTime();
       const MIDNIGHT_DONE_KEY = "ny_2027_midnight_played";
 
       const PALETTES = [
-        { core: "rgba(253, 224, 71, 0.94)",  cols: ["#fde68a", "#fbbf24", "#fffbeb", "#e2e8f0"] },
-        { core: "rgba(253, 164, 175, 0.94)", cols: ["#fda4af", "#fb7185", "#fde68a", "#fff1f2"] },
-        { core: "rgba(125, 211, 252, 0.92)", cols: ["#7dd3fc", "#38bdf8", "#fef08a", "#ffffff"] },
-        { core: "rgba(110, 231, 183, 0.92)", cols: ["#6ee7b7", "#34d399", "#fde68a", "#fffbeb"] },
-        { core: "rgba(196, 181, 253, 0.92)", cols: ["#c4b5fd", "#a78bfa", "#f9a8d4", "#fffbeb"] }
+        { core: "rgba(253, 224, 71, 0.96)",  cols: ["#fde68a", "#fbbf24", "#fffbeb", "#e2e8f0"] },
+        { core: "rgba(253, 164, 175, 0.96)", cols: ["#fda4af", "#fb7185", "#fde68a", "#fff1f2"] },
+        { core: "rgba(125, 211, 252, 0.94)", cols: ["#7dd3fc", "#38bdf8", "#fef08a", "#ffffff"] },
+        { core: "rgba(110, 231, 183, 0.94)", cols: ["#6ee7b7", "#34d399", "#fde68a", "#fffbeb"] },
+        { core: "rgba(196, 181, 253, 0.94)", cols: ["#c4b5fd", "#a78bfa", "#f9a8d4", "#fffbeb"] }
       ];
 
-      let dismissed = false;
       let lastCountShown = -1;
       let lastLocalBlastAt = 0;
       let comboCount = 0;
@@ -2313,12 +2316,12 @@ export function initNiribiliUiFeatures(deps) {
         }, 4200);
       }
 
-      function spawnSyncedFirework(xPct, yPct, paletteIdx = 0, senderTag = "") {
+      function spawnSyncedFirework(xPct, yPct, paletteIdx = 0, senderTag = "", countCombo = true) {
         if (typeof window.isBatterySaverActive === "function" && window.isBatterySaverActive()) return;
         const pal = PALETTES[Math.abs(Number(paletteIdx) || 0) % PALETTES.length];
-        const x = Math.max(12, Math.min(88, Number(xPct) || 50));
-        const y = Math.max(14, Math.min(58, Number(yPct) || 28));
-        const scale = (0.9 + Math.random() * 0.28).toFixed(2);
+        const x = Math.max(10, Math.min(90, Number(xPct) || 50));
+        const y = Math.max(12, Math.min(68, Number(yPct) || 28));
+        const scale = (1.02 + Math.random() * 0.36).toFixed(2);
 
         const fwEl = document.createElement("div");
         fwEl.className = "we-ny-firework";
@@ -2332,29 +2335,29 @@ export function initNiribiliUiFeatures(deps) {
         core.className = "we-ny-fw-core";
         fwEl.appendChild(core);
 
-        const rayCount = 14;
+        const rayCount = 18;
         for (let k = 0; k < rayCount; k++) {
           const ray = document.createElement("div");
           ray.className = "we-ny-fw-ray";
           const angle = Math.round((k / rayCount) * 360 + (Math.random() * 10 - 5));
-          const len = 42 + Math.round(Math.random() * 28);
+          const len = 48 + Math.round(Math.random() * 34);
           ray.style.setProperty("--ray-a", `${angle}deg`);
           ray.style.setProperty("--ray-len", `${len}px`);
           ray.style.setProperty("--ray-col", pal.cols[k % pal.cols.length]);
           fwEl.appendChild(ray);
         }
 
-        const sparkCount = 10;
+        const sparkCount = 14;
         for (let sp = 0; sp < sparkCount; sp++) {
           const angle = (sp / sparkCount) * Math.PI * 2 + (Math.random() * 0.25 - 0.12);
-          const dist = 46 + Math.round(Math.random() * 48);
+          const dist = 52 + Math.round(Math.random() * 58);
           const dot = document.createElement("div");
           dot.className = "we-ny-fw-spark";
-          dot.style.setProperty("--sp-s", `${4.5 + Math.round(Math.random() * 3)}px`);
+          dot.style.setProperty("--sp-s", `${5 + Math.round(Math.random() * 3.5)}px`);
           dot.style.setProperty("--sp-col", pal.cols[sp % pal.cols.length]);
           dot.style.setProperty("--sp-x", `${Math.round(Math.cos(angle) * dist)}px`);
           dot.style.setProperty("--sp-y", `${Math.round(Math.sin(angle) * dist)}px`);
-          dot.style.setProperty("--sp-d", `${(0.05 + (sp % 3) * 0.03).toFixed(2)}s`);
+          dot.style.setProperty("--sp-d", `${(0.04 + (sp % 4) * 0.03).toFixed(2)}s`);
           fwEl.appendChild(dot);
         }
 
@@ -2366,8 +2369,23 @@ export function initNiribiliUiFeatures(deps) {
         }
 
         stage.appendChild(fwEl);
-        setTimeout(() => fwEl.remove(), 1950);
-        bumpCombo();
+        setTimeout(() => fwEl.remove(), 2000);
+        if (countCombo) bumpCombo();
+      }
+
+      // Mega sky barrage (5 big multi-color fireworks filling the chat screen!)
+      function launchFireworkSalvo(leadX, leadY, leadPalette, senderTag = "", count = 5) {
+        const salvoSize = Math.max(1, Math.min(6, Number(count) || 5));
+        spawnSyncedFirework(leadX, leadY, leadPalette, senderTag, true);
+        for (let i = 1; i < salvoSize; i++) {
+          const delayMs = i * 115 + Math.round(Math.random() * 55);
+          const rx = Math.round(12 + Math.random() * 76);
+          const ry = Math.round(14 + Math.random() * 50);
+          const rp = (leadPalette + i) % PALETTES.length;
+          setTimeout(() => {
+            spawnSyncedFirework(rx, ry, rp, "", false);
+          }, delayMs);
+        }
       }
 
       function showCountdownNumber(num) {
@@ -2387,15 +2405,17 @@ export function initNiribiliUiFeatures(deps) {
           window.triggerWordEffectForMessage(state.activeChatUid || "ny2027", "Happy New Year 2027!");
         }
         const bursts = [
-          { x: 18, y: 20, p: 0, t: 120 },
-          { x: 82, y: 18, p: 1, t: 380 },
-          { x: 50, y: 16, p: 2, t: 700 },
-          { x: 26, y: 34, p: 3, t: 1050 },
-          { x: 74, y: 32, p: 4, t: 1380 },
-          { x: 46, y: 24, p: 0, t: 1750 }
+          { x: 18, y: 20, p: 0, t: 100 },
+          { x: 82, y: 18, p: 1, t: 280 },
+          { x: 50, y: 16, p: 2, t: 480 },
+          { x: 24, y: 36, p: 3, t: 720 },
+          { x: 76, y: 34, p: 4, t: 960 },
+          { x: 38, y: 24, p: 0, t: 1240 },
+          { x: 64, y: 26, p: 1, t: 1520 },
+          { x: 50, y: 40, p: 2, t: 1800 }
         ];
         bursts.forEach((b) => {
-          setTimeout(() => spawnSyncedFirework(b.x, b.y, b.p, ""), b.t);
+          setTimeout(() => spawnSyncedFirework(b.x, b.y, b.p, "", false), b.t);
         });
         if (navigator.vibrate) {
           try { navigator.vibrate([40, 60, 40, 60, 120]); } catch {}
@@ -2405,29 +2425,30 @@ export function initNiribiliUiFeatures(deps) {
 
       function launchSyncedFireworkBlast() {
         const now = Date.now();
-        if (now - lastLocalBlastAt < 220) return;
+        if (now - lastLocalBlastAt < 260) return;
         lastLocalBlastAt = now;
 
         const x = Math.round(16 + Math.random() * 68);
-        const y = Math.round(16 + Math.random() * 34);
+        const y = Math.round(16 + Math.random() * 38);
         const paletteIdx = Math.floor(Math.random() * PALETTES.length);
 
-        spawnSyncedFirework(x, y, paletteIdx, "");
+        launchFireworkSalvo(x, y, paletteIdx, "", 5);
         if (blastBtn) {
           blastBtn.classList.add("is-pop");
           setTimeout(() => blastBtn.classList.remove("is-pop"), 140);
         }
         if (navigator.vibrate) {
-          try { navigator.vibrate(15); } catch {}
+          try { navigator.vibrate([18, 28, 18]); } catch {}
         }
 
         const targetUid = state.activeChatUid;
-        if (targetUid && targetUid !== SAVED_CHAT_UID && state.mode === "firebase" && typeof pushControlEnvelope === "function") {
+        if (targetUid && targetUid !== SAVED_CHAT_UID && targetUid !== "__ny2027_official__" && state.mode === "firebase" && typeof pushControlEnvelope === "function") {
           pushControlEnvelope(targetUid, {
             type: "ny_firework_tap",
             x,
             y,
-            paletteIdx
+            paletteIdx,
+            salvo: 5
           }).catch(() => {});
         }
       }
@@ -2442,9 +2463,9 @@ export function initNiribiliUiFeatures(deps) {
         if (!targetChatUid || !isChatCurrentlyViewed(targetChatUid)) return;
         const rawName = String(env.senderName || env.senderUsername || "Friend").trim();
         const shortName = rawName.split(/\s+/)[0].slice(0, 14) || "Friend";
-        spawnSyncedFirework(env.x, env.y, env.paletteIdx, `✦ ${shortName}`);
+        launchFireworkSalvo(env.x, env.y, env.paletteIdx, `✦ ${shortName}`, Number(env.salvo) || 5);
         if (navigator.vibrate) {
-          try { navigator.vibrate(12); } catch {}
+          try { navigator.vibrate(14); } catch {}
         }
       };
 
@@ -2454,21 +2475,142 @@ export function initNiribiliUiFeatures(deps) {
           launchSyncedFireworkBlast();
         });
       }
-      if (closeBtn) {
-        closeBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          dismissed = true;
-          bar.classList.add("hidden");
-        });
+
+      const NY_OFFICIAL_UID = "__ny2027_official__";
+      const NY_OFFICIAL_DELIVERED_KEY = "ny_2027_official_chat_v1";
+      const OFFICIAL_WINDOW_END = new Date(2027, 0, 6, 0, 0, 0).getTime();
+      let deliveringOfficial = false;
+
+      async function deliverOfficialNewYear2027Chat(opts = {}) {
+        if (deliveringOfficial || !db || !db.contacts || !db.messages) return false;
+        const force = Boolean(opts && opts.force);
+        if (!force && (!state.user || !state.user.username)) return false;
+        if (!force) {
+          let done = false;
+          try { done = localStorage.getItem(NY_OFFICIAL_DELIVERED_KEY) === "1"; } catch {}
+          if (done) return false;
+        }
+        deliveringOfficial = true;
+        try {
+          const ts = Math.max(MIDNIGHT_2027, Date.now());
+          const greetingText = [
+            "✨ শুভ নববর্ষ ২০২৭ · Happy New Year 2027! ✨",
+            "",
+            "প্রিয় নিরিবিলি বন্ধু,",
+            "নিরিবিলি টিমের পক্ষ থেকে তোমাকে এবং তোমার প্রিয়জনদের জানাই নতুন বছর ২০২৭-এর আন্তরিক শুভেচ্ছা ও ভালোবাসা।",
+            "",
+            "পুরনো বছরের সব ক্লান্তি ভুলে নতুন বছরটা হোক শান্তি, আনন্দ, সুস্বাস্থ্য আর প্রিয় মানুষদের সাথে অসংখ্য সুন্দর স্মৃতিতে ভরা। নিরিবিলির সাথে থাকার জন্য অসংখ্য ধন্যবাদ।",
+            "",
+            "Wishing you a bright, joyful & memorable 2027 ahead! 🎆",
+            "",
+            "— Niribili Team"
+          ].join("\n");
+          const previewText = "✨ শুভ নববর্ষ ২০২৭! নিরিবিলি টিমের পক্ষ থেকে নতুন বছরের শুভেচ্ছা...";
+
+          const existingContact = await db.contacts.get(NY_OFFICIAL_UID).catch(() => null);
+          if (!existingContact) {
+            await db.contacts.put({
+              uid: NY_OFFICIAL_UID,
+              displayName: "Happy New Year",
+              username: "",
+              photoURL: "",
+              isOfficialBroadcast: true,
+              requestStatus: "accepted",
+              unreadCount: state.activeChatUid === NY_OFFICIAL_UID ? 0 : 1,
+              lastMessage: previewText,
+              lastMessageAt: ts,
+              lastMsgFromMe: false,
+              lastOutStatus: "",
+              lastPreviewIsReaction: false
+            });
+          }
+
+          const existingMsg = await db.messages.where("clientMsgId").equals("ny2027_official_greeting_v1").first().catch(() => null);
+          if (!existingMsg) {
+            await db.messages.add({
+              clientMsgId: "ny2027_official_greeting_v1",
+              chatUid: NY_OFFICIAL_UID,
+              senderUid: NY_OFFICIAL_UID,
+              senderName: "Niribili Team",
+              text: greetingText,
+              timestamp: ts,
+              status: "delivered",
+              reactions: {}
+            });
+          }
+
+          try { localStorage.setItem(NY_OFFICIAL_DELIVERED_KEY, "1"); } catch {}
+
+          if (typeof window.recordPendingWordEffectForChat === "function") {
+            window.recordPendingWordEffectForChat(NY_OFFICIAL_UID, "Happy New Year 2027!", ts);
+          }
+          if (typeof scheduleRefreshContacts === "function") {
+            scheduleRefreshContacts();
+          }
+
+          // Fire 12:00 AM Push / Local Notification + In-App Banner
+          const shouldNotify = opts.notify !== false;
+          if (shouldNotify) {
+            const notifTitle = "Happy New Year 2027 ✨";
+            const notifBody = "নিরিবিলি টিমের পক্ষ থেকে সবাইকে জানাই নতুন বছর ২০২৭-এর আন্তরিক শুভেচ্ছা!";
+            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+              if ("serviceWorker" in navigator && navigator.serviceWorker.ready) {
+                navigator.serviceWorker.ready.then((reg) => {
+                  if (reg && typeof reg.showNotification === "function") {
+                    return reg.showNotification(notifTitle, {
+                      body: notifBody,
+                      icon: "/icon-192.png?v=2",
+                      badge: "/badge-96.png?v=3",
+                      tag: "ny2027-official",
+                      renotify: true,
+                      vibrate: [120, 60, 140],
+                      data: {
+                        chatUid: NY_OFFICIAL_UID,
+                        isGroup: false,
+                        url: `/?chat=${encodeURIComponent(NY_OFFICIAL_UID)}`
+                      }
+                    });
+                  }
+                }).catch(() => {});
+              } else {
+                try { new Notification(notifTitle, { body: notifBody, icon: "/icon-192.png?v=2", tag: "ny2027-official" }); } catch {}
+              }
+            }
+            if (state.activeChatUid && state.activeChatUid !== NY_OFFICIAL_UID && typeof window.showInChatIncomingBanner === "function") {
+              window.showInChatIncomingBanner({
+                chatUid: NY_OFFICIAL_UID,
+                title: "Happy New Year",
+                subtitle: "Niribili Team",
+                text: previewText,
+                photoURL: "",
+                isGroup: false,
+                timestamp: ts
+              });
+            }
+          }
+          return true;
+        } catch (err) {
+          console.warn("Official NY 2027 delivery failed:", err);
+          return false;
+        } finally {
+          deliveringOfficial = false;
+        }
       }
+      window.deliverOfficialNewYear2027Chat = deliverOfficialNewYear2027Chat;
 
       function tickCountdown() {
         const now = Date.now();
-        if (dismissed || now < WINDOW_START || now > WINDOW_END) {
+        if (now >= MIDNIGHT_2027 && now <= OFFICIAL_WINDOW_END) {
+          deliverOfficialNewYear2027Chat({ notify: true });
+        }
+        const inBannerWindow = now >= WINDOW_START && now <= WINDOW_END;
+        if (!inBannerWindow) {
           bar.classList.add("hidden");
+          if (homeBar) homeBar.classList.add("hidden");
           return;
         }
         bar.classList.remove("hidden");
+        if (homeBar) homeBar.classList.remove("hidden");
 
         const diffMs = MIDNIGHT_2027 - now;
         if (diffMs > 0) {
@@ -2477,13 +2619,27 @@ export function initNiribiliUiFeatures(deps) {
           const mins = Math.floor((totalSec % 3600) / 60);
           const secs = totalSec % 60;
           const pad = (n) => String(n).padStart(2, "0");
+          const formatted = `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+          const isFinalMin = totalSec <= 60;
+
           if (labelEl) labelEl.textContent = "2027 in";
           if (timerEl) {
-            timerEl.textContent = `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+            timerEl.textContent = formatted;
             timerEl.classList.remove("hidden");
           }
           bar.classList.remove("is-celebrating");
-          bar.classList.toggle("is-final-minute", totalSec <= 60);
+          bar.classList.toggle("is-final-minute", isFinalMin);
+
+          if (homeBar) {
+            homeBar.classList.remove("is-celebrating");
+            homeBar.classList.toggle("is-final-minute", isFinalMin);
+            if (homeTitleEl) homeTitleEl.textContent = "New Year 2027 Special";
+            if (homeSubEl) homeSubEl.textContent = isFinalMin ? "Get ready for midnight!" : "Midnight celebration countdown";
+            if (homeTimerEl) {
+              homeTimerEl.textContent = formatted;
+              homeTimerEl.classList.remove("hidden");
+            }
+          }
 
           if (totalSec <= 10 && totalSec >= 1 && lastCountShown !== totalSec) {
             lastCountShown = totalSec;
@@ -2494,6 +2650,14 @@ export function initNiribiliUiFeatures(deps) {
           bar.classList.add("is-celebrating");
           if (labelEl) labelEl.textContent = "Happy New Year 2027";
           if (timerEl) timerEl.classList.add("hidden");
+
+          if (homeBar) {
+            homeBar.classList.remove("is-final-minute");
+            homeBar.classList.add("is-celebrating");
+            if (homeTitleEl) homeTitleEl.textContent = "✦ Happy New Year 2027!";
+            if (homeSubEl) homeSubEl.textContent = "Tap Blast inside any chat to celebrate";
+            if (homeTimerEl) homeTimerEl.classList.add("hidden");
+          }
 
           if (Math.abs(diffMs) <= 600000) {
             let already = false;

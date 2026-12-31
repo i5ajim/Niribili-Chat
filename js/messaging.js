@@ -1623,18 +1623,24 @@ export function initNiribiliMessaging(deps) {
     }
 
     function syncBlockedComposerUI(contact) {
+      const isOfficialNy = Boolean(contact && contact.uid === "__ny2027_official__");
       const isGrp = Boolean(contact && (contact.isGroup || String(contact.uid || "").startsWith("grp_")));
-      const isDeleted = !isGrp && Boolean(contact && contact.deletedAccount);
-      const isBlocked = !isGrp && Boolean(contact && contact.blocked);
-      const grpRestriction = (isGrp && window.NiribiliGroups) ? window.NiribiliGroups.getComposerRestriction(contact) : "";
-      const reqStatus = (contact && contact.uid !== SAVED_CHAT_UID && !isGrp) ? (contact.requestStatus || "accepted") : "accepted";
-      const isReqNone = !isDeleted && !isBlocked && !isGrp && reqStatus === "none";
-      const isReqOut = !isDeleted && !isBlocked && !isGrp && reqStatus === "outgoing_pending";
-      const isReqIn = !isDeleted && !isBlocked && !isGrp && reqStatus === "incoming_pending";
-      const hideComposer = isBlocked || isDeleted || isReqNone || isReqOut || isReqIn || Boolean(grpRestriction);
+      const isDeleted = !isGrp && !isOfficialNy && Boolean(contact && contact.deletedAccount);
+      const isBlocked = !isGrp && !isOfficialNy && Boolean(contact && contact.blocked);
+      const grpRestriction = isOfficialNy
+        ? "✦ Official New Year Greeting · Niribili Team"
+        : ((isGrp && window.NiribiliGroups) ? window.NiribiliGroups.getComposerRestriction(contact) : "");
+      const reqStatus = (contact && contact.uid !== SAVED_CHAT_UID && !isOfficialNy && !isGrp) ? (contact.requestStatus || "accepted") : "accepted";
+      const isReqNone = !isDeleted && !isBlocked && !isGrp && !isOfficialNy && reqStatus === "none";
+      const isReqOut = !isDeleted && !isBlocked && !isGrp && !isOfficialNy && reqStatus === "outgoing_pending";
+      const isReqIn = !isDeleted && !isBlocked && !isGrp && !isOfficialNy && reqStatus === "incoming_pending";
+      const hideComposer = isOfficialNy || isBlocked || isDeleted || isReqNone || isReqOut || isReqIn || Boolean(grpRestriction);
+      const headerRight = document.querySelector(".chat-header-right");
+      if (headerRight) headerRight.classList.toggle("hidden", isOfficialNy);
       const grpRestBanner = $("group-restricted-banner");
       if (grpRestBanner) {
         grpRestBanner.classList.toggle("hidden", !grpRestriction);
+        grpRestBanner.classList.toggle("ny2027-official-footer", isOfficialNy);
         if (grpRestriction) grpRestBanner.textContent = grpRestriction;
       }
 

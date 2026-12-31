@@ -1072,11 +1072,16 @@ function setAvatar(el, userObj) {
   if (el.dataset) el.dataset.nbAvKey = avKey;
 
   el.innerHTML = "";
-  el.classList.remove("saved-avatar", "grad-av", "grp-composite-av");
+  el.classList.remove("saved-avatar", "ny2027-avatar", "grad-av", "grp-composite-av");
   el.style.background = "";
   if (userObj && userObj.uid === SAVED_CHAT_UID) {
     el.classList.add("saved-avatar");
     el.innerHTML = `<svg width="48%" height="48%" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`;
+    return;
+  }
+  if (userObj && userObj.uid === "__ny2027_official__") {
+    el.classList.add("ny2027-avatar");
+    el.innerHTML = `<svg width="56%" height="56%" viewBox="0 0 24 24" fill="none"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" fill="#FEF08A"/><circle cx="19" cy="5" r="1.4" fill="#FFFBEB"/><circle cx="5" cy="19" r="1.2" fill="#FDE68A"/></svg>`;
     return;
   }
   if (isGrp && !photo) {
@@ -1904,7 +1909,7 @@ function jumpToMessageBubble(clientMsgId) {
 }
 
 async function openPeerProfilePage() {
-  if (!state.activeChatUid) return;
+  if (!state.activeChatUid || state.activeChatUid === "__ny2027_official__") return;
   closeFloatingReactionBar();
   if (String(state.activeChatUid).startsWith("grp_") && window.NiribiliGroups) {
     await window.NiribiliGroups.openGroupInfo(state.activeChatUid);
@@ -3962,11 +3967,12 @@ async function openChat(uid) {
     db.contacts.update(uid, { deletedAccount: false, deletedAt: null }).catch(() => {});
     syncBlockedComposerUI(contact);
   }
-  if (!isOpeningGroup && uid !== SAVED_CHAT_UID && state.mode === "firebase") {
+  const isOfficialNy = uid === "__ny2027_official__";
+  if (!isOpeningGroup && !isOfficialNy && uid !== SAVED_CHAT_UID && state.mode === "firebase") {
     fetchPeerE2eePubKey(uid).catch(() => {});
   }
   scheduleRefreshContacts();
-  if (!isOpeningGroup && state.mode === "firebase" && state.firebase && uid && uid !== SAVED_CHAT_UID && !String(uid).startsWith("demo_")) {
+  if (!isOpeningGroup && !isOfficialNy && state.mode === "firebase" && state.firebase && uid && uid !== SAVED_CHAT_UID && !String(uid).startsWith("demo_")) {
     state.firebase.get(state.firebase.ref(state.firebase.rtdb, `users/${uid}`)).then(async (snap) => {
       const c = await db.contacts.get(uid);
       if (!c) return;
@@ -4013,7 +4019,9 @@ async function openChat(uid) {
       }
     }).catch(() => {});
   }
-  await sendSeenReceiptsForChat(uid);
+  if (!isOfficialNy) {
+    await sendSeenReceiptsForChat(uid);
+  }
 }
 
 async function loadMessages(chatUid, opts = {}) {

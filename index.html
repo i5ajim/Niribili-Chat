@@ -297,6 +297,22 @@
         <span id="archive-pull-label">Pull down for archive</span>
       </div>
 
+      <!-- Home New Year 2027 Special Countdown Strip (auto-hides at 12:10 AM) -->
+      <div id="home-ny-2027-bar" class="home-ny-2027-bar hidden" aria-live="polite">
+        <div class="home-ny-left">
+          <span class="ny-2027-spark-ico" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="#FDE047"/>
+            </svg>
+          </span>
+          <div class="home-ny-copy">
+            <span id="home-ny-title" class="home-ny-title">New Year 2027 Special</span>
+            <span id="home-ny-sub" class="home-ny-sub">Midnight celebration countdown</span>
+          </div>
+        </div>
+        <span id="home-ny-timer" class="ny-2027-timer home-ny-timer">00:00:00</span>
+      </div>
+
       <div id="chat-list" class="chat-list" role="list"></div>
 
       <footer class="sidebar-footer">
@@ -494,12 +510,6 @@
                 </svg>
                 <span>Blast</span>
                 <span id="ny-blast-combo" class="ny-blast-combo hidden"></span>
-              </button>
-              <button id="btn-ny-bar-close" type="button" class="ny-bar-close" title="Hide banner" aria-label="Hide New Year banner">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
               </button>
             </div>
           </div>
