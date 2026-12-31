@@ -2506,7 +2506,68 @@ export function initNiribiliUiFeatures(deps) {
       const NY_OFFICIAL_UID = "__ny2027_official__";
       const NY_OFFICIAL_DELIVERED_KEY = "ny_2027_official_chat_v2";
       const OFFICIAL_WINDOW_END = new Date(2027, 0, 6, 0, 0, 0).getTime();
+      const NY_OFFICIAL_GREETING_TEXT = [
+        "Happy New Year 2027 · শুভ নববর্ষ ২০২৭",
+        "",
+        "প্রিয় নিরিবিলি ব্যবহারকারী,",
+        "নতুন বছর ২০২৭-এর প্রথম প্রহরে নিরিবিলি টিমের পক্ষ থেকে আপনাকে এবং আপনার প্রিয়জনদের জানাই আন্তরিক শুভেচ্ছা ও অভিনন্দন।",
+        "",
+        "বিগত বছরে নিরিবিলির ওপর আপনার আস্থা ও ভালোবাসা আমাদের সবচেয়ে বড় অনুপ্রেরণা। আমাদের লক্ষ্য সবসময়ই একটাই—আপনার প্রিয় মানুষদের সাথে নিরবচ্ছিন্ন, নিরাপদ এবং আন্তরিক যোগাযোগের সেরা অভিজ্ঞতা নিশ্চিত করা।",
+        "",
+        "নতুন বছর ২০২৭ আপনার জীবনে বয়ে আনুক অনাবিল শান্তি, সুস্বাস্থ্য, সাফল্য এবং অসংখ্য সুন্দর স্মৃতি।",
+        "",
+        "Wishing you a peaceful, prosperous & inspiring 2027 ahead.",
+        "",
+        "শুভেচ্ছান্তে,",
+        "Niribili Team"
+      ].join("\n");
+      const NY_OFFICIAL_PREVIEW_TEXT = "Happy New Year 2027 · নিরিবিলি টিমের পক্ষ থেকে আন্তরিক শুভেচ্ছা ও অভিনন্দন।";
       let deliveringOfficial = false;
+      let sanitizedOfficialForUid = "";
+
+      async function sanitizeOfficialNewYear2027Chat() {
+        if (!db || !db.contacts || !db.messages || !state.user || !state.user.uid) return;
+        const myUid = String(state.user.uid);
+        if (sanitizedOfficialForUid === myUid) return;
+        sanitizedOfficialForUid = myUid;
+        try {
+          const existingContact = await db.contacts.get(NY_OFFICIAL_UID).catch(() => null);
+          if (!existingContact) return;
+
+          const allMsgs = await db.messages.where("chatUid").equals(NY_OFFICIAL_UID).toArray().catch(() => []);
+          const strayIds = allMsgs
+            .filter((m) => m && m.id != null && m.clientMsgId !== "ny2027_official_greeting_v1")
+            .map((m) => m.id);
+          if (strayIds.length > 0) {
+            await db.messages.bulkDelete(strayIds).catch(() => {});
+          }
+
+          const greetingMsg = allMsgs.find((m) => m && m.clientMsgId === "ny2027_official_greeting_v1");
+          if (greetingMsg && greetingMsg.id != null && greetingMsg.text !== NY_OFFICIAL_GREETING_TEXT) {
+            await db.messages.update(greetingMsg.id, { text: NY_OFFICIAL_GREETING_TEXT }).catch(() => {});
+          }
+
+          await db.contacts.update(NY_OFFICIAL_UID, {
+            displayName: "Happy New Year",
+            username: "",
+            chatTheme: "ny_lanterns_2027",
+            isOfficialBroadcast: true,
+            lastMessage: NY_OFFICIAL_PREVIEW_TEXT,
+            lastMsgFromMe: false,
+            lastOutStatus: "",
+            lastPreviewIsReaction: false
+          }).catch(() => {});
+
+          if (typeof scheduleRefreshContacts === "function") {
+            scheduleRefreshContacts();
+          }
+          if (state.activeChatUid === NY_OFFICIAL_UID && typeof loadMessages === "function") {
+            await loadMessages(NY_OFFICIAL_UID).catch(() => {});
+          }
+        } catch (err) {
+          console.warn("Official NY 2027 sanitize warn:", err);
+        }
+      }
 
       async function deliverOfficialNewYear2027Chat(opts = {}) {
         if (deliveringOfficial || !db || !db.contacts || !db.messages) return false;
@@ -2522,22 +2583,8 @@ export function initNiribiliUiFeatures(deps) {
         deliveringOfficial = true;
         try {
           const ts = Math.max(MIDNIGHT_2027, Date.now());
-          const greetingText = [
-            "✨ Happy New Year 2027 · শুভ নববর্ষ ২০২৭ ✨",
-            "",
-            "প্রিয় নিরিবিলি ব্যবহারকারী,",
-            "নতুন বছর ২০২৭-এর প্রথম প্রহরে নিরিবিলি টিমের পক্ষ থেকে আপনাকে এবং আপনার প্রিয়জনদের জানাই আন্তরিক শুভেচ্ছা ও অভিনন্দন।",
-            "",
-            "বিগত বছরে নিরিবিলির ওপর আপনার আস্থা ও ভালোবাসা আমাদের সবচেয়ে বড় অনুপ্রেরণা। আমাদের লক্ষ্য সবসময়ই একটাই—আপনার প্রিয় মানুষদের সাথে নিরবচ্ছিন্ন, নিরাপদ এবং আন্তরিক যোগাযোগের সেরা অভিজ্ঞতা নিশ্চিত করা।",
-            "",
-            "নতুন বছর ২০২৭ আপনার জীবনে বয়ে আনুক অনাবিল শান্তি, সুস্বাস্থ্য, সাফল্য এবং অসংখ্য সুন্দর স্মৃতি।",
-            "",
-            "Wishing you a peaceful, prosperous & inspiring 2027 ahead.",
-            "",
-            "শুভেচ্ছান্তে,",
-            "Niribili Team"
-          ].join("\n");
-          const previewText = "✨ Happy New Year 2027! নিরিবিলি টিমের পক্ষ থেকে আন্তরিক শুভেচ্ছা ও অভিনন্দন।";
+          const greetingText = NY_OFFICIAL_GREETING_TEXT;
+          const previewText = NY_OFFICIAL_PREVIEW_TEXT;
 
           const existingContact = await db.contacts.get(NY_OFFICIAL_UID).catch(() => null);
           if (!existingContact) {
@@ -2594,7 +2641,7 @@ export function initNiribiliUiFeatures(deps) {
           // Fire 12:00 AM Push / Local Notification + In-App Banner
           const shouldNotify = opts.notify !== false;
           if (shouldNotify) {
-            const notifTitle = "Happy New Year 2027 ✨";
+            const notifTitle = "Happy New Year 2027";
             const notifBody = "নিরিবিলি টিমের পক্ষ থেকে আপনাকে ও আপনার প্রিয়জনদের জানাই নতুন বছর ২০২৭-এর আন্তরিক শুভেচ্ছা!";
             if (typeof Notification !== "undefined" && Notification.permission === "granted") {
               if ("serviceWorker" in navigator && navigator.serviceWorker.ready) {
@@ -2646,6 +2693,7 @@ export function initNiribiliUiFeatures(deps) {
         if (now >= MIDNIGHT_2027 && now <= OFFICIAL_WINDOW_END) {
           deliverOfficialNewYear2027Chat({ notify: true });
         }
+        sanitizeOfficialNewYear2027Chat();
 
         const inCountdownWindow = now >= WINDOW_START && now <= COUNTDOWN_END;
         const inGroupBlastWindow = now >= WINDOW_START && now <= GROUP_BLAST_END;

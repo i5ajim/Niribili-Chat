@@ -1641,7 +1641,11 @@ export function initNiribiliMessaging(deps) {
       if (grpRestBanner) {
         grpRestBanner.classList.toggle("hidden", !grpRestriction);
         grpRestBanner.classList.toggle("ny2027-official-footer", isOfficialNy);
-        if (grpRestriction) grpRestBanner.textContent = grpRestriction;
+        if (isOfficialNy) {
+          grpRestBanner.innerHTML = `<span class="ny2027-footer-inner"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="#FDE047"/></svg><span>Official New Year Greeting · Niribili Team</span></span>`;
+        } else if (grpRestriction) {
+          grpRestBanner.textContent = grpRestriction;
+        }
       }
 
       const delBanner = $("deleted-account-banner");

@@ -4287,6 +4287,7 @@ export function initNiribiliVoiceCalling(deps) {
 
       // ---- Telegram-Style Room Create / Join / Leave (Zero Notifications, Zero Ringtones) ----
       async function openOrJoinVoiceRoom(targetUid, requestedMode) {
+        if (!targetUid || targetUid === "__ny2027_official__") return;
         if (targetUid && String(targetUid).startsWith("grp_")) {
           return openOrJoinGroupVoiceRoom(targetUid, requestedMode);
         }
@@ -6161,6 +6162,7 @@ export function initNiribiliVoiceCalling(deps) {
         const canCall = Boolean(
           contact &&
           contact.uid !== SAVED_CHAT_UID &&
+          contact.uid !== "__ny2027_official__" &&
           !contact.blocked &&
           !contact.deletedAccount &&
           (isGrp || isContactAccepted(contact))

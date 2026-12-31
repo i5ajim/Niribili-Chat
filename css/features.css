@@ -2855,11 +2855,171 @@
       box-shadow: inset 0 0 0 1.5px rgba(254, 240, 138, 0.55), 0 4px 12px rgba(245, 158, 11, 0.28);
     }
     .group-restricted-banner.ny2027-official-footer {
-      background: linear-gradient(135deg, rgba(30, 27, 75, 0.78) 0%, rgba(120, 53, 15, 0.72) 100%);
+      background: linear-gradient(135deg, rgba(30, 27, 75, 0.82) 0%, rgba(120, 53, 15, 0.76) 100%);
       border-top: 1px solid rgba(253, 224, 71, 0.34);
       color: #fef3c7;
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .ny2027-footer-inner {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    /* Official NY 2027 Classical Greeting Card (scoped ONLY to this chat) */
+    .msg-bubble.ny2027-official-bubble {
+      max-width: min(88%, 390px) !important;
+      padding: 18px 18px 12px !important;
+      border-radius: 20px !important;
+      background: linear-gradient(162deg, rgba(18, 12, 38, 0.94) 0%, rgba(36, 17, 46, 0.92) 55%, rgba(69, 26, 12, 0.88) 100%) !important;
+      border: 1px solid rgba(253, 224, 71, 0.36) !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 251, 235, 0.16) !important;
+      color: #fef3c7 !important;
+    }
+    [data-theme="light"] .msg-bubble.ny2027-official-bubble {
+      background: linear-gradient(162deg, #fffdf9 0%, #fff7ed 56%, #fef3c7 100%) !important;
+      border: 1px solid rgba(217, 119, 6, 0.32) !important;
+      box-shadow: 0 10px 28px rgba(180, 83, 9, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+      color: #292524 !important;
+    }
+    .ny2027-card {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .ny2027-card-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      padding-bottom: 2px;
+    }
+    .ny2027-card-en-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .ny2027-card-en-title {
+      font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1.15;
+      background: linear-gradient(100deg, #fffbeb 0%, #fde047 50%, #fb923c 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    [data-theme="light"] .ny2027-card-en-title {
+      background: linear-gradient(100deg, #92400e 0%, #c2410c 52%, #b45309 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .ny2027-card-bn-title {
+      font-family: "Noto Serif Bengali", Georgia, serif;
+      font-size: 14.5px;
       font-weight: 600;
       letter-spacing: 0.02em;
+      color: #fed7aa;
+    }
+    [data-theme="light"] .ny2027-card-bn-title {
+      color: #b45309;
+    }
+    .ny2027-card-divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 2px 0;
+      opacity: 0.85;
+    }
+    .ny2027-card-divider::before,
+    .ny2027-card-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(253, 224, 71, 0.45), transparent);
+    }
+    [data-theme="light"] .ny2027-card-divider::before,
+    [data-theme="light"] .ny2027-card-divider::after {
+      background: linear-gradient(90deg, transparent, rgba(217, 119, 6, 0.36), transparent);
+    }
+    .ny2027-card-bn {
+      font-family: "Noto Serif Bengali", Georgia, serif;
+      font-size: 14.2px;
+      font-weight: 400;
+      line-height: 1.78;
+      color: rgba(255, 251, 235, 0.94);
+      margin: 0;
+    }
+    .ny2027-card-bn.is-salutation {
+      font-weight: 600;
+      color: #fde68a;
+    }
+    [data-theme="light"] .ny2027-card-bn {
+      color: #292524;
+    }
+    [data-theme="light"] .ny2027-card-bn.is-salutation {
+      color: #9a3412;
+    }
+    .ny2027-card-en-quote {
+      font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 16.5px;
+      font-weight: 600;
+      line-height: 1.48;
+      letter-spacing: 0.015em;
+      color: #fde68a;
+      margin: 2px 0 0;
+      padding: 8px 11px;
+      border-left: 2px solid rgba(253, 224, 71, 0.52);
+      background: rgba(253, 224, 71, 0.06);
+      border-radius: 0 10px 10px 0;
+    }
+    [data-theme="light"] .ny2027-card-en-quote {
+      color: #9a3412;
+      border-left-color: rgba(217, 119, 6, 0.55);
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .ny2027-card-sign {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      margin-top: 2px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(253, 224, 71, 0.22);
+    }
+    [data-theme="light"] .ny2027-card-sign {
+      border-top-color: rgba(217, 119, 6, 0.22);
+    }
+    .ny2027-card-sign-bn {
+      font-family: "Noto Serif Bengali", Georgia, serif;
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(254, 215, 170, 0.88);
+    }
+    [data-theme="light"] .ny2027-card-sign-bn {
+      color: #78716c;
+    }
+    .ny2027-card-sign-en {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #fef08a;
+    }
+    [data-theme="light"] .ny2027-card-sign-en {
+      color: #92400e;
     }
     .home-ny-2027-bar {
       display: flex;

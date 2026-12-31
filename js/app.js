@@ -4984,6 +4984,29 @@ function buildCallLogCardEl(msg) {
   return wrap;
 }
 
+function renderOfficialNy2027Greeting(textNode) {
+  const starSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="#FDE047"/></svg>`;
+  const diamondSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L14.4 9.6L21 12L14.4 14.4L12 21L9.6 14.4L3 12L9.6 9.6L12 3Z" fill="#FBBF24"/></svg>`;
+  const sealSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="#FBBF24" stroke-width="1.4" opacity="0.72"/><path d="M12 6.2L13.5 10.5L17.8 12L13.5 13.5L12 17.8L10.5 13.5L6.2 12L10.5 10.5L12 6.2Z" fill="#FEF08A"/></svg>`;
+  textNode.innerHTML = `
+    <div class="ny2027-card">
+      <div class="ny2027-card-head">
+        <div class="ny2027-card-en-row">${starSvg}<span class="ny2027-card-en-title">Happy New Year 2027</span>${starSvg}</div>
+        <div class="ny2027-card-bn-title">শুভ নববর্ষ ২০২৭</div>
+      </div>
+      <div class="ny2027-card-divider">${diamondSvg}</div>
+      <p class="ny2027-card-bn is-salutation">প্রিয় নিরিবিলি ব্যবহারকারী,</p>
+      <p class="ny2027-card-bn">নতুন বছর ২০২৭-এর প্রথম প্রহরে নিরিবিলি টিমের পক্ষ থেকে আপনাকে এবং আপনার প্রিয়জনদের জানাই আন্তরিক শুভেচ্ছা ও অভিনন্দন।</p>
+      <p class="ny2027-card-bn">বিগত বছরে নিরিবিলির ওপর আপনার আস্থা ও ভালোবাসা আমাদের সবচেয়ে বড় অনুপ্রেরণা। আমাদের লক্ষ্য সবসময়ই একটাই—আপনার প্রিয় মানুষদের সাথে নিরবচ্ছিন্ন, নিরাপদ এবং আন্তরিক যোগাযোগের সেরা অভিজ্ঞতা নিশ্চিত করা।</p>
+      <p class="ny2027-card-bn">নতুন বছর ২০২৭ আপনার জীবনে বয়ে আনুক অনাবিল শান্তি, সুস্বাস্থ্য, সাফল্য এবং অসংখ্য সুন্দর স্মৃতি।</p>
+      <p class="ny2027-card-en-quote">Wishing you a peaceful, prosperous &amp; inspiring 2027 ahead.</p>
+      <div class="ny2027-card-sign">
+        <span class="ny2027-card-sign-bn">শুভেচ্ছান্তে,</span>
+        <span class="ny2027-card-sign-en">${sealSvg}<span>Niribili Team</span></span>
+      </div>
+    </div>`;
+}
+
 function appendSingleMessageToDom(msg, opts = {}) {
   if (!els.messagesContainer || !msg) return;
   const forceScroll = opts.forceScroll !== false;
@@ -5061,10 +5084,14 @@ function appendSingleMessageToDom(msg, opts = {}) {
 
   const textNode = document.createElement("div");
   textNode.className = "msg-text";
+  const isOfficialNyGreeting = msg.chatUid === "__ny2027_official__" && msg.clientMsgId === "ny2027_official_greeting_v1" && !msg.unsent;
   const sharedContactData = (!msg.unsent && msg.type !== "image" && !msg.imageUrl)
     ? parseSharedContactMessage(msg.text || "")
     : null;
-  if (sharedContactData) {
+  if (isOfficialNyGreeting) {
+    bubble.classList.add("ny2027-official-bubble");
+    renderOfficialNy2027Greeting(textNode);
+  } else if (sharedContactData) {
     bubble.classList.add("has-contact-card");
     renderSharedContactCard(textNode, sharedContactData);
   } else if (msg.type === "voice" || msg.mediaType === "voice") {
@@ -5318,12 +5345,16 @@ function renderMessages(opts = {}) {
 
     const textNode = document.createElement("div");
     textNode.className = "msg-text";
+    const isOfficialNyGreeting = msg.chatUid === "__ny2027_official__" && msg.clientMsgId === "ny2027_official_greeting_v1" && !msg.unsent;
     const sharedContactData = (!msg.unsent && msg.type !== "image" && !msg.imageUrl)
       ? parseSharedContactMessage(msg.text || "")
       : null;
     if (msg.unsent) {
       const unsentLabel = isOut ? "You unsent a message" : "This message was unsent";
       textNode.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.75"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg><span>${unsentLabel}</span>`;
+    } else if (isOfficialNyGreeting) {
+      bubble.classList.add("ny2027-official-bubble");
+      renderOfficialNy2027Greeting(textNode);
     } else if (sharedContactData) {
       bubble.classList.add("has-contact-card");
       renderSharedContactCard(textNode, sharedContactData);
