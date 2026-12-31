@@ -1,5 +1,15 @@
-const CACHE_NAME = "niribili-pwa-v4";
-const APP_SHELL = ["/", "/index.html", "/manifest.json"];
+const CACHE_NAME = "niribili-pwa-v5";
+const APP_SHELL = [
+  "/",
+  "/index.html",
+  "/manifest.json",
+  "/css/base.css",
+  "/css/chat.css",
+  "/css/modals-settings.css",
+  "/css/features.css",
+  "/css/calling.css",
+  "/css/groups.css"
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
