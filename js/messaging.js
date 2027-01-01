@@ -830,7 +830,7 @@ export function initNiribiliMessaging(deps) {
             window.clearChatListOutStatus(senderUid);
           }
           const isIncomingSticker = Boolean(envelope.type === "sticker" || envelope.mediaType === "sticker" || envelope.stickerData);
-          contactPatch.lastMessage = isIncomingSticker ? "🎨 Sticker" : envelope.text;
+          contactPatch.lastMessage = isIncomingSticker ? "Sticker" : envelope.text;
           contactPatch.lastMessageAt = timestamp;
           contactPatch.lastMsgFromMe = false;
           contactPatch.lastOutStatus = "";

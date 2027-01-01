@@ -614,6 +614,47 @@ export function initNiribiliStickers(deps) {
   let selectedDeleteIds = new Set();
   let cachedStickers = [];
   let cachedFavIds = new Set();
+  let stickersLoadedOnce = false;
+  let stickersVersion = 0;
+  let lastRenderedGridKey = "";
+  const stickerBlobUrlCache = new Map();
+
+  function getStickerDisplayUrl(dataUrl, cacheKey = "") {
+    if (!dataUrl || typeof dataUrl !== "string") return "";
+    if (!dataUrl.startsWith("data:")) return dataUrl;
+    const key = cacheKey || `${dataUrl.length}:${dataUrl.slice(0, 48)}:${dataUrl.slice(-24)}`;
+    const existing = stickerBlobUrlCache.get(key);
+    if (existing) return existing;
+    try {
+      const commaIdx = dataUrl.indexOf(",");
+      if (commaIdx === -1) return dataUrl;
+      const header = dataUrl.slice(5, commaIdx);
+      const mime = (header.split(";")[0] || "image/webp").trim();
+      const b64 = dataUrl.slice(commaIdx + 1);
+      const binStr = atob(b64);
+      const len = binStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binStr.charCodeAt(i);
+      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      stickerBlobUrlCache.set(key, blobUrl);
+      if (stickerBlobUrlCache.size > 320) {
+        const oldestKey = stickerBlobUrlCache.keys().next().value;
+        if (oldestKey && oldestKey !== key) {
+          try { URL.revokeObjectURL(stickerBlobUrlCache.get(oldestKey)); } catch {}
+          stickerBlobUrlCache.delete(oldestKey);
+        }
+      }
+      return blobUrl;
+    } catch {
+      return dataUrl;
+    }
+  }
+
+  function revokeStickerDisplayUrl(cacheKey) {
+    if (!cacheKey || !stickerBlobUrlCache.has(cacheKey)) return;
+    try { URL.revokeObjectURL(stickerBlobUrlCache.get(cacheKey)); } catch {}
+    stickerBlobUrlCache.delete(cacheKey);
+  }
 
   // Maker Studio modal state
   let makerFile = null;
@@ -691,6 +732,60 @@ export function initNiribiliStickers(deps) {
   let popoverDeleteBtn = null;
   let popoverSendBtn = null;
 
+  // Per-user Sticker Sending Permission (default OFF for Firebase users; toggleable in Admin Panel)
+  let stickerPermUnsub = null;
+  state.stickerAllowed = false;
+
+  window.canCurrentUserSendStickers = function canCurrentUserSendStickers() {
+    if (state.mode !== "firebase" || !state.user) return true;
+    return Boolean(state.stickerAllowed);
+  };
+
+  function syncStickerButtonUI() {
+    if (!btnOpenStickers) return;
+    const allowed = window.canCurrentUserSendStickers();
+    btnOpenStickers.classList.toggle("is-sticker-limited", !allowed);
+    btnOpenStickers.title = allowed ? "Stickers" : "Limited User · Sticker sending disabled";
+    btnOpenStickers.setAttribute("aria-label", allowed ? "Stickers" : "Limited User · Sticker sending disabled");
+  }
+
+  window.unsubscribeMyStickerPermission = function unsubscribeMyStickerPermission() {
+    if (typeof stickerPermUnsub === "function") {
+      try { stickerPermUnsub(); } catch {}
+      stickerPermUnsub = null;
+    }
+    state.stickerAllowed = false;
+    syncStickerButtonUI();
+    if (drawerOpen) closeStickerDrawer();
+  };
+
+  window.subscribeMyStickerPermission = function subscribeMyStickerPermission(uid) {
+    window.unsubscribeMyStickerPermission();
+    if (!uid || state.mode !== "firebase" || !state.firebase) {
+      syncStickerButtonUI();
+      return;
+    }
+    state.stickerAllowed = false;
+    syncStickerButtonUI();
+    try {
+      const { rtdb, ref, onValue } = state.firebase;
+      const permRef = ref(rtdb, `mediaPermissions/_stickers/${uid}`);
+      stickerPermUnsub = onValue(permRef, (snap) => {
+        state.stickerAllowed = snap.exists() ? (snap.val() === true) : false;
+        syncStickerButtonUI();
+        if (!state.stickerAllowed && drawerOpen) {
+          closeStickerDrawer();
+        }
+      }, () => {
+        state.stickerAllowed = false;
+        syncStickerButtonUI();
+      });
+    } catch {
+      syncStickerButtonUI();
+    }
+  };
+  syncStickerButtonUI();
+
   // Ensure photo button never holds sticky focus/active highlight on mobile tap
   if (btnAttachPhoto) {
     btnAttachPhoto.addEventListener("click", () => {
@@ -698,13 +793,16 @@ export function initNiribiliStickers(deps) {
     });
   }
 
-  async function loadAllStickersFromDb() {
+  async function loadAllStickersFromDb(force = true) {
     if (!db || !db.stickers) return [];
+    if (!force && stickersLoadedOnce) return cachedStickers;
     try {
       const rows = await db.stickers.toArray();
       rows.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
       cachedStickers = rows;
       cachedFavIds = new Set(rows.filter((s) => s && s.isFav).map((s) => s.id));
+      stickersLoadedOnce = true;
+      stickersVersion += 1;
       // Prune deleted IDs from selection set
       const validIds = new Set(rows.map((s) => s.id));
       for (const id of Array.from(selectedDeleteIds)) {
@@ -721,7 +819,7 @@ export function initNiribiliStickers(deps) {
     manageMode = Boolean(nextState);
     if (!manageMode) selectedDeleteIds.clear();
     syncManageUi();
-    renderDrawerGrid();
+    renderDrawerGrid(true);
   }
 
   function syncManageUi() {
@@ -961,10 +1059,10 @@ export function initNiribiliStickers(deps) {
 
         <div class="nb-sticker-kbd-box hidden" id="nb-sticker-kbd-box">
           <div class="nb-sticker-kbd-row">
-            <div class="nb-sticker-kbd-input" id="nb-sticker-kbd-input" contenteditable="true" inputmode="text" role="textbox" aria-label="Insert GIF or sticker from keyboard" data-placeholder="Open your keyboard GIF tab &amp; tap any GIF..."></div>
+            <div class="nb-sticker-kbd-input" id="nb-sticker-kbd-input" contenteditable="true" spellcheck="false" role="textbox" aria-label="Insert or paste GIF or sticker" data-placeholder="Tap a keyboard GIF, paste GIF/link, or share to Niribili..."></div>
             <button type="button" class="nb-sticker-kbd-paste-btn" id="btn-maker-paste">Paste</button>
           </div>
-          <div class="nb-sticker-kbd-hint">Works with Gboard, Samsung Keyboard &amp; Clipboard GIFs/Stickers</div>
+          <div class="nb-sticker-kbd-hint">Auto-saves as a sticker · On Android Chrome, copy or Share a GIF to Niribili if Gboard blocks direct web GIFs</div>
         </div>
 
         <div class="nb-sticker-preview-stage" id="nb-sticker-preview-stage" title="Tap to import · Drag to pan · Double-tap to zoom">
@@ -1157,26 +1255,62 @@ export function initNiribiliStickers(deps) {
       return false;
     }
 
-    async function importFromUrlString(urlStr) {
+    async function fetchMediaBlobWithProxy(cleanUrl) {
+      try {
+        const res = await fetch(cleanUrl, { mode: "cors" });
+        if (res.ok) {
+          const blob = await res.blob();
+          if (blob && blob.size > 0) return blob;
+        }
+      } catch {}
+      if (/^https?:\/\//i.test(cleanUrl)) {
+        try {
+          const proxyRes = await fetch(`/api/gif-proxy?url=${encodeURIComponent(cleanUrl)}`);
+          if (proxyRes.ok) {
+            const blob = await proxyRes.blob();
+            if (blob && blob.size > 0) return blob;
+          }
+        } catch {}
+      }
+      return null;
+    }
+
+    async function autoSavePickedKeyboardFile(file) {
+      if (!file) return false;
+      await handlePickedFile(file);
+      // Wait briefly for makerEncoded to finish encoding (zero-loss passthrough is near-instant)
+      for (let i = 0; i < 45; i++) {
+        if (makerEncoded && makerEncoded.dataUrl) break;
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      if (makerEncoded && makerEncoded.dataUrl) {
+        await commitStickerFromStudio(false);
+        return true;
+      }
+      return false;
+    }
+
+    async function importFromUrlString(urlStr, autoSave = true) {
       const clean = String(urlStr || "").trim();
       if (!clean) return false;
       if (isImportingKeyboardMedia) return false;
       isImportingKeyboardMedia = true;
       try {
-        makerMetaLine.innerHTML = `${SVG_ICONS.sparkles}<span>Importing GIF/Sticker from keyboard...</span>`;
+        makerMetaLine.innerHTML = `${SVG_ICONS.sparkles}<span>Importing GIF/Sticker...</span>`;
         if (clean.startsWith("data:") || clean.startsWith("blob:") || clean.startsWith("https://") || clean.startsWith("http://")) {
-          const res = await fetch(clean, { mode: "cors" });
-          if (res.ok) {
-            const blob = await res.blob();
-            if (blob && blob.size > 0 && (blob.type.startsWith("image/") || blob.type.startsWith("video/") || /\.(gif|webp|png|jpe?g|mp4|webm)/i.test(clean))) {
-              const inferredType = (blob.type && blob.type !== "application/octet-stream")
-                ? blob.type
-                : (/\.gif/i.test(clean) ? "image/gif" : (/\.webp/i.test(clean) ? "image/webp" : "image/png"));
-              const ext = inferredType === "image/gif" ? "gif" : (inferredType.split("/")[1] || "png");
-              const file = new File([blob], `keyboard-sticker.${ext}`, { type: inferredType });
+          const blob = await fetchMediaBlobWithProxy(clean);
+          if (blob && blob.size > 0 && (blob.type.startsWith("image/") || blob.type.startsWith("video/") || /\.(gif|webp|png|jpe?g|mp4|webm)/i.test(clean))) {
+            const inferredType = (blob.type && blob.type !== "application/octet-stream")
+              ? blob.type
+              : (/\.gif/i.test(clean) ? "image/gif" : (/\.webp/i.test(clean) ? "image/webp" : "image/png"));
+            const ext = inferredType === "image/gif" ? "gif" : (inferredType.split("/")[1] || "png");
+            const file = new File([blob], `keyboard-sticker.${ext}`, { type: inferredType });
+            if (autoSave) {
+              await autoSavePickedKeyboardFile(file);
+            } else {
               await handlePickedFile(file);
-              return true;
             }
+            return true;
           }
         }
       } catch {
@@ -1203,7 +1337,10 @@ export function initNiribiliStickers(deps) {
           if (makerFlipVBtn) { makerFlipVBtn.classList.remove("is-active"); makerFlipVBtn.setAttribute("aria-pressed", "false"); }
           syncZoomUi();
           syncMotionButtonUi();
-          processMakerPreview();
+          await processMakerPreview();
+          if (autoSave && makerEncoded && makerEncoded.dataUrl) {
+            await commitStickerFromStudio(false);
+          }
           return true;
         } catch {}
       } finally {
@@ -1212,7 +1349,7 @@ export function initNiribiliStickers(deps) {
       return false;
     }
 
-    async function handleClipboardDataTransfer(dt) {
+    async function handleClipboardDataTransfer(dt, autoSave = true) {
       if (!dt) return false;
       if (dt.files && dt.files.length > 0) {
         const f = Array.from(dt.files).find((x) =>
@@ -1221,7 +1358,8 @@ export function initNiribiliStickers(deps) {
           /\.(gif|webp|png|jpe?g|mp4|webm)$/i.test(x.name || "")
         );
         if (f) {
-          await handlePickedFile(f);
+          if (autoSave) await autoSavePickedKeyboardFile(f);
+          else await handlePickedFile(f);
           return true;
         }
       }
@@ -1230,7 +1368,8 @@ export function initNiribiliStickers(deps) {
           if (item.kind === "file" && (item.type.startsWith("image/") || item.type.startsWith("video/") || item.type === "")) {
             const f = item.getAsFile();
             if (f && f.size > 0) {
-              await handlePickedFile(f);
+              if (autoSave) await autoSavePickedKeyboardFile(f);
+              else await handlePickedFile(f);
               return true;
             }
           }
@@ -1240,7 +1379,7 @@ export function initNiribiliStickers(deps) {
       if (html) {
         const m = html.match(/<(?:img|source|video)[^>]+src=["']([^"']+)["']/i);
         if (m && m[1]) {
-          const ok = await importFromUrlString(m[1]);
+          const ok = await importFromUrlString(m[1], autoSave);
           if (ok) return true;
         }
       }
@@ -1248,7 +1387,7 @@ export function initNiribiliStickers(deps) {
       if (uriList) {
         const firstUrl = uriList.split(/\r?\n/).find((line) => line && !line.startsWith("#"));
         if (firstUrl && looksLikeMediaUrl(firstUrl)) {
-          const ok = await importFromUrlString(firstUrl.trim());
+          const ok = await importFromUrlString(firstUrl.trim(), autoSave);
           if (ok) return true;
         }
       }
@@ -1256,40 +1395,37 @@ export function initNiribiliStickers(deps) {
       if (plain) {
         const urlMatch = plain.match(/https?:\/\/[^\s"'<>]+/i);
         if (urlMatch && looksLikeMediaUrl(urlMatch[0])) {
-          const ok = await importFromUrlString(urlMatch[0]);
+          const ok = await importFromUrlString(urlMatch[0], autoSave);
           if (ok) return true;
         }
       }
       return false;
     }
 
-    // Critical for Android Chrome Gboard / Samsung Keyboard GIF insertion:
-    // Modern mobile keyboards commit GIFs via `beforeinput` with `e.dataTransfer`!
+    // Critical for mobile keyboards that support rich CommitContent (Samsung Keyboard, Firefox Android, iOS):
     makerKeyboardInput.addEventListener("beforeinput", async (e) => {
       if (e.dataTransfer) {
-        const handled = await handleClipboardDataTransfer(e.dataTransfer);
+        const handled = await handleClipboardDataTransfer(e.dataTransfer, true);
         if (handled) {
           e.preventDefault();
           makerKeyboardInput.innerHTML = "";
           toggleKeyboardReceiver(false);
-          showToast("Imported GIF from keyboard!");
         }
       }
     });
 
     // Listen for paste & drop on keyboard receiver
     makerKeyboardInput.addEventListener("paste", async (e) => {
-      const handled = await handleClipboardDataTransfer(e.clipboardData);
+      const handled = await handleClipboardDataTransfer(e.clipboardData, true);
       if (handled) {
         e.preventDefault();
         makerKeyboardInput.innerHTML = "";
         toggleKeyboardReceiver(false);
-        showToast("Imported GIF from keyboard!");
       }
     });
 
     makerKeyboardInput.addEventListener("drop", async (e) => {
-      const handled = await handleClipboardDataTransfer(e.dataTransfer);
+      const handled = await handleClipboardDataTransfer(e.dataTransfer, true);
       if (handled) {
         e.preventDefault();
         makerKeyboardInput.innerHTML = "";
@@ -1303,7 +1439,7 @@ export function initNiribiliStickers(deps) {
         const src = mediaEl.src || mediaEl.getAttribute("src");
         makerKeyboardInput.innerHTML = "";
         toggleKeyboardReceiver(false);
-        const ok = await importFromUrlString(src);
+        const ok = await importFromUrlString(src, true);
         if (!ok) showToast("Could not import keyboard GIF. Try saving & importing from Gallery.");
         return;
       }
@@ -1312,7 +1448,7 @@ export function initNiribiliStickers(deps) {
       if (urlMatch && looksLikeMediaUrl(urlMatch[0])) {
         makerKeyboardInput.innerHTML = "";
         toggleKeyboardReceiver(false);
-        const ok = await importFromUrlString(urlMatch[0]);
+        const ok = await importFromUrlString(urlMatch[0], true);
         if (!ok) showToast("Could not load that GIF link. Try importing from Gallery.");
       }
     };
@@ -1332,7 +1468,7 @@ export function initNiribiliStickers(deps) {
       makerKeyboardObserver.observe(makerKeyboardInput, { childList: true, subtree: true });
     }
 
-    // 1-tap Clipboard Paste button (supports both image blobs & copied GIF URLs)
+    // 1-tap Clipboard Paste button (supports both image blobs & copied GIF URLs -> auto-saves as sticker)
     makerModalEl.querySelector("#btn-maker-paste").addEventListener("click", async () => {
       try {
         if (navigator.clipboard && typeof navigator.clipboard.read === "function") {
@@ -1344,8 +1480,7 @@ export function initNiribiliStickers(deps) {
               const ext = imgType === "image/gif" ? "gif" : (imgType.split("/")[1] || "png");
               const file = new File([blob], `pasted-sticker.${ext}`, { type: imgType });
               toggleKeyboardReceiver(false);
-              await handlePickedFile(file);
-              showToast("Imported from clipboard!");
+              await autoSavePickedKeyboardFile(file);
               return;
             }
           }
@@ -1355,17 +1490,14 @@ export function initNiribiliStickers(deps) {
           const urlMatch = clipText.match(/https?:\/\/[^\s"'<>]+/i);
           if (urlMatch && looksLikeMediaUrl(urlMatch[0])) {
             toggleKeyboardReceiver(false);
-            const ok = await importFromUrlString(urlMatch[0]);
-            if (ok) {
-              showToast("Imported GIF from link!");
-              return;
-            }
+            const ok = await importFromUrlString(urlMatch[0], true);
+            if (ok) return;
           }
         }
-        showToast("Open your keyboard's GIF tab & tap any GIF directly.");
+        showToast("Copy a GIF or link first, or pick from Gallery / Share to Niribili.");
         makerKeyboardInput.focus();
       } catch {
-        showToast("Tap the box above & pick a GIF from your keyboard.");
+        showToast("Long-press the box above to Paste a copied GIF or link.");
         makerKeyboardInput.focus();
       }
     });
@@ -1374,7 +1506,7 @@ export function initNiribiliStickers(deps) {
     document.addEventListener("paste", (e) => {
       if (!makerModalEl || makerModalEl.classList.contains("hidden")) return;
       if (document.activeElement === makerCaptionInput) return;
-      handleClipboardDataTransfer(e.clipboardData).then((handled) => {
+      handleClipboardDataTransfer(e.clipboardData, true).then((handled) => {
         if (handled) {
           e.preventDefault();
           toggleKeyboardReceiver(false);
@@ -2105,28 +2237,32 @@ export function initNiribiliStickers(deps) {
   async function deleteStickerById(stickerId) {
     if (!db || !db.stickers || !stickerId) return;
     await db.stickers.delete(stickerId);
+    revokeStickerDisplayUrl(stickerId);
     selectedDeleteIds.delete(stickerId);
-    await loadAllStickersFromDb();
+    await loadAllStickersFromDb(true);
     if (cachedStickers.length === 0 && manageMode) {
       manageMode = false;
     }
     syncTabButtons();
     syncManageUi();
-    if (drawerOpen) renderDrawerGrid();
+    if (drawerOpen) renderDrawerGrid(true);
     showToast("Sticker deleted.");
   }
 
   async function deleteStickersBatch(ids) {
     if (!db || !db.stickers || !Array.isArray(ids) || !ids.length) return;
-    await Promise.all(ids.map((id) => db.stickers.delete(id).catch(() => {})));
+    await Promise.all(ids.map((id) => {
+      revokeStickerDisplayUrl(id);
+      return db.stickers.delete(id).catch(() => {});
+    }));
     selectedDeleteIds.clear();
-    await loadAllStickersFromDb();
+    await loadAllStickersFromDb(true);
     if (cachedStickers.length === 0) {
       manageMode = false;
     }
     syncTabButtons();
     syncManageUi();
-    if (drawerOpen) renderDrawerGrid();
+    if (drawerOpen) renderDrawerGrid(true);
     showToast(ids.length === 1 ? "1 sticker deleted." : `${ids.length} stickers deleted.`);
   }
 
@@ -2146,8 +2282,14 @@ export function initNiribiliStickers(deps) {
     if (mineCountEl) mineCountEl.textContent = allCount > 0 ? String(allCount) : "";
   }
 
-  function renderDrawerGrid() {
+  function renderDrawerGrid(force = false) {
     if (!gridEl) return;
+    const gridKey = `${stickersVersion}:${activeTab}:${manageMode ? 1 : 0}:${selectedDeleteIds.size}`;
+    if (!force && gridKey === lastRenderedGridKey && gridEl.childElementCount > 0) {
+      return;
+    }
+    lastRenderedGridKey = gridKey;
+
     const items = activeTab === "favs"
       ? cachedStickers.filter((s) => s && s.isFav)
       : cachedStickers;
@@ -2186,7 +2328,7 @@ export function initNiribiliStickers(deps) {
         : "Tap to send · Long press for options";
 
       const img = document.createElement("img");
-      img.src = stk.dataUrl;
+      img.src = getStickerDisplayUrl(stk.dataUrl, stk.id);
       img.alt = isAnim ? "Animated Sticker" : "Sticker";
       img.loading = "lazy";
       img.decoding = "async";
@@ -2283,15 +2425,21 @@ export function initNiribiliStickers(deps) {
   }
 
   async function openStickerDrawer() {
+    if (!window.canCurrentUserSendStickers()) {
+      showToast("Limited User — Sticker sending is disabled. You can still view received stickers.");
+      return;
+    }
     ensureDrawerDom();
     drawerOpen = true;
     drawerEl.classList.remove("hidden");
     if (btnOpenStickers) btnOpenStickers.classList.add("is-active");
     if (els.composerInput) els.composerInput.blur();
-    await loadAllStickersFromDb();
+    if (!stickersLoadedOnce) {
+      await loadAllStickersFromDb(false);
+    }
     syncTabButtons();
     syncManageUi();
-    renderDrawerGrid();
+    renderDrawerGrid(false);
   }
 
   function closeStickerDrawer() {
@@ -2311,6 +2459,10 @@ export function initNiribiliStickers(deps) {
   // SENDING STICKERS (1-on-1 RTDB E2EE/direct + Group Fanout)
   // =========================================================================
   async function sendStickerMessage(sticker) {
+    if (!window.canCurrentUserSendStickers()) {
+      showToast("Limited User — Sticker sending is disabled. You can still view received stickers.");
+      return;
+    }
     if (!sticker || !sticker.dataUrl || !state.activeChatUid || !state.user) return;
     const receiverUid = state.activeChatUid;
     const isSavedChat = receiverUid === SAVED_CHAT_UID;
@@ -2343,7 +2495,8 @@ export function initNiribiliStickers(deps) {
     const stickerId = sticker.id || sticker.hash || clientMsgId;
     const stickerData = sticker.dataUrl;
     const stickerMime = sticker.mime || "image/webp";
-    const previewLabel = "🎨 Sticker";
+    const previewLabel = "Sticker";
+    const pushPreviewLabel = "Sent a sticker";
 
     const msgObj = {
       clientMsgId,
@@ -2484,7 +2637,7 @@ export function initNiribiliStickers(deps) {
             }
             if (typeof triggerBackgroundPush === "function") {
               const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-              Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, previewLabel, `chat-${state.user.uid}`, state.user.uid, { timestamp })).catch(() => {});
+              Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, pushPreviewLabel, `chat-${state.user.uid}`, state.user.uid, { timestamp })).catch(() => {});
             }
             if (typeof scheduleCloudAutoBackup === "function") scheduleCloudAutoBackup("auto");
           }
@@ -2493,7 +2646,7 @@ export function initNiribiliStickers(deps) {
           await push(ref(rtdb, `inbox/${receiverUid}`), payload);
           if (typeof triggerBackgroundPush === "function") {
             const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
-            Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, previewLabel, `chat-${state.user.uid}`, state.user.uid, { timestamp })).catch(() => {});
+            Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, pushPreviewLabel, `chat-${state.user.uid}`, state.user.uid, { timestamp })).catch(() => {});
           }
           await persistPromise;
           const upgraded = await upgradeMessageStatus(clientMsgId, "sent");
@@ -2520,7 +2673,7 @@ export function initNiribiliStickers(deps) {
   }
 
   // =========================================================================
-  // RENDERING STICKERS IN CHAT (Frameless 148x148 + Tap to Save to Favorites)
+  // RENDERING STICKERS IN CHAT (Dynamic Size + ObjectURL Cache + Tap to Save)
   // =========================================================================
   function renderStickerMessageContent(container, msg) {
     if (!container || !msg) return;
@@ -2530,7 +2683,7 @@ export function initNiribiliStickers(deps) {
 
     const img = document.createElement("img");
     img.className = "nb-sticker-msg-img";
-    img.src = msg.stickerData || "";
+    img.src = getStickerDisplayUrl(msg.stickerData || "", msg.stickerId || "");
     img.alt = "Sticker";
     img.loading = "lazy";
     img.decoding = "async";
@@ -2563,6 +2716,48 @@ export function initNiribiliStickers(deps) {
     });
   }
 
+  // PWA Share Target consumer: auto-save GIF/Sticker shared from Gboard or Android Share Sheet
+  (async function consumeSharedStickerPayload() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("shared_sticker") !== "1") return;
+      params.delete("shared_sticker");
+      const nextUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash;
+      try { window.history.replaceState({}, "", nextUrl); } catch {}
+      if (!("caches" in window)) return;
+      const cache = await caches.open("niribili-shared-sticker-v1");
+      const fileResp = await cache.match("/__shared_sticker_payload");
+      if (fileResp) {
+        await cache.delete("/__shared_sticker_payload");
+        const blob = await fileResp.blob();
+        const rawName = fileResp.headers.get("X-Shared-Name") || "shared-sticker.gif";
+        const name = decodeURIComponent(rawName);
+        if (blob && blob.size > 0) {
+          const mime = blob.type || (/\.gif$/i.test(name) ? "image/gif" : "image/webp");
+          const file = new File([blob], name, { type: mime });
+          ensureMakerDom();
+          if (makerFileInput) {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            makerKeyboardInput.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, cancelable: true }));
+          }
+          return;
+        }
+      }
+      const urlResp = await cache.match("/__shared_sticker_url");
+      if (urlResp) {
+        await cache.delete("/__shared_sticker_url");
+        const sharedUrl = (await urlResp.text() || "").trim();
+        if (sharedUrl) {
+          ensureMakerDom();
+          const dt = new DataTransfer();
+          dt.setData("text/plain", sharedUrl);
+          makerKeyboardInput.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, cancelable: true }));
+        }
+      }
+    } catch {}
+  })();
+
   // Expose globals for app.js & messaging/groups hooks
   window.renderStickerMessageContent = renderStickerMessageContent;
   window.closeStickerDrawer = closeStickerDrawer;
@@ -2578,7 +2773,7 @@ export function initNiribiliStickers(deps) {
   };
 
   // Preload sticker cache quietly
-  loadAllStickersFromDb();
+  loadAllStickersFromDb(true);
 
   return {
     openStickerDrawer,

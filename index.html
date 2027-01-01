@@ -1809,6 +1809,52 @@
               </div>
             </div>
 
+            <button type="button" class="settings-row settings-expand-trigger" data-panel="panel-sticker-size" aria-expanded="false">
+              <span class="settings-row-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15.5 3H8.2A5.2 5.2 0 0 0 3 8.2v7.6A5.2 5.2 0 0 0 8.2 21h5.3a2 2 0 0 0 1.41-.59l5.5-5.5A2 2 0 0 0 21 13.5V8.2A5.2 5.2 0 0 0 15.8 3h-.3Z"></path>
+                  <path d="M14 20.8V16a2 2 0 0 1 2-2h4.8"></path>
+                </svg>
+              </span>
+              <span class="settings-row-text">
+                <div class="settings-row-title">Sticker Size</div>
+                <div id="sticker-size-sub" class="settings-row-sub">148px · Default</div>
+              </span>
+              <span class="settings-chevron">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </span>
+            </button>
+            <div id="panel-sticker-size" class="settings-expand-panel hidden">
+              <div class="text-size-demo-box nb-sticker-size-demo-box" aria-label="Live sticker size preview">
+                <div id="sticker-size-demo-card" class="nb-sticker-size-demo-card">
+                  <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="nbStkDemoGrad" x1="14" y1="12" x2="106" y2="108" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="55%" stop-color="#6366f1"/>
+                        <stop offset="100%" stop-color="#a855f7"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="M74 12H34C21.85 12 12 21.85 12 34V86C12 98.15 21.85 108 34 108H70.5C73.68 108 76.73 106.74 78.98 104.49L104.49 78.98C106.74 76.73 108 73.68 108 70.5V34C108 21.85 98.15 12 86 12H74Z" fill="url(#nbStkDemoGrad)"/>
+                    <circle cx="44" cy="49" r="6" fill="#ffffff"/>
+                    <circle cx="76" cy="49" r="6" fill="#ffffff"/>
+                    <path d="M41 68C45.5 76.5 52.5 80 60 80C67.5 80 74.5 76.5 79 68" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+                    <path d="M74 107V82C74 77.58 77.58 74 82 74H107" fill="rgba(255,255,255,0.28)"/>
+                    <path d="M74 107V82C74 77.58 77.58 74 82 74H107" stroke="rgba(255,255,255,0.65)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="text-size-slider-row">
+                <span class="text-size-glyph small" style="font-size:12px;">S</span>
+                <input id="range-sticker-size" class="text-size-range" type="range" min="96" max="216" step="8" value="148" aria-label="Sticker size" />
+                <span class="text-size-glyph large" style="font-size:17px;">L</span>
+              </div>
+              <div class="text-size-footer">
+                <span id="sticker-size-readout" class="text-size-readout">148px · Default</span>
+                <button id="btn-reset-sticker-size" type="button" class="btn btn-secondary btn-sm">Reset</button>
+              </div>
+            </div>
+
             <div class="settings-row static-row" style="flex-direction: column; align-items: stretch; gap: 10px;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
                 <div style="display:flex; align-items:center; gap:13px;">

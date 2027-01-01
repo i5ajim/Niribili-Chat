@@ -419,6 +419,10 @@ export function initNiribiliAdminPanel(deps) {
           const mediaAllowed = Object.prototype.hasOwnProperty.call(mediaPermsMap, uKey)
             ? mediaPermsMap[uKey] === true
             : isOwnerAcct;
+          const stickersRoot = (mediaPermsMap && typeof mediaPermsMap._stickers === "object" && mediaPermsMap._stickers) ? mediaPermsMap._stickers : {};
+          const stickerAllowed = Object.prototype.hasOwnProperty.call(stickersRoot, uKey)
+            ? stickersRoot[uKey] === true
+            : false;
           const badgesRoot = (mediaPermsMap && typeof mediaPermsMap._badges === "object" && mediaPermsMap._badges) ? mediaPermsMap._badges : {};
           const uBadgeObj = (badgesRoot && typeof badgesRoot[uKey] === "object" && badgesRoot[uKey]) ? badgesRoot[uKey] : {};
           const isVerified = Boolean(uBadgeObj.verified);
@@ -439,6 +443,7 @@ export function initNiribiliAdminPanel(deps) {
             localPhotos,
             driveConnected,
             mediaAllowed,
+            stickerAllowed,
             isVerified,
             roleBadge,
             sortScore: exactFbOccupied + Number(liveCld.bytes || 0) + cldUpBytes + cldBwBytes
@@ -526,6 +531,16 @@ export function initNiribiliAdminPanel(deps) {
                 </div>
                 <div class="admin-user-perm-row">
                   <div class="admin-user-perm-label">
+                    <span>Sticker Sending</span>
+                    <span class="admin-perm-badge ${u.stickerAllowed ? "allowed" : "limited"}">${u.stickerAllowed ? "Allowed" : "Off"}</span>
+                  </div>
+                  <label class="admin-switch" aria-label="Toggle sticker sending for ${escapeAdminHtml(u.displayName)}">
+                    <input type="checkbox" class="admin-sticker-toggle-input" data-uid="${escapeAdminHtml(u.uid)}" data-name="${escapeAdminHtml(u.displayName)}" ${u.stickerAllowed ? "checked" : ""} />
+                    <span class="admin-switch-slider"></span>
+                  </label>
+                </div>
+                <div class="admin-user-perm-row">
+                  <div class="admin-user-perm-label">
                     <span>Blue Tick (Verified)</span>
                     <span class="admin-perm-badge ${u.isVerified ? "allowed" : "limited"}">${u.isVerified ? "Verified ✓" : "Off"}</span>
                   </div>
@@ -555,6 +570,37 @@ export function initNiribiliAdminPanel(deps) {
               usersListEl.dataset.mediaToggleBound = "1";
               usersListEl.addEventListener("change", async (ev) => {
                 if (state.mode !== "firebase" || !state.firebase) return;
+                const stkInput = ev.target && ev.target.closest ? ev.target.closest(".admin-sticker-toggle-input") : null;
+                if (stkInput) {
+                  const targetUid = stkInput.dataset.uid;
+                  const targetName = stkInput.dataset.name || "User";
+                  const nextAllowed = Boolean(stkInput.checked);
+                  const row = stkInput.closest(".admin-user-perm-row");
+                  const badge = row ? row.querySelector(".admin-perm-badge") : null;
+                  stkInput.disabled = true;
+                  try {
+                    if (!state.firebase || !state.firebase.rtdb || !state.firebase.set) {
+                      throw new Error("Firebase not ready");
+                    }
+                    await state.firebase.set(
+                      state.firebase.ref(state.firebase.rtdb, `mediaPermissions/_stickers/${targetUid}`),
+                      nextAllowed
+                    );
+                    if (badge) {
+                      badge.textContent = nextAllowed ? "Allowed" : "Off";
+                      badge.classList.toggle("allowed", nextAllowed);
+                      badge.classList.toggle("limited", !nextAllowed);
+                    }
+                    showToast(nextAllowed ? `Sticker sending enabled for ${targetName}` : `Sticker sending disabled for ${targetName}`);
+                  } catch (err) {
+                    stkInput.checked = !nextAllowed;
+                    showToast("Permission denied — update Firebase Rules with mediaPermissions first.");
+                  } finally {
+                    stkInput.disabled = false;
+                  }
+                  return;
+                }
+
                 const verInput = ev.target && ev.target.closest ? ev.target.closest(".admin-verified-toggle-input") : null;
                 if (verInput) {
                   const targetUid = verInput.dataset.uid;

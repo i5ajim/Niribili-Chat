@@ -193,7 +193,7 @@ export function initNiribiliGroupsV1(deps) {
         const isWeakNet = Boolean(window.NiribiliTurboNet && window.NiribiliTurboNet.isLowBandwidth());
         const safeText = (msgPayload && typeof msgPayload.text === "string" && msgPayload.text.trim().length > 0)
           ? msgPayload.text
-          : (msgPayload && (msgPayload.mediaType === "sticker" || msgPayload.stickerData) ? "🎨 Sticker" : (msgPayload && msgPayload.imageUrl ? "📷 Photo" : "[message]"));
+          : (msgPayload && (msgPayload.mediaType === "sticker" || msgPayload.stickerData) ? "Sticker" : (msgPayload && msgPayload.imageUrl ? "📷 Photo" : "[message]"));
         const msgId = (msgPayload && msgPayload.clientMsgId) || makeClientId();
         const msgTs = Number((msgPayload && msgPayload.timestamp) || getAccurateNow());
         const envelope = stripUndefinedDeep({
@@ -441,7 +441,7 @@ export function initNiribiliGroupsV1(deps) {
           if (typeof window.markPeerLiveActivity === "function" && env.senderUid) window.markPeerLiveActivity(env.senderUid);
           await db.messages.add(msgObj);
           const rawPreviewText = msgObj.type === "sticker"
-            ? "🎨 Sticker"
+            ? "Sticker"
             : (msgObj.text || (msgObj.imageUrl ? "📷 Photo" : ""));
           const cleanPreviewBody = (typeof formatSharedContactPreview === "function")
             ? formatSharedContactPreview(rawPreviewText)

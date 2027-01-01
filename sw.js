@@ -1,4 +1,5 @@
-const CACHE_NAME = "niribili-pwa-v38";
+const CACHE_NAME = "niribili-pwa-v39";
+const SHARE_STICKER_CACHE = "niribili-shared-sticker-v1";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -41,16 +42,43 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== SHARE_STICKER_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
 
+  // PWA Web Share Target: receive GIF/Sticker shared from Android Gboard or Gallery
+  if (req.method === "POST" && url.origin === self.location.origin && url.pathname === "/share-sticker") {
+    event.respondWith((async () => {
+      try {
+        const formData = await req.formData();
+        const mediaFile = formData.get("media");
+        const sharedUrl = String(formData.get("url") || formData.get("text") || "").trim();
+        const cache = await caches.open(SHARE_STICKER_CACHE);
+        if (mediaFile && typeof mediaFile.arrayBuffer === "function" && mediaFile.size > 0) {
+          const buf = await mediaFile.arrayBuffer();
+          await cache.put("/__shared_sticker_payload", new Response(buf, {
+            headers: {
+              "Content-Type": mediaFile.type || "image/gif",
+              "X-Shared-Name": encodeURIComponent(mediaFile.name || "shared-sticker.gif")
+            }
+          }));
+        } else if (sharedUrl) {
+          await cache.put("/__shared_sticker_url", new Response(sharedUrl, {
+            headers: { "Content-Type": "text/plain" }
+          }));
+        }
+      } catch {}
+      return Response.redirect("/?shared_sticker=1", 303);
+    })());
+    return;
+  }
+
+  if (req.method !== "GET") return;
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (req.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {

@@ -118,7 +118,13 @@ export function initInChatBackgroundAlertSystem(deps) {
           cleanText = formatSharedContactPreview(cleanText);
         }
         if (!cleanText) cleanText = "New message";
-        if (previewEl) previewEl.textContent = cleanText;
+        if (previewEl) {
+          if (typeof window.renderSmartPreviewText === "function") {
+            window.renderSmartPreviewText(previewEl, cleanText);
+          } else {
+            previewEl.textContent = cleanText;
+          }
+        }
 
         if (_bannerTimer) clearTimeout(_bannerTimer);
         bannerEl.style.transform = "";

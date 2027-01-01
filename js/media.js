@@ -2913,6 +2913,26 @@ export function initNiribiliCloudinaryHDMedia(deps) {
             container.appendChild(wrap);
             return;
           }
+          // Sleek SVG Sticker pill for Chat List, Notifications & Reply Previews ("You: 🎨 Sticker", "You: Sticker", "Sajim: Sticker", "Sent a sticker")
+          const sm = str.match(/^(.*?)?(?:🎨\s*)?(?:Sent\s+a\s+)?Sticker$/i);
+          if (sm) {
+            container.textContent = "";
+            const prefix = (sm[1] || "").trim();
+            const wrap = document.createElement("span");
+            wrap.className = "nb-voice-preview-inline";
+            if (prefix) {
+              const pEl = document.createElement("span");
+              pEl.className = "nb-voice-preview-prefix";
+              pEl.textContent = prefix;
+              wrap.appendChild(pEl);
+            }
+            const pill = document.createElement("span");
+            pill.className = "nb-sticker-preview-pill";
+            pill.innerHTML = `<svg class="nb-sticker-preview-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H8.2A5.2 5.2 0 0 0 3 8.2v7.6A5.2 5.2 0 0 0 8.2 21h5.3a2 2 0 0 0 1.41-.59l5.5-5.5A2 2 0 0 0 21 13.5V8.2A5.2 5.2 0 0 0 15.8 3h-.3Z"></path><path d="M14 20.8V16a2 2 0 0 1 2-2h4.8"></path></svg><span class="nb-sticker-preview-label">Sticker</span>`;
+            wrap.appendChild(pill);
+            container.appendChild(wrap);
+            return;
+          }
           container.textContent = "";
           appendTextWithCustomEmojis(container, str);
         };

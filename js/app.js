@@ -2782,6 +2782,54 @@ function applyEmojiSize(pct, persist = false, skipDemo = false) {
   applyEmojiSize(parseFloat(getSettingsPref("niribili_emoji_size", "100")), false, true);
 })();
 
+function getStickerSizeLabel(px) {
+  if (px <= 108) return "Small";
+  if (px <= 132) return "Compact";
+  if (px <= 156) return "Default";
+  if (px <= 188) return "Large";
+  return "Extra Large";
+}
+
+function applyStickerSize(px, persist = false) {
+  const clamped = Math.min(216, Math.max(96, Math.round(Number(px) || 148)));
+  document.documentElement.style.setProperty("--sticker-msg-size", `${clamped}px`);
+  const label = `${clamped}px · ${getStickerSizeLabel(clamped)}`;
+  const sub = $("sticker-size-sub");
+  const readout = $("sticker-size-readout");
+  const range = $("range-sticker-size");
+  const demoCard = $("sticker-size-demo-card");
+  if (sub) sub.textContent = label;
+  if (readout) readout.textContent = label;
+  if (range && Number(range.value) !== clamped) range.value = String(clamped);
+  if (demoCard) {
+    const previewPx = Math.round(clamped * 0.62);
+    demoCard.style.width = `${previewPx}px`;
+    demoCard.style.height = `${previewPx}px`;
+  }
+  if (persist) setSettingsPref("niribili_sticker_size", clamped);
+}
+window.applyStickerSize = applyStickerSize;
+
+// Apply saved sticker size immediately on app load & bind slider/reset once
+(function initStickerSizeSetting() {
+  const rangeStickerSize = $("range-sticker-size");
+  if (rangeStickerSize && !rangeStickerSize.dataset.bound) {
+    rangeStickerSize.dataset.bound = "1";
+    rangeStickerSize.addEventListener("input", () => {
+      applyStickerSize(parseFloat(rangeStickerSize.value), true);
+    });
+  }
+  const btnResetStickerSize = $("btn-reset-sticker-size");
+  if (btnResetStickerSize && !btnResetStickerSize.dataset.bound) {
+    btnResetStickerSize.dataset.bound = "1";
+    btnResetStickerSize.addEventListener("click", () => {
+      applyStickerSize(148, true);
+      showToast("Sticker size reset to default.");
+    });
+  }
+  applyStickerSize(parseFloat(getSettingsPref("niribili_sticker_size", "148")), false);
+})();
+
 function syncDownloadPrefUI() {
   const pref = getSettingsPref("niribili_dl_pref", "wifi");
   const labels = { wifi: "Wi-Fi Only", all: "Wi-Fi & Mobile", never: "Never" };
@@ -7710,9 +7758,15 @@ async function boot() {
         if (typeof window.subscribeMyMediaPermission === "function") {
           window.subscribeMyMediaPermission(fbUser.uid);
         }
+        if (typeof window.subscribeMyStickerPermission === "function") {
+          window.subscribeMyStickerPermission(fbUser.uid);
+        }
       } else {
         if (typeof window.unsubscribeMyMediaPermission === "function") {
           window.unsubscribeMyMediaPermission();
+        }
+        if (typeof window.unsubscribeMyStickerPermission === "function") {
+          window.unsubscribeMyStickerPermission();
         }
         state.mode = "guest";
         state.user = null;
