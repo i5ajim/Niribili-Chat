@@ -305,7 +305,8 @@
     #active-chat.has-custom-theme .composer-input::placeholder {
       color: var(--custom-bar-muted, rgba(255, 255, 255, 0.62)) !important;
     }
-    #active-chat.has-custom-theme .composer-attach-btn {
+    #active-chat.has-custom-theme .composer-attach-btn,
+    #active-chat.has-custom-theme .composer-sticker-btn {
       color: var(--custom-bar-text, #ffffff) !important;
     }
     #active-chat.has-custom-theme .chat-pill-surface {

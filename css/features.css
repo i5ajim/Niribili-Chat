@@ -1102,8 +1102,8 @@
 
     /* === Cloudinary HD Photo & Lightbox === */
     .composer-attach-btn {
-      width: 38px;
-      height: 38px;
+      width: 36px;
+      height: 36px;
       border-radius: 50%;
       border: none;
       background: transparent;
@@ -1113,13 +1113,17 @@
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
-      transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+      -webkit-tap-highlight-color: transparent;
+      transition: color 0.15s ease, transform 0.12s ease;
     }
-    .composer-attach-btn:hover {
-      background: var(--surface-2, rgba(128,128,128,0.14));
-      color: var(--accent, #25d366);
+    .composer-attach-btn:hover,
+    .composer-attach-btn:focus,
+    .composer-attach-btn:focus-visible {
+      background: transparent;
+      outline: none;
     }
     .composer-attach-btn:active {
+      background: transparent;
       transform: scale(0.92);
     }
     .photo-preview-bar {
