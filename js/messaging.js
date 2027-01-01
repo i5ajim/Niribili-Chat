@@ -1149,7 +1149,7 @@ export function initNiribiliMessaging(deps) {
             Object.assign(payload, enc);
           }
           const pushPreviewText = outgoingPreview;
-          const payloadBytes = new Blob([JSON.stringify(payload)]).size;
+          const payloadBytes = JSON.stringify(payload).length;
 
           if (window.NiribiliTurboNet && typeof window.NiribiliTurboNet.enqueueAndSend === "function") {
             const sentOk = await window.NiribiliTurboNet.enqueueAndSend({
@@ -1159,22 +1159,25 @@ export function initNiribiliMessaging(deps) {
               previewText: pushPreviewText,
               timestamp
             });
-            await persistPromise;
             if (sentOk) {
-              try {
-                if (typeof window.recordUserFirebaseTextUsage === "function") {
-                  window.recordUserFirebaseTextUsage({ bytes: payloadBytes, count: 1 });
-                }
-              } catch {}
-              const upgraded = await upgradeMessageStatus(clientMsgId, "sent");
-              if (upgraded && state.activeChatUid === receiverUid) {
+              // Instant 0ms checkmark update on server ACK (don't wait for IndexedDB write!)
+              if (state.activeChatUid === receiverUid) {
                 patchMessageStatusInDom(clientMsgId, "sent");
               }
               if (typeof triggerBackgroundPush === "function") {
                 const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
                 Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, pushPreviewText, `chat-${state.user.uid}`, state.user.uid, { timestamp })).catch(() => {});
               }
+              try {
+                if (typeof window.recordUserFirebaseTextUsage === "function") {
+                  window.recordUserFirebaseTextUsage({ bytes: payloadBytes, count: 1 });
+                }
+              } catch {}
+              await persistPromise;
+              await upgradeMessageStatus(clientMsgId, "sent");
               if (typeof scheduleCloudAutoBackup === "function") scheduleCloudAutoBackup("auto");
+            } else {
+              await persistPromise;
             }
           } else {
             const { rtdb, ref, push } = state.firebase;

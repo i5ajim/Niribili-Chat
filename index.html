@@ -183,6 +183,26 @@
         <stop offset="55%" stop-color="#10b981"/>
         <stop offset="100%" stop-color="#047857"/>
       </linearGradient>
+      <linearGradient id="lg-diamond" x1="15%" y1="5%" x2="85%" y2="95%">
+        <stop offset="0%" stop-color="#e0f2fe"/>
+        <stop offset="48%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#0284c7"/>
+      </linearGradient>
+      <linearGradient id="lg-cosmic" x1="12%" y1="8%" x2="88%" y2="92%">
+        <stop offset="0%" stop-color="#f472b6"/>
+        <stop offset="50%" stop-color="#8b5cf6"/>
+        <stop offset="100%" stop-color="#312e81"/>
+      </linearGradient>
+      <linearGradient id="lg-sakura" x1="20%" y1="0%" x2="80%" y2="100%">
+        <stop offset="0%" stop-color="#fff1f2"/>
+        <stop offset="52%" stop-color="#fda4af"/>
+        <stop offset="100%" stop-color="#f43f5e"/>
+      </linearGradient>
+      <linearGradient id="lg-ghost" x1="25%" y1="0%" x2="75%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="68%" stop-color="#f1f5f9"/>
+        <stop offset="100%" stop-color="#cbd5e1"/>
+      </linearGradient>
     </defs>
   </svg>
 
@@ -1311,14 +1331,15 @@
   </div>
 
   <!-- =======================================================================
-       MODAL 4: EXTENDED SVG REACTION PICKER & QUICK BAR CUSTOMIZER
+       MODAL 4: MESSENGER-STYLE REACTION PICKER, KEYBOARD EMOJI & CUSTOM SVG PACK
        ======================================================================= -->
-  <div id="reaction-picker-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Choose reaction">
-    <div class="modal-card modal-card-compact">
-      <div class="modal-header" style="margin-bottom: 6px;">
-        <h2 id="reaction-picker-title" class="modal-title" style="font-size: 15.5px;">Reactions</h2>
+  <div id="reaction-picker-modal" class="modal-overlay reaction-sheet-overlay hidden" role="dialog" aria-modal="true" aria-label="Choose reaction">
+    <div class="modal-card reaction-sheet-card">
+      <div class="reaction-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header reaction-sheet-header">
+        <h2 id="reaction-picker-title" class="modal-title" style="font-size: 16px;">React</h2>
         <div style="display:flex;align-items:center;gap:6px;">
-          <button id="btn-toggle-customize-react" type="button" class="btn btn-secondary btn-sm" style="padding:5px 10px;font-size:12px;">Customize</button>
+          <button id="btn-toggle-customize-react" type="button" class="btn btn-secondary btn-sm reaction-customize-toggle">Customize</button>
           <button id="btn-close-reaction-picker" class="icon-btn" aria-label="Close">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -1328,15 +1349,79 @@
         </div>
       </div>
 
-      <p id="reaction-picker-hint" style="font-size:12px;color:var(--text-secondary);margin-bottom:4px;">
-        Tap any icon to react to this message.
+      <!-- Messenger-style 6-Slot Quick Bar Preview (shown in Customize mode) -->
+      <div id="reaction-customize-tray" class="reaction-customize-tray hidden">
+        <div id="reaction-customize-slots" class="reaction-customize-slots" role="group" aria-label="Quick reaction slots"></div>
+      </div>
+
+      <!-- Native Device Keyboard Emoji Input -->
+      <div class="reaction-kbd-wrap">
+        <span class="reaction-kbd-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+            <line x1="9" y1="9" x2="9.01" y2="9"></line>
+            <line x1="15" y1="9" x2="15.01" y2="9"></line>
+          </svg>
+        </span>
+        <input
+          id="reaction-keyboard-input"
+          class="reaction-kbd-input"
+          type="text"
+          inputmode="text"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          placeholder="Pick any emoji from your keyboard…"
+          aria-label="Pick any emoji from your keyboard"
+        />
+        <span class="reaction-kbd-badge">Keyboard</span>
+      </div>
+      <div id="reaction-keyboard-hint" class="reaction-kbd-hint" aria-live="polite"></div>
+
+      <p id="reaction-picker-hint" class="reaction-picker-hint">
+        Tap the keyboard box for any emoji, or choose below.
       </p>
 
-      <div id="reaction-picker-grid" class="reaction-grid"></div>
+      <!-- Segmented Tabs: Standard Emojis vs Custom SVGs (Premium) -->
+      <div class="reaction-tabs" role="tablist">
+        <button id="reaction-tab-emojis" type="button" class="reaction-tab-btn active" role="tab">
+          <span>😊</span>
+          <span>Emojis</span>
+        </button>
+        <button id="reaction-tab-svgs" type="button" class="reaction-tab-btn" role="tab">
+          <span>✦</span>
+          <span>Custom SVGs</span>
+          <span class="reaction-tab-pro">PRO</span>
+        </button>
+      </div>
 
-      <div id="reaction-customize-footer" class="hidden" style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:8px;">
+      <!-- Recent Reactions Row (Emojis tab) -->
+      <div id="reaction-recent-section" class="reaction-recent-section hidden">
+        <div class="reaction-mini-label">Recent</div>
+        <div id="reaction-recent-row" class="reaction-recent-row"></div>
+      </div>
+
+      <!-- Category Jump Pills (Emojis tab) -->
+      <div id="reaction-emoji-cats" class="reaction-emoji-cats"></div>
+
+      <!-- Premium Info Banner (Custom SVGs tab for non-premium users) -->
+      <div id="reaction-svg-premium-banner" class="reaction-svg-premium-banner hidden">
+        <span class="rspb-icon">👑</span>
+        <div class="rspb-text">
+          <strong>Niribili Premium SVGs</strong>
+          <span>Exclusive handcrafted SVG reactions for Premium members.</span>
+        </div>
+      </div>
+
+      <!-- Scrollable Picker Grid -->
+      <div class="reaction-picker-scroll">
+        <div id="reaction-picker-grid" class="reaction-emoji-grid"></div>
+      </div>
+
+      <div id="reaction-customize-footer" class="reaction-customize-footer hidden">
         <button id="btn-reset-reactions" type="button" class="btn btn-secondary btn-sm">Reset Default</button>
-        <button id="btn-save-reactions" type="button" class="btn btn-primary btn-sm">Done</button>
+        <button id="btn-save-reactions" type="button" class="btn btn-primary btn-sm">Save Bar</button>
       </div>
     </div>
   </div>
@@ -1819,7 +1904,7 @@
               </span>
               <span class="settings-row-text">
                 <div class="settings-row-title">Sticker Size</div>
-                <div id="sticker-size-sub" class="settings-row-sub">148px · Default</div>
+                <div id="sticker-size-sub" class="settings-row-sub">128px · Default</div>
               </span>
               <span class="settings-chevron">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -1847,11 +1932,11 @@
               </div>
               <div class="text-size-slider-row">
                 <span class="text-size-glyph small" style="font-size:12px;">S</span>
-                <input id="range-sticker-size" class="text-size-range" type="range" min="96" max="216" step="8" value="148" aria-label="Sticker size" />
+                <input id="range-sticker-size" class="text-size-range" type="range" min="64" max="176" step="8" value="128" aria-label="Sticker size" />
                 <span class="text-size-glyph large" style="font-size:17px;">L</span>
               </div>
               <div class="text-size-footer">
-                <span id="sticker-size-readout" class="text-size-readout">148px · Default</span>
+                <span id="sticker-size-readout" class="text-size-readout">128px · Default</span>
                 <button id="btn-reset-sticker-size" type="button" class="btn btn-secondary btn-sm">Reset</button>
               </div>
             </div>

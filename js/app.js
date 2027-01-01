@@ -10,6 +10,7 @@ import { initNiribiliCrypto } from "/js/crypto.js";
 import { initNiribiliMessaging } from "/js/messaging.js";
 import { initNiribiliFirebaseCore } from "/js/firebase-core.js";
 import { initNiribiliStickers } from "/js/stickers.js";
+import { initNiribiliReactions, DEFAULT_QUICK_REACTIONS } from "/js/reactions.js";
 /* =========================================================================
    1. FIREBASE CONFIGURATION (Niribili-Chat)
    ========================================================================= */
@@ -145,172 +146,6 @@ const db = createLocalDB();
    3. APP STATE & CONSTANTS
    ========================================================================= */
 const SAVED_CHAT_UID = "__saved_messages__";
-const DEFAULT_QUICK_REACTIONS = ["heart", "laugh", "wow", "sad", "like", "fire"];
-
-const REACTION_ICONS = [
-  {
-    key: "heart",
-    label: "Love",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 28.4C15.5 28.4 15 28.2 14.6 27.9C9.1 23.6 3.2 18.6 3.2 11.9C3.2 7.4 6.7 4 11.1 4C13.5 4 15.1 5.1 16 6.4C16.9 5.1 18.5 4 20.9 4C25.3 4 28.8 7.4 28.8 11.9C28.8 18.6 22.9 23.6 17.4 27.9C17 28.2 16.5 28.4 16 28.4Z" fill="url(#rg-heart)"/><path d="M7.2 11.4C7.2 8.7 9 7 11.2 7C12.1 7 12.6 7.5 12.4 8.2C12.2 8.8 11.6 9 11 9.2C9.6 9.6 8.9 10.6 8.8 12C8.7 12.7 8.1 13.1 7.6 12.9C7.3 12.7 7.2 12.1 7.2 11.4Z" fill="#ffffff" fill-opacity="0.45"/></svg>`
-  },
-  {
-    key: "laugh",
-    label: "Haha",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" fill="url(#rg-face)"/><ellipse cx="11.5" cy="8.5" rx="5.5" ry="2.6" transform="rotate(-18 11.5 8.5)" fill="#ffffff" fill-opacity="0.35"/><circle cx="8.5" cy="17.2" r="2.6" fill="url(#rg-cheek)"/><circle cx="23.5" cy="17.2" r="2.6" fill="url(#rg-cheek)"/><path d="M8.8 12.2C9.8 10.8 11.8 10.8 12.8 12.2" stroke="#5c2d0c" stroke-width="2.2" stroke-linecap="round"/><path d="M19.2 12.2C20.2 10.8 22.2 10.8 23.2 12.2" stroke="#5c2d0c" stroke-width="2.2" stroke-linecap="round"/><path d="M9.4 16.5H22.6C23.1 16.5 23.4 17 23.2 17.5C22.1 21.3 19.3 23.6 16 23.6C12.7 23.6 9.9 21.3 8.8 17.5C8.6 17 8.9 16.5 9.4 16.5Z" fill="#5c2d0c"/><path d="M10.4 17.3H21.6C21.3 18.4 20.8 19.1 20.1 19.1H11.9C11.2 19.1 10.7 18.4 10.4 17.3Z" fill="#ffffff"/><path d="M12.5 21.6C13.5 20.6 14.7 20.2 16 20.2C17.3 20.2 18.5 20.6 19.5 21.6C18.5 22.7 17.3 23.2 16 23.2C14.7 23.2 13.5 22.7 12.5 21.6Z" fill="#fb7185"/><path d="M6.4 13.6C4.7 15.2 3.2 16.6 3.7 18.1C4.2 19.5 6 19.8 7 18.7C8 17.6 7.4 15.4 6.4 13.6Z" fill="url(#lg-tear)"/><path d="M25.6 13.6C27.3 15.2 28.8 16.6 28.3 18.1C27.8 19.5 26 19.8 25 18.7C24 17.6 24.6 15.4 25.6 13.6Z" fill="url(#lg-tear)"/></svg>`
-  },
-  {
-    key: "wow",
-    label: "Wow",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" fill="url(#rg-face)"/><ellipse cx="11.5" cy="8.2" rx="5.5" ry="2.4" transform="rotate(-18 11.5 8.2)" fill="#ffffff" fill-opacity="0.35"/><path d="M9.4 9.5C10.5 8.4 12.1 8.2 13.2 8.8" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/><path d="M22.6 9.5C21.5 8.4 19.9 8.2 18.8 8.8" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="11.3" cy="13.5" rx="1.9" ry="2.3" fill="#451a03"/><circle cx="10.7" cy="12.7" r="0.7" fill="#ffffff"/><ellipse cx="20.7" cy="13.5" rx="1.9" ry="2.3" fill="#451a03"/><circle cx="20.1" cy="12.7" r="0.7" fill="#ffffff"/><ellipse cx="16" cy="21.4" rx="3.2" ry="4.2" fill="#5c2d0c"/><ellipse cx="16" cy="23.2" rx="1.8" ry="1.3" fill="#9a3412"/></svg>`
-  },
-  {
-    key: "sad",
-    label: "Sad",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" fill="url(#rg-sad-face)"/><ellipse cx="11.5" cy="8.5" rx="5.2" ry="2.4" transform="rotate(-18 11.5 8.5)" fill="#ffffff" fill-opacity="0.32"/><path d="M8.8 11.2C10.2 10.9 11.7 10.2 12.8 9.2" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/><path d="M23.2 11.2C21.8 10.9 20.3 10.2 19.2 9.2" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/><circle cx="11.4" cy="14.2" r="1.9" fill="#451a03"/><circle cx="10.8" cy="13.5" r="0.65" fill="#ffffff"/><circle cx="20.6" cy="14.2" r="1.9" fill="#451a03"/><circle cx="20" cy="13.5" r="0.65" fill="#ffffff"/><path d="M11.6 22.2C12.8 20.4 14.3 19.6 16 19.6C17.7 19.6 19.2 20.4 20.4 22.2" stroke="#5c2d0c" stroke-width="2.1" stroke-linecap="round"/><path d="M23.2 16.4C24.7 18.8 25.5 20.4 25.5 21.8C25.5 23.4 24.4 24.6 23 24.6C21.6 24.6 20.5 23.4 20.5 21.8C20.5 20.4 21.4 18.8 23.2 16.4Z" fill="url(#lg-tear)"/><circle cx="22.1" cy="21.5" r="0.85" fill="#ffffff" fill-opacity="0.75"/></svg>`
-  },
-  {
-    key: "like",
-    label: "Like",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13.5" fill="url(#lg-like)"/><ellipse cx="11.8" cy="8.4" rx="5.2" ry="2.2" transform="rotate(-20 11.8 8.4)" fill="#ffffff" fill-opacity="0.28"/><path d="M8.8 14.8C8.8 14 9.4 13.4 10.2 13.4H11.8V22.4H10.2C9.4 22.4 8.8 21.8 8.8 21V14.8Z" fill="#ffffff"/><path d="M13.3 13.8L16.3 8.9C16.7 8.2 17.6 7.9 18.3 8.3C18.9 8.6 19.2 9.3 19.1 10L18.5 13H22.1C23.3 13 24.1 14.1 23.8 15.2L22.5 20.6C22.2 21.7 21.2 22.4 20.1 22.4H13.3V13.8Z" fill="#ffffff"/></svg>`
-  },
-  {
-    key: "fire",
-    label: "Fire",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M17.2 3.2C18.4 7.6 15.3 10.4 13.6 12.8C11.8 15.3 10.5 17.4 10.5 20.2C10.5 24.6 13.8 28.2 18.1 28.2C22.8 28.2 26.2 24.6 26.2 19.8C26.2 15.2 23.5 11.2 21.5 9.2C21.2 11.2 20.2 12.6 18.8 13.1C19.6 9.6 19.1 5.9 17.2 3.2Z" fill="url(#rg-fire-outer)"/><path d="M10.2 12.2C8.1 14.5 6.4 17.3 6.4 20.6C6.4 25.1 9.9 28.4 14.6 28.4C11.9 27.2 10.4 24.6 10.4 21.4C10.4 18.2 11.7 15.6 13.2 13.6C12 13.8 10.9 13.3 10.2 12.2Z" fill="url(#rg-fire-outer)"/><path d="M17.2 16.4C17.8 18.5 16.4 20 15.5 21.2C14.6 22.4 14 23.5 14 24.8C14 26.7 15.6 28.1 17.6 28.1C19.8 28.1 21.4 26.5 21.4 24.3C21.4 21.7 19.8 19.2 17.2 16.4Z" fill="url(#lg-fire-inner)"/></svg>`
-  },
-  {
-    key: "love_eyes",
-    label: "Adore",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" fill="url(#rg-face)"/><ellipse cx="11.5" cy="8.2" rx="5.2" ry="2.2" transform="rotate(-18 11.5 8.2)" fill="#ffffff" fill-opacity="0.34"/><path d="M10.8 16.1C10.5 16.1 7 13.5 7 11.1C7 9.7 8.1 8.8 9.4 8.8C10.1 8.8 10.6 9.2 10.8 9.7C11 9.2 11.5 8.8 12.2 8.8C13.5 8.8 14.6 9.7 14.6 11.1C14.6 13.5 11.1 16.1 10.8 16.1Z" fill="url(#rg-heart)"/><path d="M21.2 16.1C20.9 16.1 17.4 13.5 17.4 11.1C17.4 9.7 18.5 8.8 19.8 8.8C20.5 8.8 21 9.2 21.2 9.7C21.4 9.2 21.9 8.8 22.6 8.8C23.9 8.8 25 9.7 25 11.1C25 13.5 21.5 16.1 21.2 16.1Z" fill="url(#rg-heart)"/><path d="M10.6 18.8H21.4C20.7 22.1 18.6 24 16 24C13.4 24 11.3 22.1 10.6 18.8Z" fill="#5c2d0c"/><path d="M13 22.4C13.9 21.4 14.9 21 16 21C17.1 21 18.1 21.4 19 22.4C18.1 23.3 17.1 23.7 16 23.7C14.9 23.7 13.9 23.3 13 22.4Z" fill="#fb7185"/></svg>`
-  },
-  {
-    key: "angry",
-    label: "Angry",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" fill="url(#rg-angry)"/><ellipse cx="11.5" cy="8.2" rx="5" ry="2.2" transform="rotate(-18 11.5 8.2)" fill="#ffffff" fill-opacity="0.28"/><path d="M8.8 11.4L13.6 13.6" stroke="#450a0a" stroke-width="2.2" stroke-linecap="round"/><path d="M23.2 11.4L18.4 13.6" stroke="#450a0a" stroke-width="2.2" stroke-linecap="round"/><circle cx="11.4" cy="15.2" r="1.7" fill="#450a0a"/><circle cx="20.6" cy="15.2" r="1.7" fill="#450a0a"/><path d="M11.6 22.5C12.8 20.6 14.4 19.9 16 19.9C17.6 19.9 19.2 20.6 20.4 22.5" stroke="#450a0a" stroke-width="2.2" stroke-linecap="round"/></svg>`
-  },
-  {
-    key: "cool",
-    label: "Cool",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" fill="url(#rg-face)"/><rect x="5.8" y="10.8" width="9.2" height="6.2" rx="2.6" fill="#0f172a"/><rect x="17" y="10.8" width="9.2" height="6.2" rx="2.6" fill="#0f172a"/><path d="M14.8 13.2H17.2" stroke="#0f172a" stroke-width="2.2"/><path d="M7.6 12.2L10.6 15.2" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.4" stroke-linecap="round"/><path d="M18.8 12.2L21.8 15.2" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.4" stroke-linecap="round"/><path d="M11.4 20.6C12.8 22.4 14.5 23.1 16.4 23C18.2 22.9 19.7 22 20.8 20.4" stroke="#5c2d0c" stroke-width="2.1" stroke-linecap="round"/></svg>`
-  },
-  {
-    key: "kiss",
-    label: "Kiss",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" fill="url(#rg-face)"/><ellipse cx="11.5" cy="8.2" rx="5.2" ry="2.2" transform="rotate(-18 11.5 8.2)" fill="#ffffff" fill-opacity="0.34"/><circle cx="11.2" cy="13.6" r="1.9" fill="#451a03"/><circle cx="10.6" cy="12.9" r="0.65" fill="#ffffff"/><path d="M18.8 13.6C19.8 12.3 21.6 12.3 22.6 13.6" stroke="#5c2d0c" stroke-width="2.1" stroke-linecap="round"/><path d="M14.4 18.8C15.8 18.8 16.8 19.5 16.8 20.3C16.8 21.1 15.8 21.4 15.2 21.4C15.9 21.5 16.9 22 16.9 22.8C16.9 23.6 15.8 24.2 14.4 24.2" stroke="#5c2d0c" stroke-width="1.9" stroke-linecap="round"/><path d="M23.5 26.8C23.2 26.8 19.8 24.3 19.8 22.1C19.8 20.8 20.8 19.9 22 19.9C22.7 19.9 23.2 20.3 23.5 20.8C23.8 20.3 24.3 19.9 25 19.9C26.2 19.9 27.2 20.8 27.2 22.1C27.2 24.3 23.8 26.8 23.5 26.8Z" fill="url(#rg-heart)"/></svg>`
-  },
-  {
-    key: "star",
-    label: "Star",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3.2L19.9 11.1L28.6 12.4L22.3 18.5L23.8 27.2L16 23.1L8.2 27.2L9.7 18.5L3.4 12.4L12.1 11.1L16 3.2Z" fill="url(#lg-gold)" stroke="#d97706" stroke-width="0.8" stroke-linejoin="round"/><path d="M16 6.2L18.4 11.2L13.6 12.8L16 6.2Z" fill="#ffffff" fill-opacity="0.45"/></svg>`
-  },
-  {
-    key: "party",
-    label: "Celebrate",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13.5" fill="url(#lg-purple)"/><path d="M16 7L17.8 12.8L23.6 14.6L17.8 16.4L16 22.2L14.2 16.4L8.4 14.6L14.2 12.8L16 7Z" fill="#fef08a"/><circle cx="23.5" cy="9.5" r="1.8" fill="#38bdf8"/><circle cx="9" cy="21.5" r="1.6" fill="#fb7185"/><circle cx="22.8" cy="22" r="1.4" fill="#6ee7b7"/></svg>`
-  },
-  {
-    key: "clap",
-    label: "Awesome",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13.5" fill="url(#lg-mint)"/><ellipse cx="11.8" cy="8.4" rx="5.2" ry="2.2" transform="rotate(-20 11.8 8.4)" fill="#ffffff" fill-opacity="0.28"/><path d="M10.2 16.2L14.2 20.2L22.2 12.2" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-  },
-  {
-    key: "hundred",
-    label: "100%",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="3" y="4" width="26" height="24" rx="8" fill="url(#rg-heart)"/><text x="16" y="19.5" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Inter,sans-serif">100</text><path d="M8 23.2H24" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/></svg>`
-  },
-  {
-    key: "mindblown",
-    label: "Spark",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13.5" fill="url(#lg-like)"/><path d="M17.5 6.5L10.2 17.2H15.8L14.5 25.5L21.8 14.8H16.2L17.5 6.5Z" fill="#fef08a"/></svg>`
-  },
-  {
-    key: "pray",
-    label: "Thanks",
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13.5" fill="url(#lg-purple)"/><path d="M15.4 8.4L10.4 18.8C10 19.7 10.6 20.8 11.6 20.8H15.4V8.4Z" fill="#fde68a"/><path d="M16.6 8.4L21.6 18.8C22 19.7 21.4 20.8 20.4 20.8H16.6V8.4Z" fill="#fbbf24"/><path d="M11 22.8H21" stroke="#ffffff" stroke-opacity="0.7" stroke-width="2" stroke-linecap="round"/></svg>`
-  }
-];
-
-const LEGACY_EMOJI_TO_KEY = { "❤️": "heart", "😂": "laugh", "😮": "wow", "😢": "sad", "👍": "like", "🔥": "fire" };
-const REACTION_KEY_TO_EMOJI = {
-  heart: "❤️",
-  laugh: "😂",
-  wow: "😮",
-  sad: "😢",
-  angry: "😡",
-  like: "👍",
-  fire: "🔥",
-  star: "⭐",
-  party: "🎉",
-  clap: "👏",
-  hundred: "💯",
-  mindblown: "🤯",
-  pray: "🙏"
-};
-
-function getReactionUnicodeEmoji(val) {
-  if (!val) return "";
-  if (REACTION_KEY_TO_EMOJI[val]) return REACTION_KEY_TO_EMOJI[val];
-  if (LEGACY_EMOJI_TO_KEY[val]) return val;
-  const norm = normalizeReactionKey(val);
-  return REACTION_KEY_TO_EMOJI[norm] || "❤️";
-}
-
-function formatReactionNotifBody(emojiVal, msg) {
-  const em = getReactionUnicodeEmoji(emojiVal) || "❤️";
-  if (!msg) return `Reacted ${em} to your message`;
-  if (msg.type === "voice" || msg.mediaType === "voice") {
-    return `Reacted ${em} to your voice note`;
-  }
-  if (msg.type === "image" || msg.mediaType === "image" || msg.imageUrl) {
-    return `Reacted ${em} to your photo`;
-  }
-  const rawText = (typeof formatSharedContactPreview === "function"
-    ? formatSharedContactPreview(msg.text || "")
-    : String(msg.text || "")).trim();
-  if (!rawText) return `Reacted ${em} to your message`;
-  const snippet = rawText.length > 48 ? (rawText.slice(0, 48).trim() + "…") : rawText;
-  return `Reacted ${em} to your message: "${snippet}"`;
-}
-
-function formatReactionChatListPreview(emojiVal, msg, opts = {}) {
-  const em = getReactionUnicodeEmoji(emojiVal) || "❤️";
-  const targetNoun = (msg && (msg.type === "voice" || msg.mediaType === "voice"))
-    ? "voice note"
-    : ((msg && (msg.type === "image" || msg.mediaType === "image" || msg.imageUrl)) ? "photo" : "message");
-  if (opts.byMe) {
-    return `You reacted ${em} to a ${targetNoun}`;
-  }
-  if (opts.isGroup) {
-    const who = opts.reactorName || "Someone";
-    return opts.isMyMessage
-      ? `${who} reacted ${em} to your ${targetNoun}`
-      : `${who} reacted ${em} to a ${targetNoun}`;
-  }
-  return opts.isMyMessage
-    ? `Reacted ${em} to your ${targetNoun}`
-    : `Reacted ${em} to a ${targetNoun}`;
-}
-
-function normalizeReactionKey(val) {
-  if (!val) return "";
-  if (LEGACY_EMOJI_TO_KEY[val]) return LEGACY_EMOJI_TO_KEY[val];
-  return REACTION_ICONS.some((r) => r.key === val) ? val : "heart";
-}
-
-function getReactionSvg(key) {
-  const norm = normalizeReactionKey(key);
-  const found = REACTION_ICONS.find((r) => r.key === norm);
-  return found ? found.svg : REACTION_ICONS[0].svg;
-}
-
-function getActiveQuickReactions() {
-  const keys = Array.isArray(state.quickReactions) && state.quickReactions.length === 6
-    ? state.quickReactions
-    : DEFAULT_QUICK_REACTIONS;
-  return keys
-    .map((k) => REACTION_ICONS.find((r) => r.key === k))
-    .filter(Boolean);
-}
 
 function makeChatPatternUri(innerSvg, strokeColor, opacity) {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none' stroke='${strokeColor}' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round' opacity='${opacity}'>${innerSvg}</svg>`;
@@ -2025,173 +1860,6 @@ function closePeerProfilePage() {
   els.peerProfilePage.classList.add("hidden");
 }
 
-function closeFloatingReactionBar() {
-  if (!state.activeActionMsg && els.floatingReactBar.classList.contains("hidden") && els.msgBottomBar.classList.contains("hidden")) {
-    return;
-  }
-  els.floatingReactBar.classList.add("hidden");
-  els.floatingReactBackdrop.classList.add("hidden");
-  els.msgBottomBar.classList.add("hidden");
-  els.floatingReactBar.innerHTML = "";
-  state.activeActionMsg = null;
-  document.querySelectorAll(".msg-bubble.msg-selected").forEach((el) => el.classList.remove("msg-selected"));
-}
-
-function openFloatingReactionBar(msg, anchorEl, showBottomActions = false, isOwn = false) {
-  closeFloatingReactionBar();
-  if (!msg) return;
-
-  const isUnsent = Boolean(msg.unsent);
-  if (isUnsent && !showBottomActions) return;
-
-  state.activeActionMsg = msg;
-  if (anchorEl) anchorEl.classList.add("msg-selected");
-  els.floatingReactBackdrop.classList.remove("hidden");
-
-  // Show floating SVG reaction bar above message (for non-unsent messages)
-  if (!isUnsent && anchorEl) {
-    const myCurrentKey = msg.reactions && state.user ? normalizeReactionKey(msg.reactions[state.user.uid]) : "";
-    const quickList = getActiveQuickReactions();
-    els.floatingReactBar.innerHTML = "";
-
-    quickList.forEach((item, idx) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "floating-react-btn" + (myCurrentKey === item.key ? " selected" : "");
-      b.title = item.label;
-      b.setAttribute("aria-label", item.label);
-      b.style.animationDelay = `${idx * 24}ms`;
-      b.innerHTML = item.svg;
-      b.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        closeFloatingReactionBar();
-        await toggleReaction(msg, item.key);
-      });
-      els.floatingReactBar.appendChild(b);
-    });
-
-    // Compact "+" button to pick more SVG icons or customize quick bar
-    const plusBtn = document.createElement("button");
-    plusBtn.type = "button";
-    plusBtn.className = "floating-react-plus";
-    plusBtn.title = "More reactions & customize";
-    plusBtn.setAttribute("aria-label", "More reactions");
-    plusBtn.style.animationDelay = `${quickList.length * 24}ms`;
-    plusBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`;
-    plusBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      closeFloatingReactionBar();
-      openReactionPickerModal(msg);
-    });
-    els.floatingReactBar.appendChild(plusBtn);
-
-    // Reset left to 0 BEFORE measuring so previous left never constrains offsetWidth
-    els.floatingReactBar.style.left = "0px";
-    els.floatingReactBar.style.right = "auto";
-    els.floatingReactBar.classList.remove("hidden");
-
-    const rect = anchorEl.getBoundingClientRect();
-    const barW = Math.min(window.innerWidth - 16, Math.max(els.floatingReactBar.offsetWidth, els.floatingReactBar.scrollWidth));
-    const barH = els.floatingReactBar.offsetHeight;
-    const pad = 8;
-
-    let left = isOwn ? (rect.right - barW) : rect.left;
-    left = Math.max(pad, Math.min(left, window.innerWidth - barW - pad));
-
-    let top = rect.top - barH - 8;
-    if (top < 66) {
-      top = rect.bottom + 8;
-    }
-
-    els.floatingReactBar.style.left = `${Math.round(left)}px`;
-    els.floatingReactBar.style.top = `${Math.round(top)}px`;
-  }
-
-  // Show slim bottom icon tab bar on long-press (Reply, Forward, Save[peer only], Copy, Pin, Edit, Unsend, Delete)
-  if (showBottomActions) {
-    const isSavedChat = msg.chatUid === SAVED_CHAT_UID;
-    const isSticker = msg.type === "sticker" || msg.mediaType === "sticker";
-    els.btnMsgReply.classList.toggle("hidden", isUnsent);
-    els.btnMsgForward.classList.toggle("hidden", isUnsent);
-    els.btnMsgSave.classList.toggle("hidden", isUnsent || isSavedChat || isOwn);
-    els.btnMsgCopy.classList.toggle("hidden", isUnsent || isSticker);
-    els.btnMsgPin.classList.toggle("hidden", isUnsent);
-    els.labelMsgPin.textContent = msg.pinned ? "Unpin" : "Pin";
-    els.btnMsgEdit.classList.toggle("hidden", !isOwn || isUnsent || isSticker);
-    els.btnMsgUnsend.classList.toggle("hidden", !isOwn || isUnsent || isSavedChat);
-    els.btnMsgDeleteMe.classList.remove("hidden");
-    els.msgBottomBar.classList.remove("hidden");
-  }
-}
-
-function openReactionPickerModal(msg) {
-  state.activeActionMsg = msg;
-  state.customizingReactions = false;
-  renderReactionPickerGrid();
-  els.reactionPickerModal.classList.remove("hidden");
-}
-
-function closeReactionPickerModal() {
-  els.reactionPickerModal.classList.add("hidden");
-  state.customizingReactions = false;
-  state.activeActionMsg = null;
-}
-
-function renderReactionPickerGrid() {
-  const customizing = state.customizingReactions;
-  const msg = state.activeActionMsg;
-  const myCurrentKey = msg && msg.reactions && state.user
-    ? normalizeReactionKey(msg.reactions[state.user.uid])
-    : "";
-
-  els.reactionPickerTitle.textContent = customizing
-    ? `Customize Bar (${state.quickReactions.length}/6)`
-    : "More Reactions";
-  els.reactionPickerHint.textContent = customizing
-    ? "Select 6 SVG icons for your quick reaction bar."
-    : "Tap any SVG icon to react to this message.";
-  els.btnToggleCustomizeReact.textContent = customizing ? "Back" : "Customize";
-  els.reactionCustomizeFooter.classList.toggle("hidden", !customizing);
-
-  els.reactionPickerGrid.innerHTML = "";
-  for (const item of REACTION_ICONS) {
-    const slotIndex = state.quickReactions.indexOf(item.key);
-    const isSelected = customizing ? slotIndex !== -1 : myCurrentKey === item.key;
-
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "reaction-grid-item" + (isSelected ? " active-slot" : "");
-    btn.innerHTML = `${item.svg}<span>${item.label}</span>` +
-      (customizing && slotIndex !== -1 ? `<span class="reaction-slot-badge">${slotIndex + 1}</span>` : "");
-
-    btn.addEventListener("click", async () => {
-      if (customizing) {
-        const idx = state.quickReactions.indexOf(item.key);
-        if (idx !== -1) {
-          if (state.quickReactions.length <= 1) {
-            showToast("Keep at least 1 reaction.");
-            return;
-          }
-          state.quickReactions.splice(idx, 1);
-        } else {
-          if (state.quickReactions.length >= 6) {
-            state.quickReactions.shift();
-          }
-          state.quickReactions.push(item.key);
-        }
-        await db.meta.put({ key: "quickReactions", value: [...state.quickReactions] });
-        renderReactionPickerGrid();
-      } else {
-        const targetMsg = state.activeActionMsg;
-        closeReactionPickerModal();
-        if (targetMsg) await toggleReaction(targetMsg, item.key);
-      }
-    });
-
-    els.reactionPickerGrid.appendChild(btn);
-  }
-}
-
 function startEditingMessage(msg) {
   state.editingMsg = msg;
   els.editBannerPreview.textContent = msg.text;
@@ -2783,15 +2451,15 @@ function applyEmojiSize(pct, persist = false, skipDemo = false) {
 })();
 
 function getStickerSizeLabel(px) {
-  if (px <= 108) return "Small";
-  if (px <= 132) return "Compact";
-  if (px <= 156) return "Default";
-  if (px <= 188) return "Large";
-  return "Extra Large";
+  if (px <= 76) return "Mini (Emoji)";
+  if (px <= 104) return "Small";
+  if (px <= 136) return "Default";
+  if (px <= 160) return "Medium-Large";
+  return "Large";
 }
 
 function applyStickerSize(px, persist = false) {
-  const clamped = Math.min(216, Math.max(96, Math.round(Number(px) || 148)));
+  const clamped = Math.min(176, Math.max(64, Math.round(Number(px) || 128)));
   document.documentElement.style.setProperty("--sticker-msg-size", `${clamped}px`);
   const label = `${clamped}px · ${getStickerSizeLabel(clamped)}`;
   const sub = $("sticker-size-sub");
@@ -2802,7 +2470,7 @@ function applyStickerSize(px, persist = false) {
   if (readout) readout.textContent = label;
   if (range && Number(range.value) !== clamped) range.value = String(clamped);
   if (demoCard) {
-    const previewPx = Math.round(clamped * 0.62);
+    const previewPx = Math.round(clamped * 0.68);
     demoCard.style.width = `${previewPx}px`;
     demoCard.style.height = `${previewPx}px`;
   }
@@ -2823,11 +2491,11 @@ window.applyStickerSize = applyStickerSize;
   if (btnResetStickerSize && !btnResetStickerSize.dataset.bound) {
     btnResetStickerSize.dataset.bound = "1";
     btnResetStickerSize.addEventListener("click", () => {
-      applyStickerSize(148, true);
+      applyStickerSize(128, true);
       showToast("Sticker size reset to default.");
     });
   }
-  applyStickerSize(parseFloat(getSettingsPref("niribili_sticker_size", "148")), false);
+  applyStickerSize(parseFloat(getSettingsPref("niribili_sticker_size", "128")), false);
 })();
 
 function syncDownloadPrefUI() {
@@ -2995,11 +2663,36 @@ const {
   resetE2eeMemoryCaches,
   publishMyE2eePublicKey,
   fetchPeerE2eePubKey,
+  prefetchPeerE2eePubKey,
   encryptForPeer,
   decryptFromPeer
 } = initNiribiliCrypto({
   db,
   state
+});
+
+const {
+  loadSavedReactionPrefs,
+  getActiveQuickReactions,
+  normalizeReactionKey,
+  getReactionUnicodeEmoji,
+  getReactionSvg,
+  renderReactionVisual,
+  formatReactionNotifBody,
+  formatReactionChatListPreview,
+  openFloatingReactionBar,
+  closeFloatingReactionBar,
+  openReactionPickerModal,
+  closeReactionPickerModal
+} = initNiribiliReactions({
+  state,
+  db,
+  els,
+  SAVED_CHAT_UID,
+  toggleReaction: (...args) => toggleReaction(...args),
+  showToast,
+  gentleHaptic,
+  formatSharedContactPreview: (...args) => formatSharedContactPreview(...args)
 });
 
 const {
@@ -4047,6 +3740,7 @@ window.pinChatMessagesToBottom = pinMessagesToBottom;
 
 async function openChat(uid) {
   if (typeof hideComposerSuggestPopup === "function") hideComposerSuggestPopup();
+  if (typeof prefetchPeerE2eePubKey === "function") prefetchPeerE2eePubKey(uid);
   const openToken = ++activeOpenChatToken;
   const minKey = typeof window.Dexie === "function" ? window.Dexie.minKey : -Infinity;
   const maxKey = typeof window.Dexie === "function" ? window.Dexie.maxKey : Infinity;
@@ -6911,37 +6605,6 @@ els.btnMsgDeleteMe.addEventListener("click", async () => {
   if (msg) await deleteMessageForMe(msg);
 });
 
-// Reaction Picker & Customizer Modal handlers
-els.btnCloseReactionPicker.addEventListener("click", closeReactionPickerModal);
-els.reactionPickerModal.addEventListener("click", (e) => {
-  if (e.target === els.reactionPickerModal) closeReactionPickerModal();
-});
-
-els.btnToggleCustomizeReact.addEventListener("click", () => {
-  state.customizingReactions = !state.customizingReactions;
-  renderReactionPickerGrid();
-});
-
-els.btnResetReactions.addEventListener("click", async () => {
-  state.quickReactions = [...DEFAULT_QUICK_REACTIONS];
-  await db.meta.put({ key: "quickReactions", value: [...state.quickReactions] });
-  renderReactionPickerGrid();
-  showToast("Quick reactions reset.");
-});
-
-els.btnSaveReactions.addEventListener("click", () => {
-  if (state.quickReactions.length < 6) {
-    for (const k of DEFAULT_QUICK_REACTIONS) {
-      if (state.quickReactions.length >= 6) break;
-      if (!state.quickReactions.includes(k)) state.quickReactions.push(k);
-    }
-    db.meta.put({ key: "quickReactions", value: [...state.quickReactions] });
-  }
-  state.customizingReactions = false;
-  renderReactionPickerGrid();
-  showToast("Quick reaction bar saved!");
-});
-
 els.btnCancelEdit.addEventListener("click", cancelEditingMessage);
 
 // Initial @username claim
@@ -7792,12 +7455,7 @@ async function boot() {
     }
   } catch (_) {}
 
-  try {
-    const savedReacts = await db.meta.get("quickReactions");
-    if (savedReacts && Array.isArray(savedReacts.value) && savedReacts.value.length > 0) {
-      state.quickReactions = savedReacts.value.slice(0, 6);
-    }
-  } catch (_) {}
+  await loadSavedReactionPrefs();
 
   try { await syncShellState(); } catch (e) { console.warn("syncShellState boot warn:", e); }
 

@@ -75,20 +75,96 @@ export function initNiribiliCrypto(deps) {
       } catch {}
     }
 
+    const PEER_KEY_LS_KEY = "nb_e2ee_peer_keys_v1";
+    const peerKeyInflight = new Map();
+
+    // Hydrate peer E2EE public keys from localStorage on boot (0ms cold-send lookup!)
+    (function hydratePeerKeyCache() {
+      try {
+        const raw = localStorage.getItem(PEER_KEY_LS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          for (const [uid, entry] of Object.entries(parsed)) {
+            if (entry && entry.jwk && entry.jwk.kty === "EC") {
+              e2eePeerKeyCache.set(uid, { jwk: entry.jwk, at: Number(entry.at) || 0 });
+            }
+          }
+        }
+      } catch (_) {}
+    })();
+
+    function savePeerKeyCacheToStorage() {
+      try {
+        const obj = {};
+        const entries = Array.from(e2eePeerKeyCache.entries()).slice(-80);
+        for (const [uid, entry] of entries) {
+          if (entry && entry.jwk) obj[uid] = { jwk: entry.jwk, at: entry.at };
+        }
+        localStorage.setItem(PEER_KEY_LS_KEY, JSON.stringify(obj));
+      } catch (_) {}
+    }
+
+    async function refreshPeerE2eePubKeyFromServer(peerUid, timeoutMs = 1500) {
+      if (!peerUid || state.mode !== "firebase" || !state.firebase) return null;
+      if (peerKeyInflight.has(peerUid)) return peerKeyInflight.get(peerUid);
+
+      const job = (async () => {
+        try {
+          const { rtdb, ref, get } = state.firebase;
+          const fetchPromise = get(ref(rtdb, `users/${peerUid}/e2eePubKey`)).then((snap) => {
+            if (snap.exists() && snap.val() && snap.val().kty === "EC") {
+              const jwk = snap.val();
+              e2eePeerKeyCache.set(peerUid, { jwk, at: Date.now() });
+              savePeerKeyCacheToStorage();
+              return jwk;
+            }
+            return null;
+          }).catch(() => null);
+
+          if (timeoutMs > 0) {
+            return await Promise.race([
+              fetchPromise,
+              new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs))
+            ]);
+          }
+          return await fetchPromise;
+        } catch {
+          return null;
+        } finally {
+          peerKeyInflight.delete(peerUid);
+        }
+      })();
+
+      peerKeyInflight.set(peerUid, job);
+      return job;
+    }
+
     async function fetchPeerE2eePubKey(peerUid) {
       if (!peerUid || state.mode !== "firebase" || !state.firebase) return null;
       const cached = e2eePeerKeyCache.get(peerUid);
-      if (cached && (Date.now() - cached.at < 300000)) return cached.jwk;
-      try {
-        const { rtdb, ref, get } = state.firebase;
-        const snap = await get(ref(rtdb, `users/${peerUid}/e2eePubKey`));
-        if (snap.exists() && snap.val() && snap.val().kty === "EC") {
-          const jwk = snap.val();
-          e2eePeerKeyCache.set(peerUid, { jwk, at: Date.now() });
-          return jwk;
+      if (cached && cached.jwk) {
+        // Stale-while-revalidate: return immediately in 0ms, refresh silently if > 5 min old
+        if ((Date.now() - cached.at) >= 300000) {
+          refreshPeerE2eePubKeyFromServer(peerUid, 4000).catch(() => {});
         }
-      } catch {}
-      return null;
+        return cached.jwk;
+      }
+      // First-ever lookup for this peer: cap wait at 1.5s so weak net never stalls sending
+      return await refreshPeerE2eePubKeyFromServer(peerUid, 1500);
+    }
+
+    function prefetchPeerE2eePubKey(peerUid) {
+      if (!peerUid || String(peerUid).startsWith("grp_") || peerUid === "__saved_messages__") return;
+      if (state.mode !== "firebase" || !state.firebase) return;
+      Promise.all([
+        getOrCreateMyE2eeKeyPair(),
+        fetchPeerE2eePubKey(peerUid)
+      ]).then(([myPair, peerPubJwk]) => {
+        if (myPair && peerPubJwk) {
+          deriveE2eeAesKey(myPair.privateKey, peerPubJwk).catch(() => {});
+        }
+      }).catch(() => {});
     }
 
     async function deriveE2eeAesKey(myPrivateKey, peerPubJwk) {
@@ -161,6 +237,7 @@ export function initNiribiliCrypto(deps) {
     resetE2eeMemoryCaches,
     publishMyE2eePublicKey,
     fetchPeerE2eePubKey,
+    prefetchPeerE2eePubKey,
     encryptForPeer,
     decryptFromPeer
   };

@@ -1033,6 +1033,7 @@ export function initNiribiliUiFeatures(deps) {
         const badgeKey = typeof rec.badge === "string" && ROLE_CONFIG[rec.badge] ? rec.badge : "none";
         return { verified: Boolean(rec.verified), badge: badgeKey };
       }
+      window.getUserBadgeInfo = getUserBadgeInfo;
 
       function applyAvatarRing(avatarEl, badgeKey) {
         if (!avatarEl) return;

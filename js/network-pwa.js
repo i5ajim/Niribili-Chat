@@ -112,30 +112,36 @@ export function initNiribiliTurboNet(deps) {
           return slim;
         }
 
+        let lastWsLatencyMs = 0;
+
         async function sendViaRestFastLane(receiverUid, safeKey, payload) {
           const dbUrl = FIREBASE_CONFIG && FIREBASE_CONFIG.databaseURL;
           if (!dbUrl) throw new Error("No databaseURL");
           const token = await getFastIdToken(false);
           if (!token) throw new Error("No auth token");
-          const url = `${dbUrl.replace(/\/+$/, "")}/inbox/${encodeURIComponent(receiverUid)}/${encodeURIComponent(safeKey)}.json?auth=${encodeURIComponent(token)}`;
+          // POST + text/plain is a CORS Simple Request (ZERO OPTIONS preflight roundtrip!)
+          // &print=silent returns 204 No Content (0-byte response body) for ultra-weak networks
+          const base = dbUrl.replace(/\/+$/, "");
+          const url = `${base}/inbox/${encodeURIComponent(receiverUid)}.json?auth=${encodeURIComponent(token)}&print=silent`;
+          const bodyStr = JSON.stringify(buildSlimRestPayload(payload));
           const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-          const timer = ctrl ? setTimeout(() => ctrl.abort(), 9500) : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
           try {
             const res = await fetch(url, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(buildSlimRestPayload(payload)),
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=UTF-8" },
+              body: bodyStr,
               keepalive: true,
               signal: ctrl ? ctrl.signal : undefined
             });
             if (res.status === 401) {
               const freshToken = await getFastIdToken(true);
               if (freshToken) {
-                const retryUrl = `${dbUrl.replace(/\/+$/, "")}/inbox/${encodeURIComponent(receiverUid)}/${encodeURIComponent(safeKey)}.json?auth=${encodeURIComponent(freshToken)}`;
+                const retryUrl = `${base}/inbox/${encodeURIComponent(receiverUid)}.json?auth=${encodeURIComponent(freshToken)}&print=silent`;
                 const retryRes = await fetch(retryUrl, {
-                  method: "PUT",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(buildSlimRestPayload(payload)),
+                  method: "POST",
+                  headers: { "Content-Type": "text/plain;charset=UTF-8" },
+                  body: bodyStr,
                   keepalive: true
                 });
                 if (!retryRes.ok) throw new Error("REST retry " + retryRes.status);
@@ -164,7 +170,8 @@ export function initNiribiliTurboNet(deps) {
           inflightIds.add(trackId);
 
           const safeKey = buildSafeKey(item.safeKey || item.clientMsgId);
-          const weak = isLowBandwidth() || (item.attempts || 0) > 0;
+          const weak = isLowBandwidth() || (item.attempts || 0) > 0 || lastWsLatencyMs >= 450;
+          const startedAt = Date.now();
 
           try {
             const delivered = await new Promise((resolve) => {
@@ -175,11 +182,18 @@ export function initNiribiliTurboNet(deps) {
               let fallbackTimer = null;
               let hardTimeout = null;
 
-              const done = (ok) => {
+              const done = (ok, winner) => {
                 if (settled) return;
                 settled = true;
                 if (fallbackTimer) clearTimeout(fallbackTimer);
                 if (hardTimeout) clearTimeout(hardTimeout);
+                const elapsed = Date.now() - startedAt;
+                if (ok && winner === "ws") {
+                  lastWsLatencyMs = elapsed;
+                } else if (ok && winner === "rest" && rtdbConnected) {
+                  // WS was slower than REST (possibly half-open/zombie); keep REST racing at 0ms
+                  lastWsLatencyMs = Math.max(elapsed, 650);
+                }
                 resolve(ok);
               };
 
@@ -187,32 +201,35 @@ export function initNiribiliTurboNet(deps) {
                 if (restStarted || settled) return;
                 restStarted = true;
                 sendViaRestFastLane(item.receiverUid, safeKey, item.payload)
-                  .then(() => done(true))
+                  .then(() => done(true, "rest"))
                   .catch(() => {
                     restFailed = true;
-                    if (wsFailed) done(false);
+                    if (wsFailed) done(false, "none");
                   });
               };
 
               if (rtdbConnected) {
                 sendViaWebSocket(item.receiverUid, safeKey, item.payload)
-                  .then(() => done(true))
+                  .then(() => done(true, "ws"))
                   .catch(() => {
                     wsFailed = true;
+                    lastWsLatencyMs = 1200;
                     startRest();
-                    if (restFailed) done(false);
+                    if (restFailed) done(false, "none");
                   });
               } else {
                 wsFailed = true;
               }
 
               if (weak || !rtdbConnected) {
+                // Weak net or sluggish WS: race WS + zero-preflight REST simultaneously at 0ms!
                 startRest();
               } else {
-                fallbackTimer = setTimeout(startRest, 850);
+                // Healthy WS: fire zero-preflight REST fallback after just 280ms
+                fallbackTimer = setTimeout(startRest, 280);
               }
 
-              hardTimeout = setTimeout(() => done(false), 10500);
+              hardTimeout = setTimeout(() => done(false, "timeout"), 6500);
             });
 
             return delivered;
@@ -348,7 +365,7 @@ export function initNiribiliTurboNet(deps) {
             return true;
           }
           reviveZombieSocketIfNeeded();
-          scheduleNextRetry(1800);
+          scheduleNextRetry(900);
           return false;
         }
 
@@ -379,10 +396,13 @@ export function initNiribiliTurboNet(deps) {
 
         function startConnectionWatcher() {
           if (!state.firebase || !state.firebase.rtdb || connUnsub) return;
+          // Pre-warm Firebase ID token immediately so REST fast-lane has 0ms auth overhead
+          getFastIdToken(false).catch(() => {});
           try {
             const { rtdb, ref, onValue } = state.firebase;
             connUnsub = onValue(ref(rtdb, ".info/connected"), (snap) => {
               rtdbConnected = Boolean(snap.val());
+              if (rtdbConnected) lastWsLatencyMs = 0;
               updateNetPillUI();
               if (rtdbConnected) {
                 flushOutbox(false);

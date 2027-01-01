@@ -531,7 +531,8 @@
   border: none !important;
   box-shadow: none !important;
   padding: 2px 0 !important;
-  max-width: 170px !important;
+  width: fit-content !important;
+  max-width: min(100%, 62vw) !important;
   overflow: visible !important;
 }
 .msg-bubble.is-sticker::before,
@@ -559,10 +560,10 @@
 
 .nb-sticker-msg-wrap {
   position: relative;
-  width: var(--sticker-msg-size, 148px);
-  height: var(--sticker-msg-size, 148px);
-  max-width: min(var(--sticker-msg-size, 148px), 68vw);
-  max-height: min(var(--sticker-msg-size, 148px), 68vw);
+  width: min(var(--sticker-msg-size, 128px), 56vw);
+  height: min(var(--sticker-msg-size, 128px), 56vw);
+  max-width: min(var(--sticker-msg-size, 128px), 56vw);
+  max-height: min(var(--sticker-msg-size, 128px), 56vw);
   display: inline-flex;
   align-items: center;
   justify-content: center;

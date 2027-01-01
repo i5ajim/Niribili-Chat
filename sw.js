@@ -1,4 +1,4 @@
-const CACHE_NAME = "niribili-pwa-v41";
+const CACHE_NAME = "niribili-pwa-v42";
 const SHARE_STICKER_CACHE = "niribili-shared-sticker-v1";
 const APP_SHELL = [
   "/",
@@ -27,6 +27,7 @@ const APP_SHELL = [
   "/js/firebase-core.js",
   "/js/gif-codec.js",
   "/js/stickers.js",
+  "/js/reactions.js",
   "/js/vendor/mp4-muxer.mjs",
   "/js/vendor/lame.min.js"
 ];
