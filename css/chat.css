@@ -2072,7 +2072,10 @@
       margin-top: 1px;
     }
     .msg-row.has-reactions {
-      margin-bottom: 12px;
+      margin-bottom: 4px;
+    }
+    .msg-row.has-reactions .msg-bubble {
+      padding-bottom: 6.5px;
     }
     .msg-row.out {
       align-items: flex-end;
@@ -2283,74 +2286,93 @@
     }
     .tick-failed { color: #fca5a5; }
 
-    /* Reaction Chips tucked at bottom of bubble */
+    /* Reaction Emojis tucked cleanly below bubble (box-free, zero timestamp/date overlap) */
     .reactions-row {
       display: flex;
-      gap: 4px;
+      align-items: center;
+      gap: 5px;
       flex-wrap: wrap;
-      position: absolute;
-      bottom: -14px;
+      position: relative;
+      margin-top: -3px;
       z-index: 2;
     }
     .msg-row.out .reactions-row {
-      right: 10px;
+      justify-content: flex-end;
+      padding-right: 6px;
     }
     .msg-row.in .reactions-row {
-      left: 10px;
+      justify-content: flex-start;
+      padding-left: 6px;
     }
 
     .reaction-chip {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 2.5px 7px;
-      min-height: 22px;
-      border-radius: var(--radius-full);
-      background: var(--reaction-bg);
-      border: 1px solid var(--reaction-border);
+      gap: 3px;
+      padding: 0 1px;
+      min-height: 0;
+      border-radius: 0;
+      background: transparent;
+      border: none;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       line-height: 1;
       color: var(--text-primary);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-      transition: transform 120ms ease, border-color 120ms ease;
+      box-shadow: none;
+      transition: transform 120ms ease;
+    }
+    .reaction-chip:hover {
+      transform: scale(1.1);
     }
     .reaction-chip:active {
-      transform: scale(0.92);
+      transform: scale(0.9);
     }
     .reaction-chip .react-svg-glyph {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 15px;
-      height: 15px;
+      width: 22px;
+      height: 22px;
+      filter: drop-shadow(0 1.5px 3px rgba(0, 0, 0, 0.22));
     }
     .reaction-chip svg {
-      width: 15px;
-      height: 15px;
+      width: 22px;
+      height: 22px;
       display: block;
     }
     .reaction-chip .react-emoji-glyph {
-      font-size: 13.5px;
+      font-size: 20px;
       line-height: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 15px;
-      height: 15px;
+      width: 22px;
+      height: 22px;
       font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+      filter: drop-shadow(0 1.5px 3px rgba(0, 0, 0, 0.22));
     }
     .reaction-chip .react-pack-img {
-      width: 15px;
-      height: 15px;
+      width: 22px;
+      height: 22px;
       object-fit: contain;
       display: block;
       user-select: none;
       -webkit-user-drag: none;
     }
+    .reaction-chip .reaction-count {
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text-primary);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+    }
     .reaction-chip.mine {
-      border-color: var(--accent);
-      background: color-mix(in srgb, var(--reaction-bg) 82%, var(--accent) 18%);
+      border: none;
+      background: transparent;
+      box-shadow: none;
+    }
+    .reaction-chip.mine .reaction-count {
+      color: var(--accent);
     }
 
     /* Settings Reaction Emoji Pack Pills & Preview */
@@ -2520,25 +2542,27 @@
     /* =========================================================================
        COMPACT WHATSAPP-INSPIRED REACTION PICKER SHEET
        ========================================================================= */
-    .reaction-sheet-overlay {
+    .modal-overlay.reaction-sheet-overlay {
       align-items: flex-end;
+      justify-content: center;
       padding: 0;
     }
     @media (min-width: 640px) {
-      .reaction-sheet-overlay {
+      .modal-overlay.reaction-sheet-overlay {
         align-items: center;
         padding: 16px;
       }
     }
-    .reaction-sheet-card {
+    .modal-card.reaction-sheet-card {
       width: 100%;
-      max-width: 430px;
-      height: min(54dvh, 446px);
-      min-height: 332px;
-      max-height: 76dvh;
+      max-width: 460px;
+      height: min(58dvh, 470px);
+      min-height: 360px;
+      max-height: 82dvh;
       display: flex;
       flex-direction: column;
-      padding: 8px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+      gap: 0;
+      padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
       border-radius: 22px 22px 0 0;
       background: var(--bg-surface);
       border: 1px solid var(--border-strong);
@@ -2546,14 +2570,24 @@
       box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.42);
       animation: reactSheetUp 200ms cubic-bezier(0.22, 1, 0.36, 1);
       overflow: hidden;
+      transition: height 240ms cubic-bezier(0.22, 1, 0.36, 1), max-height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-card.reaction-sheet-card.is-customizing {
+      height: min(86dvh, 720px);
+      max-height: 90dvh;
     }
     @media (min-width: 640px) {
-      .reaction-sheet-card {
-        height: min(60dvh, 468px);
+      .modal-card.reaction-sheet-card {
+        max-width: 444px;
+        height: min(62dvh, 490px);
         border-radius: 22px;
         border-bottom: 1px solid var(--border-strong);
-        padding-bottom: 10px;
+        padding: 10px 14px 12px;
         box-shadow: 0 22px 56px rgba(0, 0, 0, 0.48);
+      }
+      .modal-card.reaction-sheet-card.is-customizing {
+        height: min(84dvh, 680px);
+        max-height: 88dvh;
       }
     }
     @keyframes reactSheetUp {
@@ -2577,6 +2611,7 @@
       gap: 6px;
       margin-bottom: 8px;
       flex-shrink: 0;
+      width: 100%;
     }
     .reaction-search-toggle,
     .reaction-sheet-close {
@@ -2607,23 +2642,25 @@
 
     /* 3-Tab Segmented Pill Bar: Emojis | Custom SVG (PRO) | Stickers */
     .reaction-tabs {
-      flex: 1;
+      flex: 1 1 auto;
       min-width: 0;
-      display: grid;
-      grid-template-columns: 1fr 1.38fr 1fr;
-      gap: 3px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
       padding: 3px;
       border-radius: 999px;
       background: var(--bg-input);
       border: 1px solid var(--border);
+      overflow: hidden;
     }
     .reaction-tab-btn {
+      flex: 1 1 auto;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 4px;
-      height: 30px;
-      padding: 0 6px;
+      height: 31px;
+      padding: 0 8px;
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 600;
@@ -2632,13 +2669,18 @@
       background: transparent;
       transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
       min-width: 0;
+      overflow: hidden;
+    }
+    .reaction-tab-btn.reaction-tab-btn-pro {
+      flex: 1.45 0 auto;
+      padding: 0 9px;
     }
     .reaction-tab-ico {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      opacity: 0.88;
+      opacity: 0.9;
     }
     .reaction-tab-ico-pro {
       color: #f59e0b;
@@ -2647,7 +2689,7 @@
     .reaction-tab-btn.active {
       background: var(--bg-surface);
       color: var(--text-primary);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2), inset 0 0 0 1px var(--border);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16), inset 0 0 0 1px var(--border);
     }
     .reaction-tab-btn.active .reaction-tab-ico {
       color: var(--accent);
@@ -2661,26 +2703,68 @@
       display: inline-flex;
       align-items: center;
       gap: 2px;
-      font-size: 8.5px;
+      font-size: 8px;
       font-weight: 800;
-      letter-spacing: 0.05em;
-      padding: 2px 5px;
+      letter-spacing: 0.04em;
+      padding: 1.5px 5px;
       border-radius: 999px;
       background: linear-gradient(135deg, #fef08a 0%, #f59e0b 52%, #d97706 100%);
       color: #291502;
-      box-shadow: 0 1px 6px rgba(245, 158, 11, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      box-shadow: 0 1px 5px rgba(245, 158, 11, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.65);
       flex-shrink: 0;
-      line-height: 1.1;
+      line-height: 1.15;
     }
-    @media (max-width: 365px) {
+    @media (max-width: 400px) {
+      .modal-card.reaction-sheet-card {
+        padding-left: 10px;
+        padding-right: 10px;
+      }
+      .reaction-sheet-topbar {
+        gap: 5px;
+      }
+      .reaction-search-toggle,
+      .reaction-sheet-close {
+        width: 30px;
+        height: 30px;
+      }
       .reaction-tab-btn {
-        font-size: 10.5px;
-        gap: 3px;
-        padding: 0 4px;
+        font-size: 11px;
+        gap: 3.5px;
+        padding: 0 6px;
+        height: 30px;
+      }
+      .reaction-tab-btn.reaction-tab-btn-pro {
+        padding: 0 7px;
       }
       .reaction-tab-ico svg {
-        width: 13px;
-        height: 13px;
+        width: 13.5px;
+        height: 13.5px;
+      }
+      .reaction-tab-pro {
+        font-size: 7.5px;
+        padding: 1.5px 4.5px;
+      }
+    }
+    @media (max-width: 350px) {
+      .reaction-tab-btn {
+        font-size: 10px;
+        gap: 2.5px;
+        padding: 0 4.5px;
+      }
+      .reaction-tab-btn.reaction-tab-btn-pro {
+        padding: 0 5.5px;
+      }
+      .reaction-tab-ico svg {
+        width: 12.5px;
+        height: 12.5px;
+      }
+      .reaction-tab-pro {
+        font-size: 7px;
+        padding: 1px 4px;
+      }
+      .reaction-tab-pro svg {
+        width: 7px;
+        height: 7px;
       }
     }
 
@@ -2690,9 +2774,8 @@
       min-width: 0;
       display: flex;
       align-items: center;
-      gap: 6px;
       height: 36px;
-      padding: 0 6px 0 12px;
+      padding: 0 13px;
       border-radius: 999px;
       background: var(--bg-input);
       border: 1.5px solid var(--accent);
@@ -2710,25 +2793,19 @@
     .reaction-search-input::placeholder {
       color: var(--text-muted);
     }
-    .reaction-search-clear {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--text-secondary);
-      flex-shrink: 0;
-    }
-    .reaction-search-clear:hover {
-      background: var(--bg-surface-hover);
-      color: var(--text-primary);
+    .reaction-search-input::-webkit-search-decoration,
+    .reaction-search-input::-webkit-search-cancel-button,
+    .reaction-search-input::-webkit-search-results-button,
+    .reaction-search-input::-webkit-search-results-decoration {
+      -webkit-appearance: none;
+      appearance: none;
+      display: none;
     }
 
     /* 6-Slot Customize Tray (only shown in Customize mode) */
     .reaction-customize-tray {
       margin-bottom: 8px;
-      padding: 7px 8px 8px;
+      padding: 9px 10px 10px;
       border-radius: 16px;
       background: var(--bg-input);
       border: 1px solid var(--border);
@@ -2738,21 +2815,42 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
+      gap: 10px;
+      margin-bottom: 8px;
     }
     .reaction-customize-caption {
-      font-size: 11px;
+      flex: 1;
+      min-width: 0;
+      font-size: 11.5px;
       font-weight: 600;
+      line-height: 1.3;
       color: var(--text-secondary);
     }
     .reaction-customize-cancel {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--accent);
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--accent-soft);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      flex-shrink: 0;
+      white-space: nowrap;
+      transition: background 130ms ease, border-color 130ms ease, color 130ms ease, transform 110ms ease;
+    }
+    .reaction-customize-cancel:hover {
+      background: var(--bg-surface-hover);
+      border-color: color-mix(in srgb, var(--danger) 45%, var(--border-strong));
+      color: var(--danger);
+    }
+    .reaction-customize-cancel:active {
+      transform: scale(0.96);
     }
     .reaction-customize-slots {
       display: grid;
@@ -3251,10 +3349,50 @@
       align-items: center;
       justify-content: space-between;
       margin-top: 6px;
-      padding-top: 8px;
+      padding-top: 10px;
       border-top: 1px solid var(--border);
-      gap: 8px;
+      gap: 10px;
       flex-shrink: 0;
+    }
+    .reaction-footer-btn {
+      flex: 1;
+      height: 40px;
+      padding: 0 14px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 110ms ease, filter 140ms ease;
+    }
+    .reaction-footer-btn:active {
+      transform: scale(0.975);
+    }
+    .reaction-btn-reset {
+      flex: 0.92;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+    .reaction-btn-reset:hover {
+      background: var(--bg-surface-hover);
+      border-color: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+    }
+    .reaction-btn-save {
+      flex: 1.25;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+      border: 1px solid color-mix(in srgb, var(--accent) 70%, #ffffff 30%);
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .reaction-btn-save:hover {
+      filter: brightness(1.06);
+      box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
 
     /* Selected bubble highlight during long-press */

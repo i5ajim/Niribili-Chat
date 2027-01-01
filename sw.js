@@ -1,4 +1,4 @@
-const CACHE_NAME = "niribili-pwa-v43";
+const CACHE_NAME = "niribili-pwa-v44";
 const SHARE_STICKER_CACHE = "niribili-shared-sticker-v1";
 const APP_SHELL = [
   "/",

@@ -5571,7 +5571,7 @@ function renderMessages(opts = {}) {
         chip.type = "button";
         chip.className = "reaction-chip" + (info.mine ? " mine" : "");
         chip.innerHTML = info.count > 1
-          ? `${getReactionSvg(key)}<span>${info.count}</span>`
+          ? `${getReactionSvg(key)}<span class="reaction-count">${info.count}</span>`
           : getReactionSvg(key);
         chip.addEventListener("click", (e) => {
           e.stopPropagation();

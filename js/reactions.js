@@ -531,7 +531,7 @@ export function initNiribiliReactions(deps) {
   const btnSearchToggle = document.getElementById("btn-reaction-search");
   const searchWrapEl = document.getElementById("reaction-search-wrap");
   const searchInputEl = document.getElementById("reaction-search-input");
-  const btnSearchClear = document.getElementById("btn-reaction-search-clear");
+  const sheetCardEl = els.reactionPickerModal ? els.reactionPickerModal.querySelector(".reaction-sheet-card") : null;
   const customizeTray = document.getElementById("reaction-customize-tray");
   const customizeSlotsEl = document.getElementById("reaction-customize-slots");
   const btnCancelCustomize = document.getElementById("btn-cancel-customize-react");
@@ -827,6 +827,7 @@ export function initNiribiliReactions(deps) {
   function closeReactionPickerModal() {
     teardownObserver();
     els.reactionPickerModal.classList.add("hidden");
+    if (sheetCardEl) sheetCardEl.classList.remove("is-customizing");
     state.customizingReactions = false;
     state.activeActionMsg = null;
     draftQuickReactions = null;
@@ -1019,9 +1020,11 @@ export function initNiribiliReactions(deps) {
         <div class="react-sec-head">
           <span class="react-sec-title">Default reactions</span>
           <button type="button" class="react-corner-customize-btn" data-action="customize" title="Customize default 6 reactions">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 20h9"></path>
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7"></line>
+              <line x1="4" y1="17" x2="20" y2="17"></line>
+              <circle cx="9" cy="7" r="2.2" fill="currentColor"></circle>
+              <circle cx="15" cy="17" r="2.2" fill="currentColor"></circle>
             </svg>
             <span>Customize</span>
           </button>
@@ -1133,9 +1136,11 @@ export function initNiribiliReactions(deps) {
 
     const customizeCornerBtn = !customizing
       ? `<button type="button" class="react-corner-customize-btn" data-action="customize" title="Customize default 6 reactions">
-           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-             <path d="M12 20h9"></path>
-             <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+           <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+             <line x1="4" y1="7" x2="20" y2="7"></line>
+             <line x1="4" y1="17" x2="20" y2="17"></line>
+             <circle cx="9" cy="7" r="2.2" fill="currentColor"></circle>
+             <circle cx="15" cy="17" r="2.2" fill="currentColor"></circle>
            </svg>
            <span>Customize</span>
          </button>`
@@ -1199,6 +1204,10 @@ export function initNiribiliReactions(deps) {
     const activeSlots = customizing && Array.isArray(draftQuickReactions)
       ? draftQuickReactions
       : getActiveQuickReactions().map((i) => i.key);
+
+    if (sheetCardEl) {
+      sheetCardEl.classList.toggle("is-customizing", Boolean(customizing));
+    }
 
     if (els.reactionCustomizeFooter) {
       els.reactionCustomizeFooter.classList.toggle("hidden", !customizing);
@@ -1399,9 +1408,6 @@ export function initNiribiliReactions(deps) {
   if (btnSearchToggle) {
     btnSearchToggle.addEventListener("click", () => setSearchMode(!searchMode));
   }
-  if (btnSearchClear) {
-    btnSearchClear.addEventListener("click", () => setSearchMode(false));
-  }
   if (searchInputEl) {
     let searchTimer = null;
     searchInputEl.addEventListener("input", () => {
@@ -1411,6 +1417,12 @@ export function initNiribiliReactions(deps) {
         renderReactionPickerSheet();
         if (pickerScrollEl) pickerScrollEl.scrollTop = 0;
       }, 70);
+    });
+    searchInputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setSearchMode(false);
+      }
     });
   }
 
