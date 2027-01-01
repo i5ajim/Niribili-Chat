@@ -2225,18 +2225,38 @@ function startReplyingToMessage(msg) {
     if (sInfo && sInfo.name) resolvedPeerName = sInfo.name;
   }
   const senderLabel = isMine ? "yourself" : resolvedPeerName;
-  const cleanReplyPreview = (msg.type === "sticker" || msg.mediaType === "sticker")
-    ? "🎨 Sticker"
+  const isStickerMsg = msg.type === "sticker" || msg.mediaType === "sticker";
+  const cleanReplyPreview = isStickerMsg
+    ? "Sticker"
     : formatSharedContactPreview(msg.text || "");
   state.replyingToMsg = {
     clientMsgId: msg.clientMsgId,
     senderUid: msg.senderUid || "",
     senderName: isMine ? "You" : resolvedPeerName,
-    text: cleanReplyPreview.slice(0, 120)
+    text: cleanReplyPreview.slice(0, 120),
+    ...(isStickerMsg ? { mediaType: "sticker", stickerId: msg.stickerId || "" } : {})
   };
+
+  // Clean up any previous sticker thumbnail in the reply banner
+  const prevThumb = els.replyBanner.querySelector(".nb-reply-banner-sticker-thumb");
+  if (prevThumb) prevThumb.remove();
+  els.replyBanner.classList.toggle("is-sticker-reply", isStickerMsg);
+
   els.replyBannerTitle.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg><span></span>`;
   els.replyBannerTitle.querySelector("span").textContent = `Replying to ${senderLabel}`;
-  if (typeof window.renderSmartPreviewText === "function") {
+
+  if (isStickerMsg) {
+    if (msg.stickerData) {
+      const thumbWrap = document.createElement("div");
+      thumbWrap.className = "nb-reply-banner-sticker-thumb";
+      const thumbImg = document.createElement("img");
+      thumbImg.src = msg.stickerData;
+      thumbImg.alt = "Sticker";
+      thumbWrap.appendChild(thumbImg);
+      els.replyBanner.insertBefore(thumbWrap, els.replyBanner.firstChild);
+    }
+    els.replyBannerPreview.innerHTML = `<span class="nb-reply-sticker-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H8.2A5.2 5.2 0 0 0 3 8.2v7.6A5.2 5.2 0 0 0 8.2 21h5.3a2 2 0 0 0 1.41-.59l5.5-5.5A2 2 0 0 0 21 13.5V8.2A5.2 5.2 0 0 0 15.8 3h-.3Z"></path><path d="M14 20.8V16a2 2 0 0 1 2-2h4.8"></path></svg><span>Sticker</span></span>`;
+  } else if (typeof window.renderSmartPreviewText === "function") {
     window.renderSmartPreviewText(els.replyBannerPreview, cleanReplyPreview);
   } else {
     els.replyBannerPreview.textContent = cleanReplyPreview;
@@ -2251,6 +2271,9 @@ function startReplyingToMessage(msg) {
 
 function cancelReplyingToMessage() {
   state.replyingToMsg = null;
+  els.replyBanner.classList.remove("is-sticker-reply");
+  const prevThumb = els.replyBanner.querySelector(".nb-reply-banner-sticker-thumb");
+  if (prevThumb) prevThumb.remove();
   els.replyBanner.classList.add("hidden");
 }
 
@@ -4907,6 +4930,118 @@ function resolveGroupReplySender(groupId, replyTo) {
   return { isMe: false, label: "Member", uid: targetUid };
 }
 
+const STICKER_REPLY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H8.2A5.2 5.2 0 0 0 3 8.2v7.6A5.2 5.2 0 0 0 8.2 21h5.3a2 2 0 0 0 1.41-.59l5.5-5.5A2 2 0 0 0 21 13.5V8.2A5.2 5.2 0 0 0 15.8 3h-.3Z"></path><path d="M14 20.8V16a2 2 0 0 1 2-2h4.8"></path><circle cx="9.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"></circle><circle cx="14.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"></circle><path d="M9.2 13.4c.8 1 2.2 1.3 3.4.8"></path></svg>`;
+
+function buildReplyThreadElement(msg, isOut, isGroupChat) {
+  const isQuotedUnsent = Boolean(
+    msg.replyTo.unsent ||
+    (msg.replyTo.clientMsgId && state.messages.some((x) => x && x.unsent && x.clientMsgId === msg.replyTo.clientMsgId))
+  );
+  const origMsg = msg.replyTo.clientMsgId
+    ? (state.messages || []).find((m) => m && m.clientMsgId === msg.replyTo.clientMsgId)
+    : null;
+  const isStickerReply = !isQuotedUnsent && Boolean(
+    msg.replyTo.mediaType === "sticker" ||
+    (origMsg && (origMsg.type === "sticker" || origMsg.mediaType === "sticker")) ||
+    /^(?:🎨\s*)?sticker$/i.test(String(msg.replyTo.text || "").trim())
+  );
+
+  const replySenderRaw = msg.replyTo.senderName || "";
+  const directReplyMeta = !isGroupChat ? resolveDirectReplyMeta(state.activeChatUid, msg, isOut) : null;
+  const showReplySender = (isGroupChat && Boolean(replySenderRaw || msg.replyTo.senderUid)) || Boolean(directReplyMeta);
+
+  const threadBtn = document.createElement("button");
+  threadBtn.type = "button";
+  threadBtn.className = "msg-reply-thread"
+    + (isQuotedUnsent ? " is-unsent" : "")
+    + (showReplySender ? " has-reply-sender" : "")
+    + (isStickerReply ? " is-sticker-reply" : "");
+
+  let senderTag = null;
+  if (showReplySender) {
+    const resolvedReply = isGroupChat
+      ? resolveGroupReplySender(state.activeChatUid, msg.replyTo)
+      : { isMe: directReplyMeta.isMe, label: directReplyMeta.label, uid: state.activeChatUid };
+    const isReplyToMe = resolvedReply.isMe;
+    const replySenderLabel = resolvedReply.label;
+    senderTag = document.createElement("span");
+    senderTag.className = "msg-reply-sender";
+    senderTag.style.color = isReplyToMe
+      ? "var(--chat-accent, #60a5fa)"
+      : (isGroupChat ? window.NiribiliGroups.pickSenderColor(resolvedReply.uid || replySenderLabel) : "#c4b5fd");
+    senderTag.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg><span></span>`;
+    senderTag.querySelector("span").textContent = replySenderLabel;
+  }
+
+  if (isStickerReply) {
+    const metaCol = document.createElement("div");
+    metaCol.className = "msg-reply-sticker-meta";
+    if (senderTag) metaCol.appendChild(senderTag);
+    const labelEl = document.createElement("span");
+    labelEl.className = "msg-reply-text nb-reply-sticker-label";
+    labelEl.innerHTML = `${STICKER_REPLY_SVG}<span>Sticker</span>`;
+    metaCol.appendChild(labelEl);
+
+    const thumbWrap = document.createElement("div");
+    thumbWrap.className = "msg-reply-sticker-thumb";
+
+    const mountThumbImg = (dataUrl) => {
+      if (!dataUrl) return;
+      thumbWrap.innerHTML = "";
+      const img = document.createElement("img");
+      img.src = dataUrl;
+      img.alt = "Sticker";
+      img.loading = "lazy";
+      img.decoding = "async";
+      thumbWrap.appendChild(img);
+    };
+
+    if (origMsg && origMsg.stickerData) {
+      mountThumbImg(origMsg.stickerData);
+    } else {
+      thumbWrap.innerHTML = STICKER_REPLY_SVG;
+      const targetMsgId = msg.replyTo.clientMsgId || "";
+      const targetStickerId = msg.replyTo.stickerId || "";
+      if (db && (targetMsgId || targetStickerId)) {
+        (async () => {
+          try {
+            let foundData = "";
+            if (targetMsgId && db.messages) {
+              const dbMsg = await db.messages.where("clientMsgId").equals(targetMsgId).first();
+              if (dbMsg && dbMsg.stickerData && !dbMsg.unsent) foundData = dbMsg.stickerData;
+            }
+            if (!foundData && targetStickerId && db.stickers) {
+              const dbStk = await db.stickers.get(targetStickerId);
+              if (dbStk && dbStk.dataUrl) foundData = dbStk.dataUrl;
+            }
+            if (foundData) mountThumbImg(foundData);
+          } catch {}
+        })();
+      }
+    }
+
+    threadBtn.append(metaCol, thumbWrap);
+  } else {
+    if (senderTag) threadBtn.appendChild(senderTag);
+    const txtEl = document.createElement("span");
+    txtEl.className = "msg-reply-text";
+    if (isQuotedUnsent) {
+      txtEl.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg><span>Message unsent</span>`;
+    } else if (typeof window.renderSmartPreviewText === "function") {
+      window.renderSmartPreviewText(txtEl, msg.replyTo.text || "");
+    } else {
+      appendTextWithCustomEmojis(txtEl, msg.replyTo.text || "");
+    }
+    threadBtn.appendChild(txtEl);
+  }
+
+  threadBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!isQuotedUnsent && msg.replyTo.clientMsgId) jumpToMessageBubble(msg.replyTo.clientMsgId);
+  });
+  return threadBtn;
+}
+
 function formatCallLogDuration(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
   if (s <= 0) return "";
@@ -5161,48 +5296,7 @@ function appendSingleMessageToDom(msg, opts = {}) {
   bubble.append(textNode, meta);
 
   if (msg.replyTo && !msg.unsent) {
-    const isQuotedUnsent = Boolean(
-      msg.replyTo.unsent ||
-      (msg.replyTo.clientMsgId && state.messages.some((x) => x && x.unsent && x.clientMsgId === msg.replyTo.clientMsgId))
-    );
-    const replySenderRaw = msg.replyTo.senderName || "";
-    const directReplyMeta = !isGroupChat ? resolveDirectReplyMeta(state.activeChatUid, msg, isOut) : null;
-    const showReplySender = (isGroupChat && Boolean(replySenderRaw || msg.replyTo.senderUid)) || Boolean(directReplyMeta);
-    const threadBtn = document.createElement("button");
-    threadBtn.type = "button";
-    threadBtn.className = "msg-reply-thread" + (isQuotedUnsent ? " is-unsent" : "") + (showReplySender ? " has-reply-sender" : "");
-    if (showReplySender) {
-      const resolvedReply = isGroupChat
-        ? resolveGroupReplySender(state.activeChatUid, msg.replyTo)
-        : { isMe: directReplyMeta.isMe, label: directReplyMeta.label, uid: state.activeChatUid };
-      const isReplyToMe = resolvedReply.isMe;
-      const replySenderLabel = resolvedReply.label;
-      const senderTag = document.createElement("span");
-      senderTag.className = "msg-reply-sender";
-      senderTag.style.color = isReplyToMe
-        ? "var(--chat-accent, #60a5fa)"
-        : (isGroupChat ? window.NiribiliGroups.pickSenderColor(resolvedReply.uid || replySenderLabel) : "#c4b5fd");
-      senderTag.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg><span></span>`;
-      senderTag.querySelector("span").textContent = replySenderLabel;
-      threadBtn.appendChild(senderTag);
-    }
-    const txtEl = document.createElement("span");
-    txtEl.className = "msg-reply-text";
-    if (isQuotedUnsent) {
-      txtEl.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg><span>Message unsent</span>`;
-    } else {
-      if (typeof window.renderSmartPreviewText === "function") {
-        window.renderSmartPreviewText(txtEl, msg.replyTo.text || "");
-      } else {
-        appendTextWithCustomEmojis(txtEl, msg.replyTo.text || "");
-      }
-    }
-    threadBtn.appendChild(txtEl);
-    threadBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (!isQuotedUnsent && msg.replyTo.clientMsgId) jumpToMessageBubble(msg.replyTo.clientMsgId);
-    });
-    wrap.appendChild(threadBtn);
+    wrap.appendChild(buildReplyThreadElement(msg, isOut, isGroupChat));
   }
 
   const swipeHint = document.createElement("div");
@@ -5483,51 +5577,7 @@ function renderMessages(opts = {}) {
 
     // Render Clean Message-Only Reply Quote right above bubble (never leak unsent text)
     if (msg.replyTo && !msg.unsent) {
-      const isQuotedUnsent = Boolean(
-        msg.replyTo.unsent ||
-        (msg.replyTo.clientMsgId && state.messages.some((x) => x && x.unsent && x.clientMsgId === msg.replyTo.clientMsgId))
-      );
-      const replySenderRaw = msg.replyTo.senderName || "";
-      const directReplyMeta = !isGroupChatRender ? resolveDirectReplyMeta(state.activeChatUid, msg, isOut) : null;
-      const showReplySender = (isGroupChatRender && Boolean(replySenderRaw || msg.replyTo.senderUid)) || Boolean(directReplyMeta);
-      const threadBtn = document.createElement("button");
-      threadBtn.type = "button";
-      threadBtn.className = "msg-reply-thread" + (isQuotedUnsent ? " is-unsent" : "") + (showReplySender ? " has-reply-sender" : "");
-
-      if (showReplySender) {
-        const resolvedReply = isGroupChatRender
-          ? resolveGroupReplySender(state.activeChatUid, msg.replyTo)
-          : { isMe: directReplyMeta.isMe, label: directReplyMeta.label, uid: state.activeChatUid };
-        const isReplyToMe = resolvedReply.isMe;
-        const replySenderLabel = resolvedReply.label;
-        const senderTag = document.createElement("span");
-        senderTag.className = "msg-reply-sender";
-        senderTag.style.color = isReplyToMe
-          ? "var(--chat-accent, #60a5fa)"
-          : (isGroupChatRender ? window.NiribiliGroups.pickSenderColor(resolvedReply.uid || replySenderLabel) : "#c4b5fd");
-        senderTag.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg><span></span>`;
-        senderTag.querySelector("span").textContent = replySenderLabel;
-        threadBtn.appendChild(senderTag);
-      }
-
-      const txtEl = document.createElement("span");
-      txtEl.className = "msg-reply-text";
-      if (isQuotedUnsent) {
-        txtEl.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg><span>Message unsent</span>`;
-      } else {
-        if (typeof window.renderSmartPreviewText === "function") {
-        window.renderSmartPreviewText(txtEl, msg.replyTo.text || "");
-      } else {
-        appendTextWithCustomEmojis(txtEl, msg.replyTo.text || "");
-      }
-      }
-
-      threadBtn.appendChild(txtEl);
-      threadBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (!isQuotedUnsent && msg.replyTo.clientMsgId) jumpToMessageBubble(msg.replyTo.clientMsgId);
-      });
-      wrap.appendChild(threadBtn);
+      wrap.appendChild(buildReplyThreadElement(msg, isOut, isGroupChatRender));
     }
 
     // Swipe-to-Reply floating icon hint behind bubble

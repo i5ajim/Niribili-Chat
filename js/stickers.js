@@ -14,9 +14,10 @@ import {
   uint8ArrayToDataUrl
 } from "/js/gif-codec.js";
 
-const MAX_STATIC_STICKER_BYTES = 38 * 1024;    // 38KB ultra-lite budget for static WebP stickers
-const MAX_ANIMATED_STICKER_BYTES = 84 * 1024;  // 84KB ultra-lite ceiling for animated GIF/WebP stickers
-const STICKER_CANVAS_SIZE = 320;               // 2x Retina for 148px chat display -> 60%+ less bandwidth
+const MAX_STATIC_STICKER_BYTES = 64 * 1024;        // 64KB crisp budget for static WebP stickers
+const MAX_ANIMATED_PASSTHROUGH_BYTES = 380 * 1024; // 380KB zero-loss passthrough for original GIF/WebP
+const MAX_ANIMATED_STICKER_BYTES = 240 * 1024;     // 240KB HD delta-compressed ceiling for edited/large GIFs
+const STICKER_CANVAS_SIZE = 320;                   // 2x Retina for 148px chat display
 
 const SVG_ICONS = {
   starOutline: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`,
@@ -40,6 +41,8 @@ const SVG_ICONS = {
   borderOutline: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><rect x="7" y="7" width="10" height="10" rx="2.5"></rect></svg>`,
   rotate: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg>`,
   flip: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 2"></line><polygon points="9 7 4 12 9 17 9 7"></polygon><polygon points="15 7 20 12 15 17 15 7"></polygon></svg>`,
+  flipV: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="2 2"></line><polygon points="7 9 12 4 17 9 7 9"></polygon><polygon points="7 15 12 20 17 15 7 15"></polygon></svg>`,
+  text: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>`,
   send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`,
   save: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>`,
   sparkles: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"></path></svg>`
@@ -204,6 +207,7 @@ function renderStickerToCanvas(img, size, options = {}) {
     removeBg = false,
     rotate = 0, // 0 | 90 | 180 | 270
     flipX = false,
+    flipY = false,
     zoom = 1, // 0.5 .. 3.0
     panX = 0, // normalized -0.5 .. 0.5
     panY = 0, // normalized -0.5 .. 0.5
@@ -242,7 +246,7 @@ function renderStickerToCanvas(img, size, options = {}) {
   const sctx = srcCanvas.getContext("2d", { willReadFrequently: true });
   sctx.save();
   sctx.translate(effW / 2, effH / 2);
-  if (flipX) sctx.scale(-1, 1);
+  if (flipX || flipY) sctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
   if (rotate) sctx.rotate((rotate * Math.PI) / 180);
   sctx.drawImage(img, (-rawW * srcDownScale) / 2, (-rawH * srcDownScale) / 2, rawW * srcDownScale, rawH * srcDownScale);
   sctx.restore();
@@ -420,14 +424,14 @@ function renderStickerToCanvas(img, size, options = {}) {
 }
 
 function encodeStickerFromImage(img, options = {}) {
-  // Ultra-low-bandwidth ladder: 320px -> 256px -> 208px -> 168px targeting <= 38KB
-  const sizes = [STICKER_CANVAS_SIZE, 256, 208, 168];
-  const qualities = [0.78, 0.68, 0.58, 0.48, 0.38];
+  // Crisp quality ladder: 320px -> 272px -> 224px targeting <= 64KB
+  const sizes = [STICKER_CANVAS_SIZE, 272, 224];
+  const qualities = [0.88, 0.80, 0.72, 0.62, 0.52];
 
   let bestDataUrl = "";
   let bestMime = "image/webp";
   let bestSize = Infinity;
-  let bestDim = 168;
+  let bestDim = 224;
 
   const probeCanvas = document.createElement("canvas");
   probeCanvas.width = 4;
@@ -469,7 +473,7 @@ function encodeStickerFromImage(img, options = {}) {
 }
 
 /**
- * Generates an ultra-lite animated GIF sticker from a static image using Motion FX
+ * Generates an animated GIF sticker from a static image using Motion FX
  * ("wiggle" | "bounce" | "pulse") — turns any photo into a fun shaking/bouncing sticker!
  */
 function encodeMotionStickerFromImage(img, motionFx, options = {}) {
@@ -502,10 +506,9 @@ function encodeMotionStickerFromImage(img, motionFx, options = {}) {
 
   const delayMs = motionFx === "wiggle" ? 75 : 95;
   const presets = [
-    { dim: 152, maxColors: 52 },
-    { dim: 128, maxColors: 40 },
-    { dim: 108, maxColors: 28 },
-    { dim: 92, maxColors: 20 }
+    { dim: 224, maxColors: 128 },
+    { dim: 192, maxColors: 96 },
+    { dim: 164, maxColors: 64 }
   ];
 
   let best = null;
@@ -536,16 +539,15 @@ function encodeMotionStickerFromImage(img, motionFx, options = {}) {
 /**
  * Encodes decoded animated frames (from GIF / Animated WebP / Telegram MP4-WebM)
  * with all Studio edits (Zoom, Pan, Shape, Outline, Cutout, Rotate, Flip, Caption, Speed)
- * into an ultra-low-bandwidth animated GIF strictly <= MAX_ANIMATED_STICKER_BYTES.
+ * into a crisp, lossless-delta-compressed animated GIF <= MAX_ANIMATED_STICKER_BYTES.
  */
 function encodeAnimatedStickerFromFrames(rawFrames, options = {}) {
   const speed = Math.max(0.5, Math.min(2.0, Number(options.animSpeed) || 1));
   const presets = [
-    { dim: 156, maxFrames: 16, maxColors: 56 },
-    { dim: 136, maxFrames: 14, maxColors: 44 },
-    { dim: 116, maxFrames: 12, maxColors: 32 },
-    { dim: 98, maxFrames: 10, maxColors: 24 },
-    { dim: 82, maxFrames: 8, maxColors: 16 }
+    { dim: 256, maxFrames: 24, maxColors: 160 },
+    { dim: 224, maxFrames: 20, maxColors: 128 },
+    { dim: 196, maxFrames: 18, maxColors: 96 },
+    { dim: 172, maxFrames: 16, maxColors: 72 }
   ];
 
   let best = null;
@@ -624,16 +626,22 @@ export function initNiribiliStickers(deps) {
   let makerRemoveBg = false;
   let makerRotate = 0;
   let makerFlipX = false;
+  let makerFlipY = false;
   let makerZoom = 1.0;           // 0.5 .. 3.0
   let makerPanX = 0;             // normalized -0.45 .. 0.45
   let makerPanY = 0;             // normalized -0.45 .. 0.45
+  let makerCommittedZoom = 1.0;
+  let makerCommittedPanX = 0;
+  let makerCommittedPanY = 0;
   let makerMotionFx = "none";    // "none" | "wiggle" | "bounce" | "pulse" (for static)
   let makerAnimSpeed = 1.0;      // 1.0 | 1.5 | 0.7 (for animated GIF/video)
   let makerCaption = "";
   let makerCaptionStyle = "outline"; // "outline" | "pill"
+  let makerTextOpen = false;
   let makerEncoded = null;
   let previewDebounceTimer = null;
   let makerKeyboardActive = false;
+  let isImportingKeyboardMedia = false;
 
   // Popover state
   let popoverSticker = null;
@@ -661,6 +669,10 @@ export function initNiribiliStickers(deps) {
   let makerBorderBtn = null;
   let makerCutoutBtn = null;
   let makerMotionBtn = null;
+  let makerFlipHBtn = null;
+  let makerFlipVBtn = null;
+  let makerTextBtn = null;
+  let makerCaptionRow = null;
   let makerCaptionInput = null;
   let makerCaptionStyleBtn = null;
   let makerZoomBar = null;
@@ -885,8 +897,25 @@ export function initNiribiliStickers(deps) {
     }
   }
 
+  function applyLivePreviewTransform() {
+    if (!makerPreviewStage) return;
+    const imgEl = makerPreviewStage.querySelector("img");
+    if (!imgEl) return;
+    const relScale = makerCommittedZoom > 0 ? (makerZoom / makerCommittedZoom) : 1;
+    const rect = makerPreviewStage.getBoundingClientRect();
+    const stageSize = Math.max(120, rect.width || 200);
+    const dx = (makerPanX - makerCommittedPanX) * stageSize;
+    const dy = (makerPanY - makerCommittedPanY) * stageSize;
+    if (Math.abs(relScale - 1) < 0.003 && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+      imgEl.style.transform = "";
+    } else {
+      imgEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${relScale.toFixed(3)})`;
+    }
+  }
+
   function scheduleMakerPreview(delayMs = 90) {
     if (!hasLoadedMedia()) return;
+    applyLivePreviewTransform();
     if (previewDebounceTimer) clearTimeout(previewDebounceTimer);
     previewDebounceTimer = setTimeout(() => {
       previewDebounceTimer = null;
@@ -909,7 +938,7 @@ export function initNiribiliStickers(deps) {
             <div class="nb-sticker-modal-badge">${SVG_ICONS.sparkles}</div>
             <div>
               <h3 class="nb-sticker-modal-title">Sticker Studio</h3>
-              <div class="nb-sticker-modal-sub">Image, GIF, Telegram &amp; Keyboard · Ultra-Lite</div>
+              <div class="nb-sticker-modal-sub">HD Photo, GIF &amp; Keyboard Import · Smart Delta</div>
             </div>
           </div>
           <button type="button" class="nb-sticker-icon-btn" id="btn-maker-close" aria-label="Close">
@@ -922,24 +951,27 @@ export function initNiribiliStickers(deps) {
         <div class="nb-sticker-import-bar">
           <button type="button" class="nb-sticker-import-chip" id="btn-maker-import-file">
             ${SVG_ICONS.upload}
-            <span>Import Image / GIF</span>
+            <span>Gallery / GIF</span>
           </button>
           <button type="button" class="nb-sticker-import-chip" id="btn-maker-keyboard" aria-pressed="false">
             ${SVG_ICONS.keyboard}
-            <span>From Keyboard</span>
+            <span>Keyboard GIF</span>
           </button>
         </div>
 
         <div class="nb-sticker-kbd-box hidden" id="nb-sticker-kbd-box">
-          <div class="nb-sticker-kbd-input" id="nb-sticker-kbd-input" contenteditable="true" role="textbox" aria-label="Insert GIF or sticker from keyboard" data-placeholder="Tap here &amp; pick GIF/Sticker from keyboard or paste..."></div>
-          <button type="button" class="nb-sticker-kbd-paste-btn" id="btn-maker-paste">Paste</button>
+          <div class="nb-sticker-kbd-row">
+            <div class="nb-sticker-kbd-input" id="nb-sticker-kbd-input" contenteditable="true" inputmode="text" role="textbox" aria-label="Insert GIF or sticker from keyboard" data-placeholder="Open your keyboard GIF tab &amp; tap any GIF..."></div>
+            <button type="button" class="nb-sticker-kbd-paste-btn" id="btn-maker-paste">Paste</button>
+          </div>
+          <div class="nb-sticker-kbd-hint">Works with Gboard, Samsung Keyboard &amp; Clipboard GIFs/Stickers</div>
         </div>
 
-        <div class="nb-sticker-preview-stage" id="nb-sticker-preview-stage" title="Tap to import · Drag to pan">
+        <div class="nb-sticker-preview-stage" id="nb-sticker-preview-stage" title="Tap to import · Drag to pan · Double-tap to zoom">
           <div class="nb-sticker-preview-placeholder">
             <div class="nb-sticker-upload-circle">${SVG_ICONS.upload}</div>
-            <span style="font-weight:600;color:var(--text-primary);">Import Photo, GIF or Telegram Sticker</span>
-            <span style="font-size:11px;opacity:0.8;">PNG, JPG, WebP, Animated GIF &amp; MP4 supported</span>
+            <span style="font-weight:600;color:var(--text-primary);">Import Photo, GIF or Keyboard Sticker</span>
+            <span style="font-size:11px;opacity:0.8;">Original GIF quality preserved · Lossless delta compression</span>
           </div>
         </div>
 
@@ -989,26 +1021,34 @@ export function initNiribiliStickers(deps) {
             </button>
           </div>
 
-          <div class="nb-sticker-tools-row nb-sticker-tools-row-compact">
+          <div class="nb-sticker-tools-row nb-sticker-tools-row-quad">
             <button type="button" class="nb-sticker-tool-chip" id="btn-maker-rotate" title="Rotate 90°">
               ${SVG_ICONS.rotate}
               <span>Rotate</span>
             </button>
-            <button type="button" class="nb-sticker-tool-chip" id="btn-maker-flip" title="Flip horizontally">
+            <button type="button" class="nb-sticker-tool-chip" id="btn-maker-flip" aria-pressed="false" title="Flip horizontally">
               ${SVG_ICONS.flip}
-              <span>Flip</span>
+              <span>Flip H</span>
+            </button>
+            <button type="button" class="nb-sticker-tool-chip" id="btn-maker-flip-v" aria-pressed="false" title="Flip vertically (Flop)">
+              ${SVG_ICONS.flipV}
+              <span>Flip V</span>
+            </button>
+            <button type="button" class="nb-sticker-tool-chip" id="btn-maker-text" aria-pressed="false" title="Add caption text onto sticker">
+              ${SVG_ICONS.text}
+              <span>Text</span>
             </button>
           </div>
 
-          <div class="nb-sticker-caption-row">
-            <input type="text" id="nb-sticker-caption-input" class="nb-sticker-caption-input" maxlength="28" placeholder="Add sticker text (optional)..." autocomplete="off" />
+          <div class="nb-sticker-caption-row hidden" id="nb-sticker-caption-row">
+            <input type="text" id="nb-sticker-caption-input" class="nb-sticker-caption-input" maxlength="28" placeholder="Write caption on sticker..." autocomplete="off" />
             <button type="button" class="nb-sticker-caption-style-btn is-active" id="btn-maker-caption-style" title="Toggle text style">Outline</button>
           </div>
         </div>
 
         <div class="nb-sticker-meta-line" id="nb-sticker-meta-line">
           ${SVG_ICONS.sparkles}
-          <span>Ultra-Lite Engine · WebP ≤ 38KB · Animated GIF ≤ 84KB</span>
+          <span>Original GIF Quality · Smart Lossless Delta Compression</span>
         </div>
 
         <div class="nb-sticker-modal-actions">
@@ -1033,6 +1073,10 @@ export function initNiribiliStickers(deps) {
     makerBorderBtn = makerModalEl.querySelector("#btn-maker-border");
     makerCutoutBtn = makerModalEl.querySelector("#btn-maker-cutout");
     makerMotionBtn = makerModalEl.querySelector("#btn-maker-motion");
+    makerFlipHBtn = makerModalEl.querySelector("#btn-maker-flip");
+    makerFlipVBtn = makerModalEl.querySelector("#btn-maker-flip-v");
+    makerTextBtn = makerModalEl.querySelector("#btn-maker-text");
+    makerCaptionRow = makerModalEl.querySelector("#nb-sticker-caption-row");
     makerCaptionInput = makerModalEl.querySelector("#nb-sticker-caption-input");
     makerCaptionStyleBtn = makerModalEl.querySelector("#btn-maker-caption-style");
     makerZoomBar = makerModalEl.querySelector("#nb-sticker-zoom-bar");
@@ -1053,8 +1097,10 @@ export function initNiribiliStickers(deps) {
       makerRawAnimMime = "";
       makerEncoded = null;
       makerKeyboardActive = false;
+      makerTextOpen = false;
       if (makerKeyboardBox) makerKeyboardBox.classList.add("hidden");
       if (makerKeyboardInput) makerKeyboardInput.innerHTML = "";
+      if (makerCaptionRow) makerCaptionRow.classList.add("hidden");
       if (previewDebounceTimer) {
         clearTimeout(previewDebounceTimer);
         previewDebounceTimer = null;
@@ -1072,7 +1118,7 @@ export function initNiribiliStickers(deps) {
     };
     makerModalEl.querySelector("#btn-maker-import-file").addEventListener("click", triggerPick);
 
-    // Keyboard / Clipboard GIF & Sticker Import Receiver
+    // Keyboard / Clipboard GIF & Sticker Import Receiver (Gboard, Samsung Keyboard, SwiftKey)
     const toggleKeyboardReceiver = (forceShow) => {
       makerKeyboardActive = typeof forceShow === "boolean" ? forceShow : !makerKeyboardActive;
       makerKeyboardBox.classList.toggle("hidden", !makerKeyboardActive);
@@ -1080,26 +1126,57 @@ export function initNiribiliStickers(deps) {
       makerKeyboardBtn.setAttribute("aria-pressed", String(makerKeyboardActive));
       if (makerKeyboardActive) {
         makerKeyboardInput.innerHTML = "";
-        setTimeout(() => {
-          try { makerKeyboardInput.focus(); } catch {}
-        }, 40);
+        // Synchronous focus inside click gesture so Android/iOS soft keyboard opens immediately
+        try {
+          makerKeyboardInput.focus();
+          const sel = window.getSelection && window.getSelection();
+          if (sel) {
+            const range = document.createRange();
+            range.selectNodeContents(makerKeyboardInput);
+            range.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+        } catch {}
+      } else {
+        try { makerKeyboardInput.blur(); } catch {}
       }
     };
 
     makerKeyboardBtn.addEventListener("click", () => toggleKeyboardReceiver());
 
+    function looksLikeMediaUrl(str) {
+      const s = String(str || "").trim();
+      if (!s) return false;
+      if (s.startsWith("data:image/") || s.startsWith("blob:")) return true;
+      if (!/^https?:\/\//i.test(s)) return false;
+      if (/\.(gif|webp|png|jpe?g|mp4|webm)(\?.*|#.*)?$/i.test(s)) return true;
+      if (/(media\.tenor\.com|c\.tenor\.com|media\d*\.giphy\.com|i\.giphy\.com|gstatic\.com|googleusercontent\.com|klipy\.co|stickers)/i.test(s)) {
+        return true;
+      }
+      return false;
+    }
+
     async function importFromUrlString(urlStr) {
       const clean = String(urlStr || "").trim();
       if (!clean) return false;
+      if (isImportingKeyboardMedia) return false;
+      isImportingKeyboardMedia = true;
       try {
+        makerMetaLine.innerHTML = `${SVG_ICONS.sparkles}<span>Importing GIF/Sticker from keyboard...</span>`;
         if (clean.startsWith("data:") || clean.startsWith("blob:") || clean.startsWith("https://") || clean.startsWith("http://")) {
-          const res = await fetch(clean);
-          const blob = await res.blob();
-          if (blob && (blob.type.startsWith("image/") || blob.type.startsWith("video/"))) {
-            const ext = blob.type === "image/gif" ? "gif" : (blob.type.split("/")[1] || "png");
-            const file = new File([blob], `keyboard-sticker.${ext}`, { type: blob.type });
-            await handlePickedFile(file);
-            return true;
+          const res = await fetch(clean, { mode: "cors" });
+          if (res.ok) {
+            const blob = await res.blob();
+            if (blob && blob.size > 0 && (blob.type.startsWith("image/") || blob.type.startsWith("video/") || /\.(gif|webp|png|jpe?g|mp4|webm)/i.test(clean))) {
+              const inferredType = (blob.type && blob.type !== "application/octet-stream")
+                ? blob.type
+                : (/\.gif/i.test(clean) ? "image/gif" : (/\.webp/i.test(clean) ? "image/webp" : "image/png"));
+              const ext = inferredType === "image/gif" ? "gif" : (inferredType.split("/")[1] || "png");
+              const file = new File([blob], `keyboard-sticker.${ext}`, { type: inferredType });
+              await handlePickedFile(file);
+              return true;
+            }
           }
         }
       } catch {
@@ -1114,15 +1191,23 @@ export function initNiribiliStickers(deps) {
           makerZoom = 1.0;
           makerPanX = 0;
           makerPanY = 0;
+          makerCommittedZoom = 1.0;
+          makerCommittedPanX = 0;
+          makerCommittedPanY = 0;
           makerRotate = 0;
           makerFlipX = false;
+          makerFlipY = false;
           makerMotionFx = "none";
           makerAnimSpeed = 1.0;
+          if (makerFlipHBtn) { makerFlipHBtn.classList.remove("is-active"); makerFlipHBtn.setAttribute("aria-pressed", "false"); }
+          if (makerFlipVBtn) { makerFlipVBtn.classList.remove("is-active"); makerFlipVBtn.setAttribute("aria-pressed", "false"); }
           syncZoomUi();
           syncMotionButtonUi();
           processMakerPreview();
           return true;
         } catch {}
+      } finally {
+        isImportingKeyboardMedia = false;
       }
       return false;
     }
@@ -1130,7 +1215,11 @@ export function initNiribiliStickers(deps) {
     async function handleClipboardDataTransfer(dt) {
       if (!dt) return false;
       if (dt.files && dt.files.length > 0) {
-        const f = Array.from(dt.files).find((x) => x.type.startsWith("image/") || x.type.startsWith("video/"));
+        const f = Array.from(dt.files).find((x) =>
+          x.type.startsWith("image/") ||
+          x.type.startsWith("video/") ||
+          /\.(gif|webp|png|jpe?g|mp4|webm)$/i.test(x.name || "")
+        );
         if (f) {
           await handlePickedFile(f);
           return true;
@@ -1138,9 +1227,9 @@ export function initNiribiliStickers(deps) {
       }
       if (dt.items && dt.items.length > 0) {
         for (const item of Array.from(dt.items)) {
-          if (item.kind === "file" && (item.type.startsWith("image/") || item.type.startsWith("video/"))) {
+          if (item.kind === "file" && (item.type.startsWith("image/") || item.type.startsWith("video/") || item.type === "")) {
             const f = item.getAsFile();
-            if (f) {
+            if (f && f.size > 0) {
               await handlePickedFile(f);
               return true;
             }
@@ -1149,23 +1238,58 @@ export function initNiribiliStickers(deps) {
       }
       const html = dt.getData && dt.getData("text/html");
       if (html) {
-        const m = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+        const m = html.match(/<(?:img|source|video)[^>]+src=["']([^"']+)["']/i);
         if (m && m[1]) {
           const ok = await importFromUrlString(m[1]);
           if (ok) return true;
         }
       }
+      const uriList = dt.getData && dt.getData("text/uri-list");
+      if (uriList) {
+        const firstUrl = uriList.split(/\r?\n/).find((line) => line && !line.startsWith("#"));
+        if (firstUrl && looksLikeMediaUrl(firstUrl)) {
+          const ok = await importFromUrlString(firstUrl.trim());
+          if (ok) return true;
+        }
+      }
       const plain = dt.getData && dt.getData("text/plain");
-      if (plain && /^https?:\/\/.+\.(gif|webp|png|jpe?g)(\?.*)?$/i.test(plain.trim())) {
-        const ok = await importFromUrlString(plain.trim());
-        if (ok) return true;
+      if (plain) {
+        const urlMatch = plain.match(/https?:\/\/[^\s"'<>]+/i);
+        if (urlMatch && looksLikeMediaUrl(urlMatch[0])) {
+          const ok = await importFromUrlString(urlMatch[0]);
+          if (ok) return true;
+        }
       }
       return false;
     }
 
-    // Listen for mobile keyboard rich GIF/sticker insertion (Gboard, Samsung Keyboard, SwiftKey)
+    // Critical for Android Chrome Gboard / Samsung Keyboard GIF insertion:
+    // Modern mobile keyboards commit GIFs via `beforeinput` with `e.dataTransfer`!
+    makerKeyboardInput.addEventListener("beforeinput", async (e) => {
+      if (e.dataTransfer) {
+        const handled = await handleClipboardDataTransfer(e.dataTransfer);
+        if (handled) {
+          e.preventDefault();
+          makerKeyboardInput.innerHTML = "";
+          toggleKeyboardReceiver(false);
+          showToast("Imported GIF from keyboard!");
+        }
+      }
+    });
+
+    // Listen for paste & drop on keyboard receiver
     makerKeyboardInput.addEventListener("paste", async (e) => {
       const handled = await handleClipboardDataTransfer(e.clipboardData);
+      if (handled) {
+        e.preventDefault();
+        makerKeyboardInput.innerHTML = "";
+        toggleKeyboardReceiver(false);
+        showToast("Imported GIF from keyboard!");
+      }
+    });
+
+    makerKeyboardInput.addEventListener("drop", async (e) => {
+      const handled = await handleClipboardDataTransfer(e.dataTransfer);
       if (handled) {
         e.preventDefault();
         makerKeyboardInput.innerHTML = "";
@@ -1174,56 +1298,74 @@ export function initNiribiliStickers(deps) {
     });
 
     const scanKeyboardInsertedMedia = async () => {
-      const imgEl = makerKeyboardInput.querySelector("img");
-      if (imgEl && imgEl.src) {
-        const src = imgEl.src;
+      const mediaEl = makerKeyboardInput.querySelector("img, video, source");
+      if (mediaEl && (mediaEl.src || mediaEl.getAttribute("src"))) {
+        const src = mediaEl.src || mediaEl.getAttribute("src");
         makerKeyboardInput.innerHTML = "";
         toggleKeyboardReceiver(false);
         const ok = await importFromUrlString(src);
-        if (!ok) showToast("Could not import keyboard image. Try saving & importing file.");
+        if (!ok) showToast("Could not import keyboard GIF. Try saving & importing from Gallery.");
         return;
       }
       const txt = (makerKeyboardInput.textContent || "").trim();
-      if (/^https?:\/\/.+\.(gif|webp|png|jpe?g)(\?.*)?$/i.test(txt)) {
+      const urlMatch = txt.match(/https?:\/\/[^\s"'<>]+/i);
+      if (urlMatch && looksLikeMediaUrl(urlMatch[0])) {
         makerKeyboardInput.innerHTML = "";
         toggleKeyboardReceiver(false);
-        await importFromUrlString(txt);
+        const ok = await importFromUrlString(urlMatch[0]);
+        if (!ok) showToast("Could not load that GIF link. Try importing from Gallery.");
       }
     };
 
     makerKeyboardInput.addEventListener("input", () => {
       scanKeyboardInsertedMedia();
     });
+    makerKeyboardInput.addEventListener("compositionend", () => {
+      scanKeyboardInsertedMedia();
+    });
     if (typeof MutationObserver === "function") {
       makerKeyboardObserver = new MutationObserver(() => {
-        if (makerKeyboardInput.querySelector("img")) {
+        if (makerKeyboardInput.querySelector("img, video, source")) {
           scanKeyboardInsertedMedia();
         }
       });
       makerKeyboardObserver.observe(makerKeyboardInput, { childList: true, subtree: true });
     }
 
-    // 1-tap Clipboard Paste button
+    // 1-tap Clipboard Paste button (supports both image blobs & copied GIF URLs)
     makerModalEl.querySelector("#btn-maker-paste").addEventListener("click", async () => {
       try {
         if (navigator.clipboard && typeof navigator.clipboard.read === "function") {
           const clipItems = await navigator.clipboard.read();
           for (const clipItem of clipItems) {
-            const imgType = clipItem.types.find((t) => t.startsWith("image/"));
+            const imgType = clipItem.types.find((t) => t.startsWith("image/") || t.startsWith("video/"));
             if (imgType) {
               const blob = await clipItem.getType(imgType);
               const ext = imgType === "image/gif" ? "gif" : (imgType.split("/")[1] || "png");
               const file = new File([blob], `pasted-sticker.${ext}`, { type: imgType });
               toggleKeyboardReceiver(false);
               await handlePickedFile(file);
+              showToast("Imported from clipboard!");
               return;
             }
           }
         }
-        showToast("Tap the box above & paste or pick a GIF from your keyboard.");
+        if (navigator.clipboard && typeof navigator.clipboard.readText === "function") {
+          const clipText = (await navigator.clipboard.readText() || "").trim();
+          const urlMatch = clipText.match(/https?:\/\/[^\s"'<>]+/i);
+          if (urlMatch && looksLikeMediaUrl(urlMatch[0])) {
+            toggleKeyboardReceiver(false);
+            const ok = await importFromUrlString(urlMatch[0]);
+            if (ok) {
+              showToast("Imported GIF from link!");
+              return;
+            }
+          }
+        }
+        showToast("Open your keyboard's GIF tab & tap any GIF directly.");
         makerKeyboardInput.focus();
       } catch {
-        showToast("Tap the box above & use your keyboard GIF/Paste button.");
+        showToast("Tap the box above & pick a GIF from your keyboard.");
         makerKeyboardInput.focus();
       }
     });
@@ -1240,13 +1382,14 @@ export function initNiribiliStickers(deps) {
       });
     });
 
-    // Interactive Preview Stage: Tap to pick when empty; Drag-to-pan + Wheel/Pinch zoom when loaded
+    // Interactive Preview Stage: Tap to pick when empty; Drag-to-pan + Wheel/Pinch + Double-tap zoom when loaded
     let isDragging = false;
     let dragMoved = false;
     let dragStartX = 0;
     let dragStartY = 0;
     let dragBasePanX = 0;
     let dragBasePanY = 0;
+    let lastStageTapTs = 0;
     const activePointers = new Map();
     let pinchStartDist = 0;
     let pinchStartZoom = 1;
@@ -1281,7 +1424,7 @@ export function initNiribiliStickers(deps) {
         if (nextZoom !== makerZoom) {
           makerZoom = nextZoom;
           syncZoomUi();
-          scheduleMakerPreview(isAnimatedSource() ? 180 : 45);
+          scheduleMakerPreview(isAnimatedSource() ? 220 : 45);
         }
         dragMoved = true;
         return;
@@ -1298,13 +1441,31 @@ export function initNiribiliStickers(deps) {
       makerPanX = Math.max(-0.45, Math.min(0.45, dragBasePanX + dx / scale));
       makerPanY = Math.max(-0.45, Math.min(0.45, dragBasePanY + dy / scale));
       syncZoomUi();
-      scheduleMakerPreview(isAnimatedSource() ? 180 : 45);
+      scheduleMakerPreview(isAnimatedSource() ? 220 : 45);
     });
 
     const endPointer = (e) => {
       activePointers.delete(e.pointerId);
       if (activePointers.size < 2) pinchStartDist = 0;
-      if (activePointers.size === 0) isDragging = false;
+      if (activePointers.size === 0) {
+        if (isDragging && !dragMoved && hasLoadedMedia()) {
+          const now = Date.now();
+          if (now - lastStageTapTs < 300) {
+            // Double-tap toggles 100% <-> 150% zoom smoothly
+            makerZoom = Math.abs(makerZoom - 1) < 0.08 ? 1.5 : 1.0;
+            if (makerZoom === 1.0) {
+              makerPanX = 0;
+              makerPanY = 0;
+            }
+            syncZoomUi();
+            processMakerPreview();
+            lastStageTapTs = 0;
+          } else {
+            lastStageTapTs = now;
+          }
+        }
+        isDragging = false;
+      }
     };
     makerPreviewStage.addEventListener("pointerup", endPointer);
     makerPreviewStage.addEventListener("pointercancel", endPointer);
@@ -1323,7 +1484,7 @@ export function initNiribiliStickers(deps) {
       if (nextZoom !== makerZoom) {
         makerZoom = nextZoom;
         syncZoomUi();
-        scheduleMakerPreview(isAnimatedSource() ? 160 : 45);
+        scheduleMakerPreview(isAnimatedSource() ? 200 : 45);
       }
     }, { passive: false });
 
@@ -1349,16 +1510,16 @@ export function initNiribiliStickers(deps) {
       if (nextZoom === makerZoom) return;
       makerZoom = nextZoom;
       syncZoomUi();
-      scheduleMakerPreview(isAnimatedSource() ? 150 : 35);
+      scheduleMakerPreview(isAnimatedSource() ? 180 : 35);
     };
 
-    makerZoomOutBtn.addEventListener("click", () => applyZoomStep(-0.2));
-    makerZoomInBtn.addEventListener("click", () => applyZoomStep(0.2));
+    makerZoomOutBtn.addEventListener("click", () => applyZoomStep(-0.15));
+    makerZoomInBtn.addEventListener("click", () => applyZoomStep(0.15));
     makerZoomSlider.addEventListener("input", () => {
       if (!hasLoadedMedia()) return;
       makerZoom = Math.max(0.5, Math.min(3.0, Number(makerZoomSlider.value) / 100));
       syncZoomUi();
-      scheduleMakerPreview(isAnimatedSource() ? 170 : 40);
+      scheduleMakerPreview(isAnimatedSource() ? 220 : 40);
     });
     makerZoomResetBtn.addEventListener("click", () => {
       if (!hasLoadedMedia()) return;
@@ -1431,21 +1592,47 @@ export function initNiribiliStickers(deps) {
     });
 
     // Flip horizontal
-    makerModalEl.querySelector("#btn-maker-flip").addEventListener("click", () => {
+    makerFlipHBtn.addEventListener("click", () => {
       if (!hasLoadedMedia()) {
         triggerPick();
         return;
       }
       makerFlipX = !makerFlipX;
-      makerModalEl.querySelector("#btn-maker-flip").classList.toggle("is-active", makerFlipX);
+      makerFlipHBtn.classList.toggle("is-active", makerFlipX);
+      makerFlipHBtn.setAttribute("aria-pressed", String(makerFlipX));
       processMakerPreview();
+    });
+
+    // Flip vertical (Flop)
+    makerFlipVBtn.addEventListener("click", () => {
+      if (!hasLoadedMedia()) {
+        triggerPick();
+        return;
+      }
+      makerFlipY = !makerFlipY;
+      makerFlipVBtn.classList.toggle("is-active", makerFlipY);
+      makerFlipVBtn.setAttribute("aria-pressed", String(makerFlipY));
+      processMakerPreview();
+    });
+
+    // Toggleable Text caption bar (keeps Studio clean until user wants text on sticker)
+    makerTextBtn.addEventListener("click", () => {
+      makerTextOpen = !makerTextOpen;
+      makerCaptionRow.classList.toggle("hidden", !makerTextOpen);
+      const isActive = makerTextOpen || Boolean(makerCaption.trim());
+      makerTextBtn.classList.toggle("is-active", isActive);
+      makerTextBtn.setAttribute("aria-pressed", String(makerTextOpen));
+      if (makerTextOpen) {
+        try { makerCaptionInput.focus(); } catch {}
+      }
     });
 
     // Caption input
     makerCaptionInput.addEventListener("input", () => {
       makerCaption = makerCaptionInput.value || "";
+      makerTextBtn.classList.toggle("is-active", makerTextOpen || Boolean(makerCaption.trim()));
       if (!hasLoadedMedia()) return;
-      scheduleMakerPreview(isAnimatedSource() ? 220 : 120);
+      scheduleMakerPreview(isAnimatedSource() ? 240 : 120);
     });
 
     // Caption style toggle (Outline vs Pill)
@@ -1474,17 +1661,28 @@ export function initNiribiliStickers(deps) {
       makerRawAnimMime = "";
       makerRotate = 0;
       makerFlipX = false;
+      makerFlipY = false;
       makerZoom = 1.0;
       makerPanX = 0;
       makerPanY = 0;
+      makerCommittedZoom = 1.0;
+      makerCommittedPanX = 0;
+      makerCommittedPanY = 0;
       makerRemoveBg = false;
       makerMotionFx = "none";
       makerAnimSpeed = 1.0;
 
-      makerModalEl.querySelector("#btn-maker-flip").classList.remove("is-active");
+      if (makerFlipHBtn) {
+        makerFlipHBtn.classList.remove("is-active");
+        makerFlipHBtn.setAttribute("aria-pressed", "false");
+      }
+      if (makerFlipVBtn) {
+        makerFlipVBtn.classList.remove("is-active");
+        makerFlipVBtn.setAttribute("aria-pressed", "false");
+      }
       makerCutoutBtn.classList.remove("is-active");
       makerCutoutBtn.setAttribute("aria-pressed", "false");
-      makerMetaLine.innerHTML = `${SVG_ICONS.sparkles}<span>Optimizing sticker for ultra-low data...</span>`;
+      makerMetaLine.innerHTML = `${SVG_ICONS.sparkles}<span>Preparing sticker at original quality...</span>`;
       makerSaveBtn.disabled = true;
       makerSaveSendBtn.disabled = true;
 
@@ -1508,8 +1706,8 @@ export function initNiribiliStickers(deps) {
             makerAnimFrames = decoded.frames;
             makerRawAnimBytes = bytes;
             makerRawAnimMime = "image/webp";
-          } else if (bytes.length <= MAX_ANIMATED_STICKER_BYTES) {
-            // Browser lacks ImageDecoder, but animated WebP is already compact -> preserve animation!
+          } else if (bytes.length <= MAX_ANIMATED_PASSTHROUGH_BYTES) {
+            // Browser lacks ImageDecoder, but animated WebP is compact -> preserve original animation!
             makerImg = await loadImageFromBlobOrUrl(file);
             makerRawAnimBytes = bytes;
             makerRawAnimMime = "image/webp";
@@ -1517,7 +1715,7 @@ export function initNiribiliStickers(deps) {
             makerImg = await loadImageFromBlobOrUrl(file);
           }
         } else if (kind === "video") {
-          const decoded = await decodeVideoFileToFrames(file, 16, 3.0);
+          const decoded = await decodeVideoFileToFrames(file, 20, 3.0);
           if (decoded && decoded.frames && decoded.frames.length > 1) {
             makerAnimFrames = decoded.frames;
           } else if (decoded && decoded.frames && decoded.frames.length === 1) {
@@ -1603,6 +1801,7 @@ export function initNiribiliStickers(deps) {
       !makerRemoveBg &&
       makerRotate === 0 &&
       !makerFlipX &&
+      !makerFlipY &&
       Math.abs(makerZoom - 1) < 0.01 &&
       Math.abs(makerPanX) < 0.005 &&
       Math.abs(makerPanY) < 0.005 &&
@@ -1616,6 +1815,7 @@ export function initNiribiliStickers(deps) {
       removeBg: makerRemoveBg,
       rotate: makerRotate,
       flipX: makerFlipX,
+      flipY: makerFlipY,
       zoom: makerZoom,
       panX: makerPanX,
       panY: makerPanY,
@@ -1624,15 +1824,17 @@ export function initNiribiliStickers(deps) {
       animSpeed: makerAnimSpeed
     };
 
-    if (makerRawAnimBytes && isUnedited && makerRawAnimBytes.length <= MAX_ANIMATED_STICKER_BYTES) {
-      // Zero-loss fast passthrough for already-tiny animated GIFs / animated WebPs!
+    let usedOriginalPassthrough = false;
+    if (makerRawAnimBytes && isUnedited && makerRawAnimBytes.length <= MAX_ANIMATED_PASSTHROUGH_BYTES) {
+      // Zero-loss original passthrough for unedited animated GIFs / animated WebPs up to 380KB!
       const refCanvas = makerAnimFrames && makerAnimFrames[0] ? makerAnimFrames[0].canvas : makerImg;
+      usedOriginalPassthrough = true;
       makerEncoded = {
         dataUrl: uint8ArrayToDataUrl(makerRawAnimBytes, makerRawAnimMime || "image/gif"),
         mime: makerRawAnimMime || "image/gif",
         byteSize: makerRawAnimBytes.length,
-        width: (refCanvas && (refCanvas.naturalWidth || refCanvas.width)) || 160,
-        height: (refCanvas && (refCanvas.naturalHeight || refCanvas.height)) || 160,
+        width: (refCanvas && (refCanvas.naturalWidth || refCanvas.width)) || 224,
+        height: (refCanvas && (refCanvas.naturalHeight || refCanvas.height)) || 224,
         frameCount: makerAnimFrames ? makerAnimFrames.length : 0,
         isAnimated: true
       };
@@ -1645,6 +1847,10 @@ export function initNiribiliStickers(deps) {
     }
 
     if (!makerEncoded || !makerEncoded.dataUrl) return;
+
+    makerCommittedZoom = makerZoom;
+    makerCommittedPanX = makerPanX;
+    makerCommittedPanY = makerPanY;
 
     makerPreviewStage.innerHTML = "";
     makerPreviewStage.classList.add("has-image");
@@ -1665,8 +1871,10 @@ export function initNiribiliStickers(deps) {
     const fmt = makerEncoded.mime === "image/gif"
       ? "Animated GIF"
       : (makerEncoded.mime === "image/webp" ? (makerEncoded.isAnimated ? "Anim WebP" : "WebP") : "PNG");
-    const liteTag = makerEncoded.byteSize <= 42 * 1024 ? "Ultra-Lite" : "Lite";
-    makerMetaLine.innerHTML = `${SVG_ICONS.sparkles}<span>${makerEncoded.width}×${makerEncoded.height} ${fmt} · ${kb} KB · ${liteTag}</span>`;
+    const qualityTag = usedOriginalPassthrough
+      ? "Original Quality"
+      : (makerEncoded.isAnimated ? "HD Delta" : "HD Crisp");
+    makerMetaLine.innerHTML = `${SVG_ICONS.sparkles}<span>${makerEncoded.width}×${makerEncoded.height} ${fmt} · ${kb} KB · ${qualityTag}</span>`;
     makerSaveBtn.disabled = false;
     makerSaveSendBtn.disabled = false;
     syncZoomUi();
@@ -1685,13 +1893,18 @@ export function initNiribiliStickers(deps) {
     makerRemoveBg = false;
     makerRotate = 0;
     makerFlipX = false;
+    makerFlipY = false;
     makerZoom = 1.0;
     makerPanX = 0;
     makerPanY = 0;
+    makerCommittedZoom = 1.0;
+    makerCommittedPanX = 0;
+    makerCommittedPanY = 0;
     makerMotionFx = "none";
     makerAnimSpeed = 1.0;
     makerCaption = "";
     makerCaptionStyle = "outline";
+    makerTextOpen = false;
     makerKeyboardActive = false;
 
     makerModalEl.querySelectorAll(".nb-sticker-shape-btn").forEach((b) => {
@@ -1701,7 +1914,19 @@ export function initNiribiliStickers(deps) {
     makerBorderBtn.setAttribute("aria-pressed", "false");
     makerCutoutBtn.classList.remove("is-active");
     makerCutoutBtn.setAttribute("aria-pressed", "false");
-    makerModalEl.querySelector("#btn-maker-flip").classList.remove("is-active");
+    if (makerFlipHBtn) {
+      makerFlipHBtn.classList.remove("is-active");
+      makerFlipHBtn.setAttribute("aria-pressed", "false");
+    }
+    if (makerFlipVBtn) {
+      makerFlipVBtn.classList.remove("is-active");
+      makerFlipVBtn.setAttribute("aria-pressed", "false");
+    }
+    if (makerTextBtn) {
+      makerTextBtn.classList.remove("is-active");
+      makerTextBtn.setAttribute("aria-pressed", "false");
+    }
+    if (makerCaptionRow) makerCaptionRow.classList.add("hidden");
     makerKeyboardBox.classList.add("hidden");
     makerKeyboardInput.innerHTML = "";
     makerKeyboardBtn.classList.remove("is-active");
@@ -1715,11 +1940,11 @@ export function initNiribiliStickers(deps) {
     makerPreviewStage.innerHTML = `
       <div class="nb-sticker-preview-placeholder">
         <div class="nb-sticker-upload-circle">${SVG_ICONS.upload}</div>
-        <span style="font-weight:600;color:var(--text-primary);">Import Photo, GIF or Telegram Sticker</span>
-        <span style="font-size:11px;opacity:0.8;">PNG, JPG, WebP, Animated GIF &amp; MP4 supported</span>
+        <span style="font-weight:600;color:var(--text-primary);">Import Photo, GIF or Keyboard Sticker</span>
+        <span style="font-size:11px;opacity:0.8;">Original GIF quality preserved · Lossless delta compression</span>
       </div>
     `;
-    makerMetaLine.innerHTML = `${SVG_ICONS.sparkles}<span>Ultra-Lite Engine · WebP ≤ 38KB · Animated GIF ≤ 84KB</span>`;
+    makerMetaLine.innerHTML = `${SVG_ICONS.sparkles}<span>Original GIF Quality · Smart Lossless Delta Compression</span>`;
     makerSaveBtn.disabled = true;
     makerSaveSendBtn.disabled = true;
 

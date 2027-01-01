@@ -541,7 +541,7 @@ function buildPaletteAndIndices(rgbaList, maxColors = 64) {
   // Index 0 = transparent placeholder (black)
   paletteRgb.push([0, 0, 0]);
 
-  const minDistSq = colorCount <= 32 ? 900 : 420;
+  const minDistSq = colorCount <= 32 ? 900 : (colorCount <= 64 ? 420 : (colorCount <= 128 ? 180 : 64));
   for (let i = 0; i < buckets.length && paletteRgb.length < colorCount; i++) {
     const cand = buckets[i];
     let tooClose = false;
@@ -723,7 +723,7 @@ function encodeGifLzw(indices, minCodeSize) {
  * Encodes an array of `{ canvas, delayMs }` frames into a compact GIF89a Uint8Array.
  */
 export function encodeFramesToGifBytes(frames, width, height, options = {}) {
-  const { maxColors = 64 } = options;
+  const { maxColors = 128 } = options;
   const rgbaList = frames.map((f) => {
     const ctx = f.canvas.getContext("2d", { willReadFrequently: true });
     return ctx.getImageData(0, 0, width, height).data;
@@ -731,6 +731,28 @@ export function encodeFramesToGifBytes(frames, width, height, options = {}) {
 
   const { palette, colorBits, hasTransparent, indexedFrames } = buildPaletteAndIndices(rgbaList, maxColors);
   const minCodeSize = Math.max(2, colorBits);
+  const frameCount = indexedFrames.length;
+  const pxCount = width * height;
+
+  // Determine which frames can safely use lossless inter-frame delta compression
+  // (Safe whenever no previously opaque pixel becomes transparent in the current frame)
+  const canDelta = new Uint8Array(frameCount);
+  for (let i = 1; i < frameCount; i++) {
+    if (!hasTransparent) {
+      canDelta[i] = 1;
+      continue;
+    }
+    const prev = indexedFrames[i - 1];
+    const curr = indexedFrames[i];
+    let safe = true;
+    for (let p = 0; p < pxCount; p++) {
+      if (curr[p] === 0 && prev[p] !== 0) {
+        safe = false;
+        break;
+      }
+    }
+    canDelta[i] = safe ? 1 : 0;
+  }
 
   const chunks = [];
   const pushBytes = (arr) => chunks.push(arr instanceof Uint8Array ? arr : new Uint8Array(arr));
@@ -758,10 +780,67 @@ export function encodeFramesToGifBytes(frames, width, height, options = {}) {
     0x03, 0x01, 0x00, 0x00, 0x00
   ]);
 
-  for (let i = 0; i < indexedFrames.length; i++) {
+  for (let i = 0; i < frameCount; i++) {
     const delayCs = Math.max(2, Math.min(65535, Math.round((frames[i].delayMs || 80) / 10)));
-    // Disposal 2 (restore to background) cleanly clears transparent pixels between frames
-    const packedGce = (2 << 2) | (hasTransparent ? 1 : 0);
+    // Disposal 1 (keep canvas) if next frame deltas off this one; else Disposal 2 (clean restore)
+    const nextUsesDelta = (i + 1 < frameCount) && canDelta[i + 1] === 1;
+    const disposal = nextUsesDelta ? 1 : 2;
+
+    let left = 0;
+    let top = 0;
+    let fw = width;
+    let fh = height;
+    let frameIndices = indexedFrames[i];
+    let frameHasTrans = hasTransparent;
+
+    if (i > 0 && canDelta[i] === 1) {
+      const prev = indexedFrames[i - 1];
+      const curr = indexedFrames[i];
+      let minX = width;
+      let minY = height;
+      let maxX = -1;
+      let maxY = -1;
+      for (let y = 0; y < height; y++) {
+        const rowOff = y * width;
+        for (let x = 0; x < width; x++) {
+          const p = rowOff + x;
+          if (curr[p] !== prev[p]) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      if (maxX < minX) {
+        // Identical frame: emit a 1x1 transparent patch (~15 bytes)
+        left = 0;
+        top = 0;
+        fw = 1;
+        fh = 1;
+        frameIndices = new Uint8Array([0]);
+        frameHasTrans = true;
+      } else {
+        left = minX;
+        top = minY;
+        fw = maxX - minX + 1;
+        fh = maxY - minY + 1;
+        const sub = new Uint8Array(fw * fh);
+        let dst = 0;
+        for (let y = minY; y <= maxY; y++) {
+          const rowOff = y * width;
+          for (let x = minX; x <= maxX; x++) {
+            const p = rowOff + x;
+            sub[dst++] = curr[p] === prev[p] ? 0 : curr[p];
+          }
+        }
+        frameIndices = sub;
+        frameHasTrans = true;
+      }
+    }
+
+    const packedGce = (disposal << 2) | (frameHasTrans ? 1 : 0);
 
     // Graphic Control Extension
     pushBytes([
@@ -775,15 +854,15 @@ export function encodeFramesToGifBytes(frames, width, height, options = {}) {
     // Image Descriptor
     pushBytes([
       0x2c,
-      0, 0, // left
-      0, 0, // top
-      width & 0xff, (width >> 8) & 0xff,
-      height & 0xff, (height >> 8) & 0xff,
+      left & 0xff, (left >> 8) & 0xff,
+      top & 0xff, (top >> 8) & 0xff,
+      fw & 0xff, (fw >> 8) & 0xff,
+      fh & 0xff, (fh >> 8) & 0xff,
       0 // no local color table, not interlaced
     ]);
 
     // LZW Image Data
-    const lzwBytes = encodeGifLzw(indexedFrames[i], minCodeSize);
+    const lzwBytes = encodeGifLzw(frameIndices, minCodeSize);
     pushBytes([minCodeSize]);
     for (let pos = 0; pos < lzwBytes.length; pos += 255) {
       const end = Math.min(pos + 255, lzwBytes.length);
