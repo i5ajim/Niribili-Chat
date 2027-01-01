@@ -4051,10 +4051,12 @@ async function openChat(uid) {
   } catch {}
 
   // Background non-blocking housekeeping (never delays opening the chat)
-  clearChatOsNotifications(uid);
-  if (contact.unreadCount > 0) {
-    contact.unreadCount = 0;
-    db.contacts.update(uid, { unreadCount: 0 }).catch(() => {});
+  if (isChatCurrentlyViewed(uid)) {
+    clearChatOsNotifications(uid);
+    if (contact.unreadCount > 0) {
+      contact.unreadCount = 0;
+      db.contacts.update(uid, { unreadCount: 0 }).catch(() => {});
+    }
   }
   const isOpeningGroup = Boolean(contact.isGroup || String(uid || "").startsWith("grp_"));
   if (isOpeningGroup && contact.deletedAccount) {

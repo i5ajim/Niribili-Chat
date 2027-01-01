@@ -1342,9 +1342,8 @@ export function initNiribiliFirebaseCore(deps) {
       const myInboxRef = ref(rtdb, `inbox/${state.user.uid}`);
 
       const _processingInboxKeys = new Set();
-      async function processInboxEntry(key, envelope, entryRef) {
-        if (key && _processingInboxKeys.has(key)) return;
-        if (key) _processingInboxKeys.add(key);
+      let _inboxQueue = Promise.resolve();
+      async function runInboxEntry(key, envelope, entryRef) {
         try {
           if (!envelope || !envelope.senderUid) {
             await remove(entryRef).catch(() => {});
@@ -1419,6 +1418,19 @@ export function initNiribiliFirebaseCore(deps) {
         } finally {
           if (key) _processingInboxKeys.delete(key);
         }
+      }
+
+      async function processInboxEntry(key, envelope, entryRef) {
+        if (key && _processingInboxKeys.has(key)) return;
+        if (key) _processingInboxKeys.add(key);
+        const envType = envelope && envelope.type ? String(envelope.type) : "";
+        const isRealtimeBypass = envType.startsWith("call_") || envType.startsWith("grp_call_") || envType === "ny_firework_tap";
+        if (isRealtimeBypass) {
+          return runInboxEntry(key, envelope, entryRef);
+        }
+        const task = _inboxQueue.then(() => runInboxEntry(key, envelope, entryRef));
+        _inboxQueue = task.catch(() => {});
+        return task;
       }
 
       window.processInboxEntry = processInboxEntry;

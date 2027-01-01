@@ -282,10 +282,16 @@ export function initNiribiliBackup(deps) {
           const localUnread = Number(localC.unreadCount) || 0;
           const remoteUnread = Number(remoteC.unreadCount) || 0;
 
-          // Keep unreadCount = 0 if user already read the chat locally (unless remote actually has a newer message)
+          // Preserve local unreadCount when local has newer messages than the cloud snapshot;
+          // only take Math.min when both snapshots are at the exact same latest message timestamp.
           const mergedUnread = (remoteTs > localTs)
             ? remoteUnread
-            : Math.min(localUnread, remoteUnread);
+            : (localTs > remoteTs ? localUnread : Math.min(localUnread, remoteUnread));
+
+          const isViewedNow = state.activeChatUid === remoteC.uid
+            && !document.hidden
+            && (!els.activeChat || !els.activeChat.classList.contains("hidden"))
+            && !(window.innerWidth <= 768 && els.viewApp && els.viewApp.getAttribute("data-mobile-view") !== "chat");
 
           const reqRank = (st) => st === "accepted" ? 3 : (st === "incoming_pending" ? 2 : (st === "outgoing_pending" ? 1 : 0));
           const mergedReqStatus = reqRank(remoteC.requestStatus || "accepted") > reqRank(localC.requestStatus || "accepted")
@@ -300,7 +306,7 @@ export function initNiribiliBackup(deps) {
             photoURL: remoteC.photoURL !== undefined ? remoteC.photoURL : localC.photoURL,
             lastMessage: remoteTs > localTs ? remoteC.lastMessage : localC.lastMessage,
             lastMessageAt: Math.max(localTs, remoteTs),
-            unreadCount: (state.activeChatUid === remoteC.uid && !document.hidden) ? 0 : mergedUnread
+            unreadCount: isViewedNow ? 0 : mergedUnread
           });
         }
       }
@@ -563,6 +569,7 @@ export function initNiribiliBackup(deps) {
       const meta = val.meta || {};
       const savedTs = Number(meta.lastBackupAt) || Date.now();
       const sizeBytes = Number(meta.sizeBytes) || 0;
+      lastAppliedCloudTs = Math.max(lastAppliedCloudTs, savedTs);
 
       setSettingsPref("niribili_last_cloud_backup", savedTs);
       if (sizeBytes) setSettingsPref("niribili_last_cloud_size", sizeBytes);
@@ -607,6 +614,9 @@ export function initNiribiliBackup(deps) {
 
           if (isCloudAutoSyncEnabled() && cloudTs > 0 && (localMsgCount === 0 || cloudTs > localLastTs + 2000)) {
             await restoreBackupFromFirebaseCloud(true);
+          }
+          if (cloudTs > 0) {
+            lastAppliedCloudTs = Math.max(lastAppliedCloudTs, cloudTs);
           }
         } else if (isCloudAutoSyncEnabled() && localMsgCount > 0) {
           scheduleCloudAutoBackup("auto");

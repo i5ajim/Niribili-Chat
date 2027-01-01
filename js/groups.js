@@ -447,10 +447,13 @@ export function initNiribiliGroupsV1(deps) {
             ? formatSharedContactPreview(rawPreviewText)
             : rawPreviewText;
           const preview = `${msgObj.senderName}: ${cleanPreviewBody}`;
-          const isOpen = state.activeChatUid === groupId && !document.hidden;
+          const isGroupViewed = state.activeChatUid === groupId
+            && !document.hidden
+            && (!els.activeChat || !els.activeChat.classList.contains("hidden"))
+            && !(window.innerWidth <= 768 && els.viewApp && els.viewApp.getAttribute("data-mobile-view") !== "chat");
           const isNewerGrp = ts >= (Number(grp.lastMessageAt) || 0);
           const grpPatch = {
-            unreadCount: isOpen ? 0 : (grp.unreadCount || 0) + 1
+            unreadCount: isGroupViewed ? 0 : (grp.unreadCount || 0) + 1
           };
           if (isNewerGrp) {
             if (typeof window.clearChatListOutStatus === "function") {
@@ -464,7 +467,6 @@ export function initNiribiliGroupsV1(deps) {
           }
           await db.contacts.update(groupId, grpPatch);
           scheduleRefreshContacts();
-          const isGroupViewed = isOpen && !(window.innerWidth <= 768 && els.viewApp && els.viewApp.getAttribute("data-mobile-view") !== "chat");
           if (state.activeChatUid === groupId) {
             const lastLoadedTs = state.messages.length > 0 ? (Number(state.messages[state.messages.length - 1].timestamp) || 0) : 0;
             if (ts >= lastLoadedTs) {
@@ -480,7 +482,7 @@ export function initNiribiliGroupsV1(deps) {
           } else if (typeof window.recordPendingWordEffectForChat === "function") {
             window.recordPendingWordEffectForChat(groupId, msgObj.text || "", ts, { onlyIfMatched: true });
           }
-          if (state.activeChatUid !== groupId && !grp.muted && !isMuteAllEnabled()) {
+          if (!isGroupViewed && !grp.muted && !isMuteAllEnabled()) {
             playNotificationPing();
             if (state.activeChatUid && state.activeChatUid !== groupId && typeof window.showInChatIncomingBanner === "function") {
               const rawGrpText = cleanPreviewBody || (msgObj.imageUrl ? "📷 Photo" : "");
@@ -495,7 +497,7 @@ export function initNiribiliGroupsV1(deps) {
               });
             }
           }
-          // Send group_delivered receipt immediately back to the sender (and group_seen if currently open)
+          // Send group_delivered receipt immediately back to the sender (and group_seen if currently viewed)
           if (state.mode === "firebase" && state.user && env.senderUid && env.senderUid !== state.user.uid) {
             pushControlEnvelope(env.senderUid, {
               type: "group_delivered",
@@ -504,7 +506,7 @@ export function initNiribiliGroupsV1(deps) {
               senderUid: state.user.uid,
               timestamp: Date.now()
             }).catch(() => {});
-            if (isOpen) {
+            if (isGroupViewed) {
               sendGroupSeenReceipts(groupId).catch(() => {});
             }
           }
@@ -949,6 +951,9 @@ export function initNiribiliGroupsV1(deps) {
 
       async function sendGroupSeenReceipts(groupId) {
         if (!state.user || state.mode !== "firebase") return;
+        if (!groupId || state.activeChatUid !== groupId || document.hidden) return;
+        if (els.activeChat && els.activeChat.classList.contains("hidden")) return;
+        if (window.innerWidth <= 768 && els.viewApp && els.viewApp.getAttribute("data-mobile-view") !== "chat") return;
         const grp = await db.contacts.get(groupId);
         if (!grp || !Array.isArray(grp.groupMembers)) return;
         const minKey = typeof window.Dexie === "function" ? window.Dexie.minKey : -Infinity;

@@ -67,7 +67,8 @@ export function initNiribiliMessaging(deps) {
 
     function isChatCurrentlyViewed(senderUid) {
       if (document.hidden) return false;
-      if (state.activeChatUid !== senderUid) return false;
+      if (!senderUid || state.activeChatUid !== senderUid) return false;
+      if (!els.activeChat || els.activeChat.classList.contains("hidden")) return false;
       if (window.innerWidth <= 768 && els.viewApp.getAttribute("data-mobile-view") !== "chat") {
         return false;
       }
@@ -742,6 +743,7 @@ export function initNiribiliMessaging(deps) {
     }
 
     async function sendSeenReceiptsForChat(chatUid) {
+      if (!isChatCurrentlyViewed(chatUid)) return;
       await markChatReadCompletely(chatUid);
       if (!state.user || state.mode !== "firebase") return;
       if (String(chatUid || "").startsWith("grp_")) {
