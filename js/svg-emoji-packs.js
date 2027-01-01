@@ -284,9 +284,20 @@ for (const pack of SVG_EMOJI_PACKS) {
   }
 }
 
+export const SVG_EMOJI_MARKER = "\u2060";
+
+export function encodeSvgEmojiChar(char) {
+  return char ? `${char}${SVG_EMOJI_MARKER}` : "";
+}
+
+export function stripSvgEmojiMarkers(text) {
+  return typeof text === "string" ? text.replace(/\u2060/g, "") : "";
+}
+
 // CRITICAL: Sort all Unicode patterns by descending string length so compound ZWJ / skin-tone
 // emojis (❤️‍🔥, ❤️‍🩹, 😶‍🌫️, 😮‍💨, 🫶🏼, 🙌🏼) ALWAYS match before shorter emojis (❤️, 😶, 😮).
-// Trailing negative lookahead prevents stealing the prefix of an unmatched ZWJ / skin-tone emoji (e.g. 😵‍💫).
+// Trailing \u2060 marker ensures ONLY emojis picked from the Fluent SVG Emoji drawer render as
+// Fluent SVGs, while normal keyboard emojis keep using the user's default chat emoji pack.
 const _sortedCharEntries = Array.from(_itemByNormChar.values()).sort((a, b) => {
   if (b.normChar.length !== a.normChar.length) return b.normChar.length - a.normChar.length;
   return b.char.length - a.char.length;
@@ -294,7 +305,7 @@ const _sortedCharEntries = Array.from(_itemByNormChar.values()).sort((a, b) => {
 
 const _unicodeMatchRegex = _sortedCharEntries.length > 0
   ? new RegExp(
-      `(?:${_sortedCharEntries.map((e) => buildOptionalFe0fPattern(e.char)).join("|")})(?!\\u200D|[\\u{1F3FB}-\\u{1F3FF}])`,
+      `(?:${_sortedCharEntries.map((e) => buildOptionalFe0fPattern(e.char)).join("|")})\\u2060`,
       "gu"
     )
   : null;
@@ -324,7 +335,7 @@ export function getSvgEmojiItemByKey(key) {
 
 export function getSvgEmojiItemByChar(char) {
   if (typeof char !== "string" || !char) return null;
-  return _itemByNormChar.get(stripFe0f(char)) || null;
+  return _itemByNormChar.get(stripFe0f(stripSvgEmojiMarkers(char))) || null;
 }
 
 export function getAllSvgEmojiItems(packId) {
@@ -386,11 +397,11 @@ export function createSvgEmojiImgElement(item, opts = {}) {
 }
 
 /**
- * Splits a plain-text string into runs of unmatched plain text and matched SVG_EMOJI_PACKS items.
- * Safe: operates ONLY on plain text, never on HTML markup or URLs.
+ * Splits a plain-text string into runs of unmatched plain text and marked SVG_EMOJI_PACKS items.
+ * Normal unmarked keyboard emojis pass through untouched so the user's default chat emoji pack is preserved.
  */
 export function tokenizeTextWithSvgEmojiPacks(text) {
-  if (!text || !_unicodeMatchRegex) {
+  if (!text || !_unicodeMatchRegex || !text.includes(SVG_EMOJI_MARKER)) {
     return text ? [{ type: "text", value: text }] : [];
   }
   _unicodeMatchRegex.lastIndex = 0;
@@ -399,16 +410,19 @@ export function tokenizeTextWithSvgEmojiPacks(text) {
   let match;
   while ((match = _unicodeMatchRegex.exec(text)) !== null) {
     const matchedStr = match[0];
-    const item = _itemByNormChar.get(stripFe0f(matchedStr));
+    const cleanChar = stripFe0f(stripSvgEmojiMarkers(matchedStr));
+    const item = _itemByNormChar.get(cleanChar);
     if (!item) continue;
     if (match.index > lastIndex) {
-      tokens.push({ type: "text", value: text.slice(lastIndex, match.index) });
+      const plain = stripSvgEmojiMarkers(text.slice(lastIndex, match.index));
+      if (plain) tokens.push({ type: "text", value: plain });
     }
-    tokens.push({ type: "svg-emoji", item, matched: matchedStr });
+    tokens.push({ type: "svg-emoji", item, matched: item.char });
     lastIndex = match.index + matchedStr.length;
   }
   if (lastIndex < text.length) {
-    tokens.push({ type: "text", value: text.slice(lastIndex) });
+    const tail = stripSvgEmojiMarkers(text.slice(lastIndex));
+    if (tail) tokens.push({ type: "text", value: tail });
   }
   return tokens;
 }
@@ -418,5 +432,5 @@ export function tokenizeTextWithSvgEmojiPacks(text) {
  */
 export function isRegisteredSvgEmojiChar(seg) {
   if (!seg) return false;
-  return _itemByNormChar.has(stripFe0f(seg));
+  return _itemByNormChar.has(stripFe0f(stripSvgEmojiMarkers(seg)));
 }

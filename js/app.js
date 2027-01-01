@@ -14,13 +14,14 @@ import { initNiribiliReactions, DEFAULT_QUICK_REACTIONS } from "/js/reactions.js
 import {
   tokenizeTextWithSvgEmojiPacks,
   createSvgEmojiImgElement,
-  isRegisteredSvgEmojiChar
+  isRegisteredSvgEmojiChar,
+  stripSvgEmojiMarkers
 } from "/js/svg-emoji-packs.js";
 
 /* =========================================================================
    0. SELF-HEALING STALE HTML SHELL GUARD (Prevents old index.html + new CSS/JS desync)
    ========================================================================= */
-const EXPECTED_APP_SHELL_VERSION = "v49";
+const EXPECTED_APP_SHELL_VERSION = "v50";
 (function guardAppShellVersion() {
   try {
     const url = new URL(window.location.href);
@@ -4408,7 +4409,7 @@ function segmentString(str) {
 }
 
 function isEmojiOnlyMessage(text) {
-  const trimmed = (text || "").trim();
+  const trimmed = stripSvgEmojiMarkers(text || "").trim();
   if (!trimmed || trimmed.length > 36) return false;
   const segs = segmentString(trimmed).filter((s) => s.trim().length > 0);
   if (segs.length === 0 || segs.length > 3) return false;
@@ -4416,12 +4417,13 @@ function isEmojiOnlyMessage(text) {
 }
 
 function appendPlainOrPackEmojis(container, text) {
-  if (!text) return;
-  if (activeEmojiPack === "native" || !/\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]/u.test(text)) {
-    container.appendChild(document.createTextNode(text));
+  const cleanText = stripSvgEmojiMarkers(text || "");
+  if (!cleanText) return;
+  if (activeEmojiPack === "native" || !/\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]/u.test(cleanText)) {
+    container.appendChild(document.createTextNode(cleanText));
     return;
   }
-  const segs = segmentString(text);
+  const segs = segmentString(cleanText);
   let buf = "";
   for (const seg of segs) {
     if (isEmojiGrapheme(seg)) {

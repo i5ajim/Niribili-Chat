@@ -15,7 +15,9 @@ import {
 } from "/js/gif-codec.js";
 import {
   SVG_EMOJI_PACKS,
-  getSvgEmojiIconUrl
+  getSvgEmojiIconUrl,
+  SVG_EMOJI_MARKER,
+  encodeSvgEmojiChar
 } from "/js/svg-emoji-packs.js";
 
 const MAX_STATIC_STICKER_BYTES = 64 * 1024;        // 64KB crisp budget for static WebP stickers
@@ -975,22 +977,29 @@ export function initNiribiliStickers(deps) {
     if (!input || !char) return;
     const val = input.value || "";
     const { start, end } = getComposerCursorRange();
-    input.value = val.slice(0, start) + char + val.slice(end);
-    const nextPos = start + char.length;
+    const tagged = encodeSvgEmojiChar(char);
+    input.value = val.slice(0, start) + tagged + val.slice(end);
+    const nextPos = start + tagged.length;
     syncComposerAfterEdit(nextPos);
     if (typeof gentleHaptic === "function") gentleHaptic();
   }
 
   function stripLastGrapheme(str) {
     if (!str) return "";
+    // Strip trailing Fluent pack marker(s) so 1 backspace tap removes the entire Fluent emoji cleanly
+    let clean = str;
+    while (clean.endsWith(SVG_EMOJI_MARKER)) {
+      clean = clean.slice(0, -SVG_EMOJI_MARKER.length);
+    }
+    if (!clean) return "";
     if (emojiGraphemeSeg) {
       let lastIdx = 0;
-      for (const seg of emojiGraphemeSeg.segment(str)) {
+      for (const seg of emojiGraphemeSeg.segment(clean)) {
         lastIdx = seg.index;
       }
-      return str.slice(0, lastIdx);
+      return clean.slice(0, lastIdx);
     }
-    const chars = Array.from(str);
+    const chars = Array.from(clean);
     chars.pop();
     // Handle trailing ZWJ / variation selector fallback if Intl.Segmenter unavailable
     while (chars.length > 0 && (chars[chars.length - 1] === "\u200D" || chars[chars.length - 1] === "\uFE0F")) {
@@ -3388,6 +3397,23 @@ export function initNiribiliStickers(deps) {
         switchDrawerToKeyboard({ alreadyFocused: true });
       }
       captureComposerSelection();
+    });
+    els.composerInput.addEventListener("beforeinput", (e) => {
+      if (e.inputType !== "deleteContentBackward") return;
+      const input = els.composerInput;
+      const val = input.value || "";
+      const start = typeof input.selectionStart === "number" ? input.selectionStart : val.length;
+      const end = typeof input.selectionEnd === "number" ? input.selectionEnd : start;
+      if (start !== end || start <= 0) return;
+      if (val.slice(start - SVG_EMOJI_MARKER.length, start) === SVG_EMOJI_MARKER) {
+        e.preventDefault();
+        const before = stripLastGrapheme(val.slice(0, start));
+        input.value = before + val.slice(end);
+        const nextPos = before.length;
+        savedComposerSelection = { start: nextPos, end: nextPos };
+        try { input.setSelectionRange(nextPos, nextPos); } catch {}
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
     });
     els.composerInput.addEventListener("blur", captureComposerSelection);
     els.composerInput.addEventListener("keyup", syncCursorIfFocused);
