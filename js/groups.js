@@ -193,7 +193,7 @@ export function initNiribiliGroupsV1(deps) {
         const isWeakNet = Boolean(window.NiribiliTurboNet && window.NiribiliTurboNet.isLowBandwidth());
         const safeText = (msgPayload && typeof msgPayload.text === "string" && msgPayload.text.trim().length > 0)
           ? msgPayload.text
-          : (msgPayload && msgPayload.imageUrl ? "📷 Photo" : "[message]");
+          : (msgPayload && (msgPayload.mediaType === "sticker" || msgPayload.stickerData) ? "🎨 Sticker" : (msgPayload && msgPayload.imageUrl ? "📷 Photo" : "[message]"));
         const msgId = (msgPayload && msgPayload.clientMsgId) || makeClientId();
         const msgTs = Number((msgPayload && msgPayload.timestamp) || getAccurateNow());
         const envelope = stripUndefinedDeep({
@@ -420,8 +420,8 @@ export function initNiribiliGroupsV1(deps) {
             reactions: {},
             replyTo: env.replyTo || null,
             forwarded: Boolean(env.forwarded),
-            type: env.mediaType === "voice" ? "voice" : (env.mediaType === "image" || env.imageUrl ? "image" : undefined),
-            mediaType: env.mediaType || undefined,
+            type: env.mediaType === "sticker" || env.stickerData ? "sticker" : (env.mediaType === "voice" ? "voice" : (env.mediaType === "image" || env.imageUrl ? "image" : undefined)),
+            mediaType: env.mediaType || (env.stickerData ? "sticker" : undefined),
             imageUrl: env.imageUrl || undefined,
             imageCaption: env.imageCaption || undefined,
             imageWidth: env.imageWidth || undefined,
@@ -430,16 +430,22 @@ export function initNiribiliGroupsV1(deps) {
             voiceDuration: env.mediaType === "voice" ? Number(env.voiceDuration || 0) : undefined,
             voiceMime: env.mediaType === "voice" ? (env.voiceMime || "audio/webm") : undefined,
             voicePeaks: env.mediaType === "voice" && Array.isArray(env.voicePeaks) ? env.voicePeaks : undefined,
-            voiceAnc: env.mediaType === "voice" ? Boolean(env.voiceAnc) : undefined
+            voiceAnc: env.mediaType === "voice" ? Boolean(env.voiceAnc) : undefined,
+            stickerId: (env.mediaType === "sticker" || env.stickerData) ? (env.stickerId || "") : undefined,
+            stickerData: (env.mediaType === "sticker" || env.stickerData) ? (env.stickerData || "") : undefined,
+            stickerMime: (env.mediaType === "sticker" || env.stickerData) ? (env.stickerMime || "image/webp") : undefined
           };
           if (msgObj.type === "voice" && env.voiceData && typeof window.saveIncomingVoiceBase64 === "function") {
             await window.saveIncomingVoiceBase64(msgObj.clientMsgId, groupId, env.voiceData, msgObj.voiceMime, ts);
           }
           if (typeof window.markPeerLiveActivity === "function" && env.senderUid) window.markPeerLiveActivity(env.senderUid);
           await db.messages.add(msgObj);
-          const cleanPreviewBody = (typeof formatSharedContactPreview === "function")
-            ? formatSharedContactPreview(msgObj.text || (msgObj.imageUrl ? "📷 Photo" : ""))
+          const rawPreviewText = msgObj.type === "sticker"
+            ? "🎨 Sticker"
             : (msgObj.text || (msgObj.imageUrl ? "📷 Photo" : ""));
+          const cleanPreviewBody = (typeof formatSharedContactPreview === "function")
+            ? formatSharedContactPreview(rawPreviewText)
+            : rawPreviewText;
           const preview = `${msgObj.senderName}: ${cleanPreviewBody}`;
           const isOpen = state.activeChatUid === groupId && !document.hidden;
           const isNewerGrp = ts >= (Number(grp.lastMessageAt) || 0);

@@ -1402,7 +1402,7 @@ export function initNiribiliFirebaseCore(deps) {
               if (typeof window.handleIncomingNyFireworkTap === "function") {
                 window.handleIncomingNyFireworkTap(envelope);
               }
-            } else if (envelope.type === "voice" || envelope.mediaType === "voice" || envelope.voiceData || envelope.type === "image" || envelope.mediaType === "image" || envelope.imageUrl || (envelope.text && !envelope.type)) {
+            } else if (envelope.type === "sticker" || envelope.mediaType === "sticker" || envelope.stickerData || envelope.type === "voice" || envelope.mediaType === "voice" || envelope.voiceData || envelope.type === "image" || envelope.mediaType === "image" || envelope.imageUrl || (envelope.text && !envelope.type)) {
               await ingestIncomingEnvelope(envelope);
             }
           } catch (inboxErr) {
@@ -1411,7 +1411,7 @@ export function initNiribiliFirebaseCore(deps) {
           } finally {
             if (handledOk) {
               await remove(entryRef).catch(() => {});
-              if (!envelope.type || envelope.type === "image") {
+              if (!envelope.type || envelope.type === "image" || envelope.type === "sticker") {
                 flashPostOfficeBadge("Delivered & deleted from cloud");
               }
             }

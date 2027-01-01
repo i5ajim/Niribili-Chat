@@ -1,0 +1,515 @@
+/* =========================================================================
+   NIRIBILI CHAT — STICKER SYSTEM (Phase 1)
+   AMOLED Dark & Light Theme Compatible · Mobile-First
+   ========================================================================= */
+
+/* Composer Sticker Toggle Button */
+.composer-sticker-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform 0.14s ease;
+  margin-bottom: 2px;
+}
+.composer-sticker-btn:hover {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.06));
+  color: var(--text-primary);
+}
+.composer-sticker-btn:active {
+  transform: scale(0.92);
+}
+.composer-sticker-btn.is-active {
+  color: var(--accent);
+  background: rgba(96, 165, 250, 0.14);
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+/* Compact Bottom Sticker Drawer */
+.nb-sticker-drawer {
+  flex-shrink: 0;
+  background: var(--bg-sidebar);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  height: 276px;
+  max-height: 44vh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  animation: nbStickerSlideUp 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.nb-sticker-drawer.hidden {
+  display: none !important;
+}
+@keyframes nbStickerSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nb-sticker-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.nb-sticker-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nb-sticker-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.nb-sticker-tab:hover {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.06));
+  color: var(--text-primary);
+}
+.nb-sticker-tab.is-active {
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+
+.nb-sticker-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nb-sticker-create-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: opacity 0.15s ease, transform 0.12s ease;
+}
+.nb-sticker-create-btn:hover {
+  opacity: 0.92;
+}
+.nb-sticker-create-btn:active {
+  transform: scale(0.95);
+}
+
+.nb-sticker-close-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.nb-sticker-close-btn:hover {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.08));
+  color: var(--text-primary);
+}
+
+/* Sticker Grid */
+.nb-sticker-grid-wrap {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 12px 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nb-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 600px) {
+  .nb-sticker-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.nb-sticker-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  background: var(--bg-input);
+  border: 1px solid transparent;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+  overflow: hidden;
+}
+.nb-sticker-tile:hover {
+  border-color: var(--border);
+  transform: translateY(-1px);
+}
+.nb-sticker-tile:active {
+  transform: scale(0.94);
+}
+.nb-sticker-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  display: block;
+}
+
+.nb-sticker-tile-star {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.14s ease, transform 0.14s ease, color 0.14s ease;
+  z-index: 2;
+}
+.nb-sticker-tile-star:hover,
+.nb-sticker-tile-star.is-fav {
+  opacity: 1;
+}
+.nb-sticker-tile-star.is-fav {
+  color: #fbbf24;
+}
+.nb-sticker-tile-star:active {
+  transform: scale(0.86);
+}
+
+.nb-sticker-empty {
+  height: 100%;
+  min-height: 165px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text-muted);
+}
+.nb-sticker-empty-icon {
+  font-size: 30px;
+  line-height: 1;
+  opacity: 0.9;
+}
+.nb-sticker-empty-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.nb-sticker-empty-sub {
+  font-size: 12px;
+  max-width: 240px;
+  line-height: 1.4;
+}
+
+/* =========================================================================
+   FRAMELESS STICKER MESSAGE BUBBLE IN CHAT
+   ========================================================================= */
+.msg-bubble.is-sticker {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+  max-width: 170px !important;
+  overflow: visible !important;
+}
+.msg-bubble.is-sticker::before,
+.msg-bubble.is-sticker::after {
+  display: none !important;
+}
+.msg-bubble.is-sticker .msg-text {
+  padding: 0;
+  line-height: 0;
+}
+.msg-bubble.is-sticker .msg-forwarded-tag,
+.msg-bubble.is-sticker .grp-sender-bar {
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  width: fit-content;
+}
+[data-theme="light"] .msg-bubble.is-sticker .msg-forwarded-tag,
+[data-theme="light"] .msg-bubble.is-sticker .grp-sender-bar {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.nb-sticker-msg-wrap {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.nb-sticker-msg-img {
+  width: 148px;
+  height: 148px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.28));
+  transition: transform 0.14s ease;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.nb-sticker-msg-wrap:active .nb-sticker-msg-img {
+  transform: scale(0.95);
+}
+
+.msg-bubble.is-sticker .msg-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.52);
+  color: rgba(255, 255, 255, 0.92) !important;
+  font-size: 10.5px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  float: right;
+}
+[data-theme="light"] .msg-bubble.is-sticker .msg-meta {
+  background: rgba(15, 23, 42, 0.62);
+  color: #fff !important;
+}
+.msg-row.in .msg-bubble.is-sticker .msg-meta {
+  float: left;
+}
+
+/* =========================================================================
+   CUSTOM STICKER MAKER MODAL & QUICK ACTION SHEET
+   ========================================================================= */
+.nb-sticker-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.nb-sticker-modal-backdrop.hidden {
+  display: none !important;
+}
+
+.nb-sticker-modal-card {
+  width: 100%;
+  max-width: 360px;
+  background: var(--bg-card, var(--bg-sidebar));
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 18px;
+  color: var(--text-primary);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nb-sticker-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nb-sticker-modal-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.nb-sticker-preview-stage {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 224px;
+  margin: 0 auto;
+  border-radius: 18px;
+  border: 1px dashed var(--border);
+  background-color: var(--bg-input);
+  background-image:
+    linear-gradient(45deg, rgba(128, 128, 128, 0.12) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(128, 128, 128, 0.12) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(128, 128, 128, 0.12) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(128, 128, 128, 0.12) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+}
+.nb-sticker-preview-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.nb-sticker-preview-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+  padding: 16px;
+}
+
+.nb-sticker-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.nb-sticker-mode-pills {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+}
+.nb-sticker-mode-pill {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.nb-sticker-mode-pill.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.nb-sticker-meta-line {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-align: center;
+  min-height: 16px;
+}
+
+.nb-sticker-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nb-sticker-btn-secondary,
+.nb-sticker-btn-primary,
+.nb-sticker-btn-danger {
+  flex: 1;
+  appearance: none;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 10px 12px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  transition: opacity 0.14s ease, transform 0.12s ease;
+}
+.nb-sticker-btn-secondary {
+  background: var(--bg-input);
+  color: var(--text-primary);
+}
+.nb-sticker-btn-primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+.nb-sticker-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nb-sticker-btn-danger {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #f87171;
+}
+
+/* Sticker Quick Action Popover (for drawer long-press or chat sticker tap) */
+.nb-sticker-popover-preview {
+  width: 112px;
+  height: 112px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nb-sticker-popover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.nb-sticker-popover-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

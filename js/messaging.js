@@ -233,6 +233,8 @@ export function initNiribiliMessaging(deps) {
         imageUrl: "",
         imagePublicId: "",
         mediaData: "",
+        stickerData: "",
+        stickerId: "",
         reactions: {},
         edited: false,
         pinned: false
@@ -825,7 +827,8 @@ export function initNiribiliMessaging(deps) {
           if (typeof window.clearChatListOutStatus === "function") {
             window.clearChatListOutStatus(senderUid);
           }
-          contactPatch.lastMessage = envelope.text;
+          const isIncomingSticker = Boolean(envelope.type === "sticker" || envelope.mediaType === "sticker" || envelope.stickerData);
+          contactPatch.lastMessage = isIncomingSticker ? "🎨 Sticker" : envelope.text;
           contactPatch.lastMessageAt = timestamp;
           contactPatch.lastMsgFromMe = false;
           contactPatch.lastOutStatus = "";
@@ -864,6 +867,16 @@ export function initNiribiliMessaging(deps) {
           msgRecord.voiceAnc = Boolean(envelope.voiceAnc);
           if (envelope.voiceData && typeof window.saveIncomingVoiceBase64 === "function") {
             await window.saveIncomingVoiceBase64(clientMsgId, senderUid, envelope.voiceData, msgRecord.voiceMime, timestamp);
+          }
+        }
+        if (envelope.type === "sticker" || envelope.mediaType === "sticker" || envelope.stickerData) {
+          msgRecord.type = "sticker";
+          msgRecord.mediaType = "sticker";
+          msgRecord.stickerId = envelope.stickerId || "";
+          msgRecord.stickerData = envelope.stickerData || "";
+          msgRecord.stickerMime = envelope.stickerMime || "image/webp";
+          if (!msgRecord.text || msgRecord.text === "🔒 Encrypted message") {
+            msgRecord.text = "Sticker";
           }
         }
         let appendedInPlace = false;
@@ -1249,6 +1262,8 @@ export function initNiribiliMessaging(deps) {
         imageUrl: "",
         imagePublicId: "",
         mediaData: "",
+        stickerData: "",
+        stickerId: "",
         reactions: {},
         edited: false,
         pinned: false

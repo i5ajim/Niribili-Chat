@@ -9,6 +9,7 @@ import { initNiribiliTurboNet, initPwaSupport } from "/js/network-pwa.js";
 import { initNiribiliCrypto } from "/js/crypto.js";
 import { initNiribiliMessaging } from "/js/messaging.js";
 import { initNiribiliFirebaseCore } from "/js/firebase-core.js";
+import { initNiribiliStickers } from "/js/stickers.js";
 /* =========================================================================
    1. FIREBASE CONFIGURATION (Niribili-Chat)
    ========================================================================= */
@@ -58,10 +59,17 @@ function createLocalDB() {
       messages: "++id, &clientMsgId, chatUid, senderUid, timestamp, [chatUid+timestamp]",
       mediaBlobs: "clientMsgId, chatUid, createdAt, driveFileId, cloudinaryPublicId"
     });
+    dexieDb.version(5).stores({
+      meta: "key",
+      contacts: "uid, username, displayName, lastMessageAt, unreadCount, pinned, muted, archived",
+      messages: "++id, &clientMsgId, chatUid, senderUid, timestamp, [chatUid+timestamp]",
+      mediaBlobs: "clientMsgId, chatUid, createdAt, driveFileId, cloudinaryPublicId",
+      stickers: "id, createdAt, isFav, source"
+    });
     return dexieDb;
   }
 
-  const mem = { meta: new Map(), contacts: new Map(), messages: [], nextId: 1 };
+  const mem = { meta: new Map(), contacts: new Map(), messages: [], stickers: new Map(), nextId: 1 };
   return {
     meta: {
       async get(k) { return mem.meta.get(k); },
@@ -2102,13 +2110,14 @@ function openFloatingReactionBar(msg, anchorEl, showBottomActions = false, isOwn
   // Show slim bottom icon tab bar on long-press (Reply, Forward, Save[peer only], Copy, Pin, Edit, Unsend, Delete)
   if (showBottomActions) {
     const isSavedChat = msg.chatUid === SAVED_CHAT_UID;
+    const isSticker = msg.type === "sticker" || msg.mediaType === "sticker";
     els.btnMsgReply.classList.toggle("hidden", isUnsent);
     els.btnMsgForward.classList.toggle("hidden", isUnsent);
     els.btnMsgSave.classList.toggle("hidden", isUnsent || isSavedChat || isOwn);
-    els.btnMsgCopy.classList.toggle("hidden", isUnsent);
+    els.btnMsgCopy.classList.toggle("hidden", isUnsent || isSticker);
     els.btnMsgPin.classList.toggle("hidden", isUnsent);
     els.labelMsgPin.textContent = msg.pinned ? "Unpin" : "Pin";
-    els.btnMsgEdit.classList.toggle("hidden", !isOwn || isUnsent);
+    els.btnMsgEdit.classList.toggle("hidden", !isOwn || isUnsent || isSticker);
     els.btnMsgUnsend.classList.toggle("hidden", !isOwn || isUnsent || isSavedChat);
     els.btnMsgDeleteMe.classList.remove("hidden");
     els.msgBottomBar.classList.remove("hidden");
@@ -2216,7 +2225,9 @@ function startReplyingToMessage(msg) {
     if (sInfo && sInfo.name) resolvedPeerName = sInfo.name;
   }
   const senderLabel = isMine ? "yourself" : resolvedPeerName;
-  const cleanReplyPreview = formatSharedContactPreview(msg.text || "");
+  const cleanReplyPreview = (msg.type === "sticker" || msg.mediaType === "sticker")
+    ? "🎨 Sticker"
+    : formatSharedContactPreview(msg.text || "");
   state.replyingToMsg = {
     clientMsgId: msg.clientMsgId,
     senderUid: msg.senderUid || "",
@@ -5077,15 +5088,16 @@ function appendSingleMessageToDom(msg, opts = {}) {
   wrap.className = "msg-bubble-wrap";
 
   const bubble = document.createElement("div");
-  const isPureEmojiMsg = !msg.unsent && msg.type !== "image" && !msg.imageUrl && isEmojiOnlyMessage(msg.text || "");
-  bubble.className = "msg-bubble" + (isPureEmojiMsg ? " emoji-only" : "");
+  const isStickerMsg = !msg.unsent && (msg.type === "sticker" || msg.mediaType === "sticker");
+  const isPureEmojiMsg = !msg.unsent && !isStickerMsg && msg.type !== "image" && !msg.imageUrl && isEmojiOnlyMessage(msg.text || "");
+  bubble.className = "msg-bubble" + (isStickerMsg ? " is-sticker" : "") + (isPureEmojiMsg ? " emoji-only" : "");
   bubble.dataset.msgId = msg.clientMsgId || "";
   bubble.title = isOut ? "Long press for actions" : "Tap to react · Long press for actions";
 
   const textNode = document.createElement("div");
   textNode.className = "msg-text";
   const isOfficialNyGreeting = msg.chatUid === "__ny2027_official__" && msg.clientMsgId === "ny2027_official_greeting_v1" && !msg.unsent;
-  const sharedContactData = (!msg.unsent && msg.type !== "image" && !msg.imageUrl)
+  const sharedContactData = (!msg.unsent && !isStickerMsg && msg.type !== "image" && !msg.imageUrl)
     ? parseSharedContactMessage(msg.text || "")
     : null;
   if (isOfficialNyGreeting) {
@@ -5094,6 +5106,12 @@ function appendSingleMessageToDom(msg, opts = {}) {
   } else if (sharedContactData) {
     bubble.classList.add("has-contact-card");
     renderSharedContactCard(textNode, sharedContactData);
+  } else if (isStickerMsg) {
+    if (typeof window.renderStickerMessageContent === "function") {
+      window.renderStickerMessageContent(textNode, msg);
+    } else {
+      renderRichMessageText(textNode, "🎨 Sticker", state.chatSearchQuery);
+    }
   } else if (msg.type === "voice" || msg.mediaType === "voice") {
     if (typeof window.renderVoiceMessageContent === "function") {
       window.renderVoiceMessageContent(textNode, msg);
@@ -5336,8 +5354,9 @@ function renderMessages(opts = {}) {
     wrap.className = "msg-bubble-wrap";
 
     const bubble = document.createElement("div");
-    const isPureEmojiMsg = !msg.unsent && isEmojiOnlyMessage(msg.text || "");
-    bubble.className = "msg-bubble" + (msg.unsent ? " unsent" : "") + (isPureEmojiMsg ? " emoji-only" : "");
+    const isStickerMsg = !msg.unsent && (msg.type === "sticker" || msg.mediaType === "sticker");
+    const isPureEmojiMsg = !msg.unsent && !isStickerMsg && isEmojiOnlyMessage(msg.text || "");
+    bubble.className = "msg-bubble" + (msg.unsent ? " unsent" : "") + (isStickerMsg ? " is-sticker" : "") + (isPureEmojiMsg ? " emoji-only" : "");
     bubble.dataset.msgId = msg.clientMsgId || "";
     bubble.title = msg.unsent
       ? "Long press to delete for you"
@@ -5346,7 +5365,7 @@ function renderMessages(opts = {}) {
     const textNode = document.createElement("div");
     textNode.className = "msg-text";
     const isOfficialNyGreeting = msg.chatUid === "__ny2027_official__" && msg.clientMsgId === "ny2027_official_greeting_v1" && !msg.unsent;
-    const sharedContactData = (!msg.unsent && msg.type !== "image" && !msg.imageUrl)
+    const sharedContactData = (!msg.unsent && !isStickerMsg && msg.type !== "image" && !msg.imageUrl)
       ? parseSharedContactMessage(msg.text || "")
       : null;
     if (msg.unsent) {
@@ -5358,6 +5377,12 @@ function renderMessages(opts = {}) {
     } else if (sharedContactData) {
       bubble.classList.add("has-contact-card");
       renderSharedContactCard(textNode, sharedContactData);
+    } else if (isStickerMsg) {
+      if (typeof window.renderStickerMessageContent === "function") {
+        window.renderStickerMessageContent(textNode, msg);
+      } else {
+        renderRichMessageText(textNode, "🎨 Sticker", state.chatSearchQuery);
+      }
     } else if (msg.type === "voice" || msg.mediaType === "voice") {
       if (typeof window.renderVoiceMessageContent === "function") {
         window.renderVoiceMessageContent(textNode, msg);
@@ -7776,4 +7801,28 @@ initNiribiliVoiceCalling({
   setAvatar,
   showToast,
   state
+});
+
+initNiribiliStickers({
+  $,
+  SAVED_CHAT_UID,
+  appendSingleMessageToDom,
+  cancelReplyingToMessage,
+  clearMyTyping,
+  db,
+  els,
+  encryptForPeer,
+  flashPostOfficeBadge,
+  getAccurateNow,
+  getMonotonicChatTimestamp,
+  isContactAccepted,
+  makeClientId,
+  patchMessageStatusInDom,
+  scheduleCloudAutoBackup,
+  scheduleDbStatsUpdate,
+  scheduleRefreshContacts,
+  showToast,
+  state,
+  triggerBackgroundPush: (...args) => typeof window.triggerBackgroundPush === "function" && window.triggerBackgroundPush(...args),
+  upgradeMessageStatus
 });
