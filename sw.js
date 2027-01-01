@@ -1,4 +1,4 @@
-const CACHE_NAME = "niribili-pwa-v46";
+const CACHE_NAME = "niribili-pwa-v47";
 const SHARE_STICKER_CACHE = "niribili-shared-sticker-v1";
 const APP_SHELL = [
   "/",
@@ -36,7 +36,15 @@ const APP_SHELL = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL).catch(() => {}))
+      .then((cache) => Promise.allSettled(
+        APP_SHELL.map((assetUrl) =>
+          fetch(new Request(assetUrl, { cache: "reload" }))
+            .then((res) => {
+              if (res && res.ok) return cache.put(assetUrl, res);
+            })
+            .catch(() => {})
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -84,22 +92,30 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (req.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
+    const fetchTarget = url.searchParams.has("__nb_refresh") ? "/index.html" : req.url;
+    const cacheMode = url.searchParams.has("__nb_refresh") ? "no-store" : "no-cache";
     event.respondWith(
-      fetch(req)
+      fetch(new Request(fetchTarget, { cache: cacheMode }))
         .then((res) => {
           if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+            const copy1 = res.clone();
+            const copy2 = res.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put("/", copy1).catch(() => {});
+              cache.put("/index.html", copy2).catch(() => {});
+            }).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match("/index.html")))
+        .catch(() => caches.match("/index.html").then((cached) => cached || caches.match("/")))
     );
     return;
   }
 
+  const isCodeAsset = url.pathname.startsWith("/css/") || url.pathname.startsWith("/js/");
+  const assetReq = isCodeAsset ? new Request(req.url, { cache: "no-cache" }) : req;
   event.respondWith(
-    fetch(req)
+    fetch(assetReq)
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();

@@ -497,8 +497,17 @@ export function initPwaSupport(deps) {
     // =========================================================================
     (function initPwaSupport() {
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swReloading = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (!hadController || swReloading) return;
+          swReloading = true;
+          window.location.reload();
+        });
         window.addEventListener("load", () => {
-          navigator.serviceWorker.register("/sw.js").then((reg) => { try { reg.update(); } catch {} }).catch(() => {});
+          navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
+            .then((reg) => { try { reg.update(); } catch {} })
+            .catch(() => {});
         });
       }
 

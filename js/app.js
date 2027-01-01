@@ -11,6 +11,43 @@ import { initNiribiliMessaging } from "/js/messaging.js";
 import { initNiribiliFirebaseCore } from "/js/firebase-core.js";
 import { initNiribiliStickers } from "/js/stickers.js";
 import { initNiribiliReactions, DEFAULT_QUICK_REACTIONS } from "/js/reactions.js";
+
+/* =========================================================================
+   0. SELF-HEALING STALE HTML SHELL GUARD (Prevents old index.html + new CSS/JS desync)
+   ========================================================================= */
+const EXPECTED_APP_SHELL_VERSION = "v47";
+(function guardAppShellVersion() {
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("__nb_refresh")) {
+      url.searchParams.delete("__nb_refresh");
+      const cleanUrl = url.pathname + (url.searchParams.toString() ? "?" + url.searchParams.toString() : "") + url.hash;
+      window.history.replaceState(null, "", cleanUrl);
+    }
+    const htmlVer = document.documentElement.dataset.appShellVersion || "";
+    const hasCurrentReactionSheet = Boolean(document.getElementById("reaction-tab-stickers") && document.getElementById("btn-reaction-search"));
+    if (htmlVer !== EXPECTED_APP_SHELL_VERSION || !hasCurrentReactionSheet) {
+      if (sessionStorage.getItem("nb_shell_reloaded") !== EXPECTED_APP_SHELL_VERSION) {
+        sessionStorage.setItem("nb_shell_reloaded", EXPECTED_APP_SHELL_VERSION);
+        const purgeCaches = ("caches" in window)
+          ? caches.keys().then((keys) => Promise.all(
+              keys.filter((k) => k !== "niribili-shared-sticker-v1").map((k) => caches.delete(k))
+            )).catch(() => {})
+          : Promise.resolve();
+        const updateSw = ("serviceWorker" in navigator)
+          ? navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.update().catch(() => {})))).catch(() => {})
+          : Promise.resolve();
+        Promise.all([purgeCaches, updateSw]).finally(() => {
+          const next = new URL(window.location.href);
+          next.searchParams.set("__nb_refresh", EXPECTED_APP_SHELL_VERSION);
+          window.location.replace(next.toString());
+        });
+      }
+    } else {
+      sessionStorage.removeItem("nb_shell_reloaded");
+    }
+  } catch {}
+})();
 /* =========================================================================
    1. FIREBASE CONFIGURATION (Niribili-Chat)
    ========================================================================= */
