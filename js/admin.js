@@ -710,6 +710,19 @@ export function initNiribiliAdminPanel(deps) {
                 pill.textContent = nextVal ? "Verified ✓" : "Off";
                 pill.className = "admin-perm-badge " + (nextVal ? "allowed" : "limited");
               }
+              const heroNameEl = detailViewEl.querySelector(".admin-detail-name");
+              if (heroNameEl) {
+                const existingTick = heroNameEl.querySelector(".admin-mini-verified");
+                if (nextVal && !existingTick) {
+                  const tick = document.createElement("span");
+                  tick.className = "admin-mini-verified";
+                  tick.title = "Verified";
+                  tick.textContent = "✓";
+                  heroNameEl.appendChild(tick);
+                } else if (!nextVal && existingTick) {
+                  existingTick.remove();
+                }
+              }
               renderActiveUsersList();
               showToast(`${targetName}: Blue Tick ${nextVal ? "ON ✓" : "OFF"}`);
             } catch (err) {

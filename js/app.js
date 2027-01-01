@@ -4077,6 +4077,7 @@ async function openChat(uid) {
   cancelReplyingToMessage();
   closePeerProfilePage();
   closeInChatSearch();
+  closeMessageSeenPopup();
   state.savedFilterUid = "all";
   state.activeChatUid = uid;
   if (typeof window.hideInChatIncomingBanner === "function") window.hideInChatIncomingBanner(true);
@@ -4358,7 +4359,7 @@ function attachBubbleInteractions(bubbleEl, wrapEl, hintEl, msg, isOut) {
       openFloatingReactionBar(msg, bubbleEl, false, false);
       return;
     }
-    if (isOut && !msg.unsent) {
+    if (isOut && !isGrpBubble && !msg.unsent) {
       if (e.target && e.target.closest && e.target.closest("a, button, audio, video, .chat-img-wrap, .msg-reply-thread")) {
         return;
       }
@@ -4374,12 +4375,14 @@ function attachBubbleInteractions(bubbleEl, wrapEl, hintEl, msg, isOut) {
 }
 
 /* =========================================================================
-   SINGLE-TAP MESSAGE SEEN TIMESTAMP POPUP
+   SINGLE-TAP INBOX MESSAGE SEEN STATUS PILL (INSTANT + AUTO-HIDE ~1s)
    ========================================================================= */
 let _nbSeenPopupEl = null;
 let _nbSeenPopupAnchorId = null;
+let _nbSeenHideTimer = null;
+let _nbSeenRemoveTimer = null;
 
-function formatSeenPopupDateTime(ts) {
+function formatSeenPopupTime(ts) {
   const n = Number(ts || 0);
   if (!n || !Number.isFinite(n)) return "";
   const d = new Date(n);
@@ -4388,43 +4391,64 @@ function formatSeenPopupDateTime(ts) {
     ? formatTime(n)
     : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-  if (sameDay) return `Today, ${timeStr}`;
+  if (sameDay) return timeStr;
   const yest = new Date(now);
   yest.setDate(now.getDate() - 1);
   const isYest = d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate();
-  if (isYest) return `Yesterday, ${timeStr}`;
+  if (isYest) return `Yesterday ${timeStr}`;
   const dateStr = d.toLocaleDateString([], { month: "short", day: "numeric" });
   return `${dateStr}, ${timeStr}`;
 }
 
-function closeMessageSeenPopup() {
-  _nbSeenPopupAnchorId = null;
-  if (_nbSeenPopupEl) {
-    _nbSeenPopupEl.classList.add("hidden");
+function clearSeenPopupTimers() {
+  if (_nbSeenHideTimer) {
+    clearTimeout(_nbSeenHideTimer);
+    _nbSeenHideTimer = null;
+  }
+  if (_nbSeenRemoveTimer) {
+    clearTimeout(_nbSeenRemoveTimer);
+    _nbSeenRemoveTimer = null;
   }
 }
 
-async function openMessageSeenPopup(msg, bubbleEl) {
+function closeMessageSeenPopup(immediate = true) {
+  clearSeenPopupTimers();
+  _nbSeenPopupAnchorId = null;
+  if (!_nbSeenPopupEl) return;
+  if (immediate) {
+    _nbSeenPopupEl.classList.remove("is-hiding");
+    _nbSeenPopupEl.classList.add("hidden");
+  } else {
+    _nbSeenPopupEl.classList.add("is-hiding");
+    _nbSeenRemoveTimer = setTimeout(() => {
+      _nbSeenRemoveTimer = null;
+      if (_nbSeenPopupEl) {
+        _nbSeenPopupEl.classList.remove("is-hiding");
+        _nbSeenPopupEl.classList.add("hidden");
+      }
+    }, 210);
+  }
+}
+
+function openMessageSeenPopup(msg, bubbleEl) {
   if (!msg || !bubbleEl) return;
+  const chatUid = msg.chatUid || state.activeChatUid || "";
+  if (String(chatUid).startsWith("grp_")) return; // Groups use triple-tap Read Info sheet
+
   const msgKey = msg.clientMsgId || String(msg.id || msg.timestamp || "");
-  if (_nbSeenPopupEl && !_nbSeenPopupEl.classList.contains("hidden") && _nbSeenPopupAnchorId === msgKey) {
-    closeMessageSeenPopup();
+  if (_nbSeenPopupEl && !_nbSeenPopupEl.classList.contains("hidden") && !_nbSeenPopupEl.classList.contains("is-hiding") && _nbSeenPopupAnchorId === msgKey) {
+    closeMessageSeenPopup(true);
     return;
   }
 
   closeFloatingReactionBar();
+  clearSeenPopupTimers();
 
-  // Pull freshest message data from memory or DB so live receipts always reflect immediately
+  // Synchronous lookup from live state + DOM dataset so pill appears with 0ms lag
   let latest = msg;
   if (msg.clientMsgId && Array.isArray(state.messages)) {
     const mem = state.messages.find((m) => m && m.clientMsgId === msg.clientMsgId);
     if (mem) latest = mem;
-  }
-  if (msg.clientMsgId && db && db.messages && !latest.seenAt) {
-    try {
-      const dbRec = await db.messages.where("clientMsgId").equals(msg.clientMsgId).first();
-      if (dbRec) latest = dbRec;
-    } catch {}
   }
 
   const rowEl = bubbleEl.closest ? bubbleEl.closest(".msg-row") : null;
@@ -4432,8 +4456,6 @@ async function openMessageSeenPopup(msg, bubbleEl) {
   const seenAt = Number((rowEl && rowEl.dataset && rowEl.dataset.seenAt) || latest.seenAt || 0);
   const deliveredAt = Number((rowEl && rowEl.dataset && rowEl.dataset.deliveredAt) || latest.deliveredAt || 0);
   const sentAt = Number(latest.timestamp || 0);
-  const chatUid = latest.chatUid || state.activeChatUid || "";
-  const isGrp = String(chatUid).startsWith("grp_");
   const isSaved = chatUid === SAVED_CHAT_UID;
 
   if (!_nbSeenPopupEl) {
@@ -4441,92 +4463,56 @@ async function openMessageSeenPopup(msg, bubbleEl) {
     _nbSeenPopupEl.id = "nb-seen-popup";
     _nbSeenPopupEl.className = "nb-seen-popup hidden";
     _nbSeenPopupEl.setAttribute("role", "status");
+    _nbSeenPopupEl.setAttribute("aria-live", "polite");
     document.body.appendChild(_nbSeenPopupEl);
 
-    document.addEventListener("click", (ev) => {
-      if (!_nbSeenPopupEl || _nbSeenPopupEl.classList.contains("hidden")) return;
-      if (_nbSeenPopupEl.contains(ev.target)) return;
-      closeMessageSeenPopup();
-    });
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape") closeMessageSeenPopup();
+      if (ev.key === "Escape") closeMessageSeenPopup(true);
     });
     if (els.messagesContainer) {
-      els.messagesContainer.addEventListener("scroll", () => closeMessageSeenPopup(), { passive: true });
+      els.messagesContainer.addEventListener("scroll", () => closeMessageSeenPopup(true), { passive: true });
     }
   }
 
-  const tickDoubleSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12.5l5 5L17 7"></path><path d="M8.5 12.5l5 5L23 7"></path></svg>`;
-  const tickSingleSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-  const clockSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>`;
+  const tickDoubleSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12.5l5 5L17 7"></path><path d="M8.5 12.5l5 5L23 7"></path></svg>`;
+  const tickSingleSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+  const clockSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>`;
 
-  let primaryHtml = "";
-  let secondaryHtml = "";
+  const timeSpan = (ts) => {
+    const t = formatSeenPopupTime(ts);
+    return t ? `<span class="nb-seen-pop-dot"> · </span><span class="nb-seen-pop-time">${t}</span>` : "";
+  };
 
+  let html = "";
   if (isSaved) {
-    primaryHtml = `<span class="nb-seen-pop-ico is-seen">${tickSingleSvg}</span><span class="nb-seen-pop-main">Saved · ${formatSeenPopupDateTime(sentAt) || "Just now"}</span>`;
-  } else if (isGrp) {
-    const seenList = Array.isArray(latest.seenBy) ? latest.seenBy : [];
-    const seenCount = seenList.length;
-    let latestGrpSeenTs = 0;
-    for (const s of seenList) {
-      const ts = typeof s === "object" && s ? Number(s.seenAt || 0) : 0;
-      if (ts > latestGrpSeenTs) latestGrpSeenTs = ts;
-    }
-    const label = seenCount > 0
-      ? `Seen by ${seenCount}${latestGrpSeenTs ? " · " + formatSeenPopupDateTime(latestGrpSeenTs) : ""}`
-      : (status === "delivered" ? "Delivered · Not seen yet" : "Sent · Not seen yet");
-    primaryHtml = `
-      <span class="nb-seen-pop-ico ${seenCount > 0 ? "is-seen" : ""}">${seenCount > 0 ? tickDoubleSvg : tickSingleSvg}</span>
-      <span class="nb-seen-pop-main">${label}</span>
-      <button type="button" class="nb-seen-pop-grp-btn" id="btn-nb-seen-grp-info">Details ›</button>
-    `;
-    if (sentAt) {
-      secondaryHtml = `<div class="nb-seen-pop-sub">Sent · ${formatSeenPopupDateTime(sentAt)}</div>`;
-    }
+    html = `<span class="nb-seen-pop-ico is-seen">${tickSingleSvg}</span><span class="nb-seen-pop-main">Saved ${timeSpan(sentAt)}</span>`;
   } else if (status === "seen") {
-    const seenText = seenAt ? `Seen · ${formatSeenPopupDateTime(seenAt)}` : "Seen";
-    primaryHtml = `<span class="nb-seen-pop-ico is-seen">${tickDoubleSvg}</span><span class="nb-seen-pop-main">${seenText}</span>`;
-    if (sentAt) {
-      secondaryHtml = `<div class="nb-seen-pop-sub">Sent · ${formatSeenPopupDateTime(sentAt)}</div>`;
-    }
+    html = `<span class="nb-seen-pop-ico is-seen">${tickDoubleSvg}</span><span class="nb-seen-pop-main">Seen ${timeSpan(seenAt || sentAt)}</span>`;
   } else if (status === "delivered") {
-    const delText = deliveredAt ? `Delivered · ${formatSeenPopupDateTime(deliveredAt)}` : "Delivered · Not seen yet";
-    primaryHtml = `<span class="nb-seen-pop-ico is-delivered">${tickDoubleSvg}</span><span class="nb-seen-pop-main">${delText}</span>`;
-    if (sentAt) {
-      secondaryHtml = `<div class="nb-seen-pop-sub">Sent · ${formatSeenPopupDateTime(sentAt)} · Not seen yet</div>`;
-    }
+    html = `<span class="nb-seen-pop-ico is-delivered">${tickDoubleSvg}</span><span class="nb-seen-pop-main">Delivered ${timeSpan(deliveredAt || sentAt)}</span>`;
   } else if (status === "sending") {
-    primaryHtml = `<span class="nb-seen-pop-ico">${clockSvg}</span><span class="nb-seen-pop-main">Sending…</span>`;
+    html = `<span class="nb-seen-pop-ico">${clockSvg}</span><span class="nb-seen-pop-main">Sending…</span>`;
   } else if (status === "failed") {
-    primaryHtml = `<span class="nb-seen-pop-ico is-failed">!</span><span class="nb-seen-pop-main">Failed to send</span>`;
+    html = `<span class="nb-seen-pop-ico is-failed">!</span><span class="nb-seen-pop-main">Failed</span>`;
   } else {
-    primaryHtml = `<span class="nb-seen-pop-ico">${tickSingleSvg}</span><span class="nb-seen-pop-main">Sent · ${formatSeenPopupDateTime(sentAt) || "Just now"}</span>`;
-    secondaryHtml = `<div class="nb-seen-pop-sub">Not seen yet</div>`;
+    html = `<span class="nb-seen-pop-ico">${tickSingleSvg}</span><span class="nb-seen-pop-main">Sent ${timeSpan(sentAt)}</span>`;
   }
 
-  _nbSeenPopupEl.innerHTML = `<div class="nb-seen-pop-row">${primaryHtml}</div>${secondaryHtml}`;
-  _nbSeenPopupEl.classList.remove("hidden");
+  _nbSeenPopupEl.innerHTML = html;
+  _nbSeenPopupEl.classList.remove("is-hiding", "hidden");
+  // Restart pop-in animation cleanly when switching bubbles quickly
+  _nbSeenPopupEl.style.animation = "none";
+  void _nbSeenPopupEl.offsetWidth;
+  _nbSeenPopupEl.style.animation = "";
   _nbSeenPopupAnchorId = msgKey;
 
-  const grpInfoBtn = _nbSeenPopupEl.querySelector("#btn-nb-seen-grp-info");
-  if (grpInfoBtn) {
-    grpInfoBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      closeMessageSeenPopup();
-      if (window.NiribiliGroups && typeof window.NiribiliGroups.openSeenInfoModal === "function") {
-        window.NiribiliGroups.openSeenInfoModal(chatUid, latest);
-      }
-    });
-  }
-
-  // Position cleanly above the tapped bubble (or below if near the top edge)
+  // Position cleanly right above the tapped bubble (or below if near the top bar)
   const rect = bubbleEl.getBoundingClientRect();
   const popRect = _nbSeenPopupEl.getBoundingClientRect();
   const margin = 10;
-  let top = rect.top - popRect.height - 8;
+  let top = rect.top - popRect.height - 6;
   if (top < 64) {
-    top = rect.bottom + 8;
+    top = rect.bottom + 6;
   }
   let left = rect.right - popRect.width;
   if (left < margin) left = margin;
@@ -4535,6 +4521,12 @@ async function openMessageSeenPopup(msg, bubbleEl) {
   }
   _nbSeenPopupEl.style.top = `${Math.round(top)}px`;
   _nbSeenPopupEl.style.left = `${Math.round(left)}px`;
+
+  // Auto-hide smoothly after ~1 second
+  _nbSeenHideTimer = setTimeout(() => {
+    _nbSeenHideTimer = null;
+    closeMessageSeenPopup(false);
+  }, 1050);
 }
 
 const EMOJI_PACKS = {
@@ -5063,7 +5055,7 @@ function patchMessageStatusInDom(clientMsgId, nextStatus) {
   const inMem = state.messages.find((m) => m.clientMsgId === clientMsgId);
   if (inMem) inMem.status = nextStatus;
   if (!els.messagesContainer) return;
-  const escId = (typeof CSS !== "undefined" && CSS.escape) ? CSS.escape(clientMsgId) : clientMsgId.replace(/"/g, '\"');
+  const escId = (typeof CSS !== "undefined" && CSS.escape) ? CSS.escape(clientMsgId) : String(clientMsgId).replace(/"/g, '\\"');
   const bubble = els.messagesContainer.querySelector(`.msg-bubble[data-msg-id="${escId}"]`);
   if (!bubble) return;
   const tickWrap = bubble.querySelector(".msg-tick-wrap");
@@ -7114,7 +7106,7 @@ els.searchForm.addEventListener("submit", async (e) => {
   }
 
   els.searchFeedback.classList.remove("hidden");
-  els.searchFeedback.innerHTML = `<div class="search-status">Searching @${handle}...</div>`;
+  els.searchFeedback.innerHTML = `<div class="search-status">Searching @${escapeHtml(handle)}...</div>`;
 
   try {
     const result = await lookupUsername(handle);
@@ -7128,11 +7120,16 @@ els.searchForm.addEventListener("submit", async (e) => {
 let suppressNextPopstateClose = false;
 function closeActiveChatToList(fromPopstate = false) {
   activeOpenChatToken++;
+  const prevChatUid = state.activeChatUid;
+  if (typeof window.flushSmartDraftNow === "function" && prevChatUid && !state.editingMsg) {
+    window.flushSmartDraftNow(prevChatUid);
+  }
   clearMyTyping();
   cancelEditingMessage();
   cancelReplyingToMessage();
   closePeerProfilePage();
   closeInChatSearch();
+  closeMessageSeenPopup(true);
   state.activeChatUid = null;
   state.messages = [];
   if (typeof window.hideInChatIncomingBanner === "function") window.hideInChatIncomingBanner(true);
@@ -7145,9 +7142,6 @@ function closeActiveChatToList(fromPopstate = false) {
   if (els.pinnedMsgBanner) els.pinnedMsgBanner.classList.add("hidden");
   els.activeChat.classList.add("hidden");
   els.emptyChatState.classList.remove("hidden");
-  if (typeof window.flushSmartDraftNow === "function" && state.activeChatUid && !state.editingMsg) {
-    window.flushSmartDraftNow(state.activeChatUid);
-  }
   els.viewApp.setAttribute("data-mobile-view", "list");
   renderChatList();
 
@@ -7184,6 +7178,18 @@ window.addEventListener("popstate", () => {
     const closeBtn = document.getElementById("btn-lightbox-close");
     if (closeBtn) closeBtn.click();
     else lightbox.classList.add("hidden");
+    try { window.history.pushState({ niribiliView: "chat", chatUid: state.activeChatUid || "" }, "", window.location.pathname + window.location.search); } catch {}
+    return;
+  }
+  const grpSeenModal = document.getElementById("grp-seen-modal");
+  if (grpSeenModal && !grpSeenModal.classList.contains("hidden")) {
+    grpSeenModal.classList.add("hidden");
+    try { window.history.pushState({ niribiliView: "chat", chatUid: state.activeChatUid || "" }, "", window.location.pathname + window.location.search); } catch {}
+    return;
+  }
+  const grpInfoPage = document.getElementById("group-info-page");
+  if (grpInfoPage && !grpInfoPage.classList.contains("hidden")) {
+    grpInfoPage.classList.add("hidden");
     try { window.history.pushState({ niribiliView: "chat", chatUid: state.activeChatUid || "" }, "", window.location.pathname + window.location.search); } catch {}
     return;
   }

@@ -70,7 +70,11 @@ export function initNiribiliMessaging(deps) {
           if (mem) Object.assign(mem, patch);
         }
         try {
-          const rowEl = document.querySelector(`.msg-row[data-client-msg-id="${CSS.escape(clientMsgId)}"]`);
+          const escId = (typeof CSS !== "undefined" && CSS.escape)
+            ? CSS.escape(clientMsgId)
+            : String(clientMsgId).replace(/"/g, '\\"');
+          const bubbleEl = document.querySelector(`.msg-bubble[data-msg-id="${escId}"]`);
+          const rowEl = bubbleEl && bubbleEl.closest ? bubbleEl.closest(".msg-row") : null;
           if (rowEl) {
             rowEl.dataset.msgStatus = nextStatus;
             if (patch.seenAt) rowEl.dataset.seenAt = String(patch.seenAt);

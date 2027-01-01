@@ -597,14 +597,30 @@ export function initNiribiliGroupsV1(deps) {
           const existingMsg = await db.messages.where("clientMsgId").equals(env.clientMsgId).first();
           if (existingMsg && existingMsg.chatUid === groupId) {
             const delivered = Array.isArray(existingMsg.deliveredTo) ? [...existingMsg.deliveredTo] : [];
+            const deliveredAtMap = (existingMsg.deliveredAtMap && typeof existingMsg.deliveredAtMap === "object")
+              ? { ...existingMsg.deliveredAtMap }
+              : {};
+            const delivTs = Number(env.timestamp) || Date.now();
+            let changed = false;
             if (!delivered.includes(env.senderUid)) {
               delivered.push(env.senderUid);
+              changed = true;
+            }
+            if (!deliveredAtMap[env.senderUid]) {
+              deliveredAtMap[env.senderUid] = delivTs;
+              changed = true;
+            }
+            if (changed) {
               const grp = await db.contacts.get(groupId);
               const nextStatus = resolveGroupTickStatusForRecord(grp, { ...existingMsg, deliveredTo: delivered });
-              await db.messages.update(existingMsg.id, { deliveredTo: delivered, status: nextStatus });
+              await db.messages.update(existingMsg.id, { deliveredTo: delivered, deliveredAtMap, status: nextStatus });
               if (state.activeChatUid === groupId) {
                 const mem = state.messages.find((m) => m.clientMsgId === env.clientMsgId);
-                if (mem) { mem.deliveredTo = delivered; mem.status = nextStatus; }
+                if (mem) {
+                  mem.deliveredTo = delivered;
+                  mem.deliveredAtMap = deliveredAtMap;
+                  mem.status = nextStatus;
+                }
                 patchMessageStatusInDom(env.clientMsgId, nextStatus);
               }
             }
@@ -623,27 +639,37 @@ export function initNiribiliGroupsV1(deps) {
             .where("[chatUid+timestamp]")
             .between([groupId, minKey], [groupId, cutoffTs], true, true)
             .toArray();
+          const seenTs = Number(env.timestamp) || Date.now();
           const entry = {
             uid: env.senderUid,
             displayName: env.senderName || "Member",
             photoURL: env.senderPhoto || "",
-            seenAt: env.timestamp || Date.now()
+            seenAt: seenTs
           };
           let changed = false;
           for (const m of allGrpMsgs) {
             if (!m || m.isSystem || m.senderUid === env.senderUid) continue;
             const seenBy = Array.isArray(m.seenBy) ? [...m.seenBy] : [];
             const delivered = Array.isArray(m.deliveredTo) ? [...m.deliveredTo] : [];
+            const deliveredAtMap = (m.deliveredAtMap && typeof m.deliveredAtMap === "object")
+              ? { ...m.deliveredAtMap }
+              : {};
             const alreadySeen = seenBy.some((s) => (typeof s === "string" ? s : (s && s.uid)) === env.senderUid);
             if (alreadySeen && m.clientMsgId !== env.clientMsgId) continue;
             if (!delivered.includes(env.senderUid)) delivered.push(env.senderUid);
+            if (!deliveredAtMap[env.senderUid]) deliveredAtMap[env.senderUid] = seenTs;
             const idx = seenBy.findIndex((s) => (typeof s === "string" ? s : (s && s.uid)) === env.senderUid);
             if (idx >= 0) seenBy[idx] = entry; else seenBy.push(entry);
             const nextStatus = resolveGroupTickStatusForRecord(grp, { ...m, deliveredTo: delivered, seenBy });
-            await db.messages.update(m.id, { deliveredTo: delivered, seenBy, status: nextStatus });
+            await db.messages.update(m.id, { deliveredTo: delivered, deliveredAtMap, seenBy, status: nextStatus });
             if (state.activeChatUid === groupId) {
               const mem = state.messages.find((x) => x && x.clientMsgId === m.clientMsgId);
-              if (mem) { mem.deliveredTo = delivered; mem.seenBy = seenBy; mem.status = nextStatus; }
+              if (mem) {
+                mem.deliveredTo = delivered;
+                mem.deliveredAtMap = deliveredAtMap;
+                mem.status = nextStatus;
+                mem.seenBy = seenBy;
+              }
             }
             changed = true;
           }
@@ -801,14 +827,66 @@ export function initNiribiliGroupsV1(deps) {
         grpSeenModal.addEventListener("click", (e) => {
           if (e.target === grpSeenModal) grpSeenModal.classList.add("hidden");
         });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && !grpSeenModal.classList.contains("hidden")) {
+            grpSeenModal.classList.add("hidden");
+          }
+        });
       }
 
-      function openSeenInfoModal(groupId, msg) {
-        if (!grpSeenModal || !msg) return;
+      function formatGrpDetailDateTime(ts, includeTodayWord = false) {
+        const n = Number(ts || 0);
+        if (!n || !Number.isFinite(n)) return "";
+        const d = new Date(n);
+        const now = new Date();
+        const timeStr = formatTime(n);
+        const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+        if (sameDay) return includeTodayWord ? `Today, ${timeStr}` : timeStr;
+        const yest = new Date(now);
+        yest.setDate(now.getDate() - 1);
+        const isYest = d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate();
+        if (isYest) return `Yesterday, ${timeStr}`;
+        const dateStr = d.toLocaleDateString([], { month: "short", day: "numeric" });
+        return `${dateStr}, ${timeStr}`;
+      }
+
+      function getGrpMsgPreviewLabel(m) {
+        if (!m) return "";
+        if (m.unsent) return "Unsent message";
+        if (m.type === "sticker" || m.mediaType === "sticker" || m.stickerData) return "Sticker";
+        if (m.type === "voice" || m.mediaType === "voice" || m.voiceData) return "Voice message";
+        if (m.type === "video" || m.mediaType === "video") return m.text ? `Video · ${m.text}` : "Video";
+        if (m.type === "image" || m.mediaType === "image" || m.imageUrl) {
+          const cap = String(m.imageCaption || m.text || "").trim();
+          return cap ? `Photo · ${cap}` : "Photo";
+        }
+        const txt = String(m.text || "").trim();
+        return txt.length > 96 ? txt.slice(0, 96) + "…" : (txt || "Message");
+      }
+
+      async function openSeenInfoModal(groupId, rawMsg) {
+        if (!grpSeenModal || !rawMsg) return;
+        // Always resolve freshest message record so live delivered/seen updates are never stale
+        let msg = rawMsg;
+        if (rawMsg.clientMsgId && Array.isArray(state.messages)) {
+          const mem = state.messages.find((x) => x && x.clientMsgId === rawMsg.clientMsgId);
+          if (mem) msg = mem;
+        }
+        if (rawMsg.clientMsgId && db && db.messages) {
+          try {
+            const dbRec = await db.messages.where("clientMsgId").equals(rawMsg.clientMsgId).first();
+            if (dbRec) msg = dbRec;
+          } catch {}
+        }
+
         const grp = state.contacts.find((c) => c.uid === groupId);
         const members = grp && Array.isArray(grp.groupMembers) ? grp.groupMembers : [];
         const myUid = (state.user && state.user.uid) ? state.user.uid : "";
         const others = members.filter((m) => m && m.uid && m.uid !== msg.senderUid && m.uid !== myUid);
+
+        const deliveredAtMap = (msg.deliveredAtMap && typeof msg.deliveredAtMap === "object")
+          ? msg.deliveredAtMap
+          : {};
 
         const seenMap = new Map();
         if (Array.isArray(msg.seenBy)) {
@@ -822,7 +900,7 @@ export function initNiribiliGroupsV1(deps) {
           const activityMap = getImplicitMemberActivityMap(state.messages);
           for (const [uid, maxTs] of activityMap.entries()) {
             if (uid && uid !== msg.senderUid && uid !== myUid && maxTs >= (msg.timestamp || 0) && !seenMap.has(uid)) {
-              seenMap.set(uid, { uid, seenAt: maxTs });
+              seenMap.set(uid, { uid, seenAt: maxTs, implicit: true });
             }
           }
         }
@@ -833,21 +911,38 @@ export function initNiribiliGroupsV1(deps) {
         const pendingPeople = [];
 
         for (const m of others) {
+          const delivAt = Number(deliveredAtMap[m.uid] || 0);
           if (seenMap.has(m.uid)) {
             const sObj = seenMap.get(m.uid);
-            seenPeople.push({ ...m, seenAt: sObj.seenAt || msg.timestamp });
+            seenPeople.push({
+              ...m,
+              seenAt: Number(sObj.seenAt || msg.timestamp || 0),
+              deliveredAt: delivAt,
+              implicit: Boolean(sObj.implicit)
+            });
           } else if (delivSet.has(m.uid)) {
-            deliveredOnly.push(m);
+            deliveredOnly.push({ ...m, deliveredAt: delivAt });
           } else {
             pendingPeople.push(m);
           }
         }
 
+        seenPeople.sort((a, b) => (b.seenAt || 0) - (a.seenAt || 0));
+        deliveredOnly.sort((a, b) => (b.deliveredAt || 0) - (a.deliveredAt || 0));
+
         const subEl = $("grp-seen-sheet-sub");
         const statsEl = $("grp-seen-stats-bar");
         const fillEl = $("grp-seen-progress-fill");
         const bodyEl = $("grp-seen-sheet-body");
-        if (subEl) subEl.textContent = `Sent ${formatTime(msg.timestamp)}`;
+
+        const sentStr = formatGrpDetailDateTime(msg.timestamp, true) || "--:--";
+        const senderLabel = msg.senderUid === myUid
+          ? "You"
+          : (resolveSenderInfo(groupId, msg).name || msg.senderName || "Member");
+        if (subEl) {
+          subEl.textContent = `Sent ${sentStr}`;
+        }
+
         if (statsEl) {
           statsEl.innerHTML = `
             <div class="grp-seen-stat-pill is-seen">
@@ -871,7 +966,34 @@ export function initNiribiliGroupsV1(deps) {
         if (!bodyEl) return;
         bodyEl.innerHTML = "";
 
-        const makePersonRow = (p, badgeText, badgeCls, metaText) => {
+        // Message summary & delivery timeline card
+        const previewCard = document.createElement("div");
+        previewCard.className = "grp-seen-preview-card";
+        const previewTop = document.createElement("div");
+        previewTop.className = "grp-seen-preview-top";
+        const senderSpan = document.createElement("span");
+        senderSpan.className = "grp-seen-preview-sender";
+        senderSpan.textContent = senderLabel;
+        const sentSpan = document.createElement("span");
+        sentSpan.className = "grp-seen-preview-time";
+        sentSpan.textContent = sentStr;
+        previewTop.append(senderSpan, sentSpan);
+
+        const previewTxt = document.createElement("div");
+        previewTxt.className = "grp-seen-preview-text";
+        previewTxt.textContent = getGrpMsgPreviewLabel(msg);
+
+        const totalDelivered = seenPeople.length + deliveredOnly.length;
+        const previewMeta = document.createElement("div");
+        previewMeta.className = "grp-seen-preview-meta";
+        previewMeta.textContent = others.length > 0
+          ? `Seen by ${seenPeople.length}/${others.length} · Delivered to ${totalDelivered}/${others.length}`
+          : "Only you in this group";
+
+        previewCard.append(previewTop, previewTxt, previewMeta);
+        bodyEl.appendChild(previewCard);
+
+        const makePersonRow = (p, badgeText, badgeCls, metaLines) => {
           const row = document.createElement("div");
           row.className = "grp-seen-person";
           const av = document.createElement("span");
@@ -893,10 +1015,11 @@ export function initNiribiliGroupsV1(deps) {
           nm.className = "grp-seen-person-name";
           nm.textContent = p.displayName || "Member";
           info.appendChild(nm);
-          if (metaText) {
+          const lines = Array.isArray(metaLines) ? metaLines.filter(Boolean) : (metaLines ? [metaLines] : []);
+          for (const line of lines) {
             const mt = document.createElement("div");
             mt.className = "grp-seen-person-meta";
-            mt.textContent = metaText;
+            mt.textContent = line;
             info.appendChild(mt);
           }
           const badge = document.createElement("span");
@@ -921,30 +1044,57 @@ export function initNiribiliGroupsV1(deps) {
         addSection(
           `<span style="color:#38bdf8;">✓✓</span> Seen by (${seenPeople.length})`,
           seenPeople,
-          (p) => makePersonRow(p, p.seenAt ? formatTime(p.seenAt) : "Seen", "seen", p.username ? `@${p.username}` : "")
+          (p) => {
+            const seenStr = p.seenAt ? formatGrpDetailDateTime(p.seenAt, false) : "Seen";
+            const meta = [];
+            if (p.deliveredAt && p.seenAt && Math.abs(p.seenAt - p.deliveredAt) >= 15000) {
+              meta.push(`Delivered ${formatGrpDetailDateTime(p.deliveredAt, false)}`);
+            } else if (p.deliveredAt) {
+              meta.push(`Delivered ${formatGrpDetailDateTime(p.deliveredAt, false)}`);
+            } else if (p.username) {
+              meta.push(`@${p.username}`);
+            }
+            if (p.username && p.deliveredAt) {
+              meta[0] = `@${p.username} · ${meta[0]}`;
+            }
+            return makePersonRow(p, seenStr, "seen", meta);
+          }
         );
         addSection(
           `<span>✓✓</span> Delivered (${deliveredOnly.length})`,
           deliveredOnly,
-          (p) => makePersonRow(p, "Delivered", "delivered", p.username ? `@${p.username}` : "")
+          (p) => {
+            const delivStr = p.deliveredAt ? formatGrpDetailDateTime(p.deliveredAt, false) : "Delivered";
+            const pr = state.presenceMap && state.presenceMap.get(p.uid);
+            const presenceHint = pr && pr.online ? "Online" : "";
+            const metaText = [p.username ? `@${p.username}` : "", presenceHint].filter(Boolean).join(" · ");
+            return makePersonRow(p, delivStr, "delivered", metaText);
+          }
         );
         addSection(
           `<span style="color:#fbbf24;">✓</span> Offline / Pending (${pendingPeople.length})`,
           pendingPeople,
           (p) => {
             const pr = state.presenceMap && state.presenceMap.get(p.uid);
-            let st = "Offline";
+            let st = "Pending";
             if (pr && pr.online) st = "Online";
             else if (pr && pr.lastSeen) {
               const mins = Math.max(1, Math.round((Date.now() - pr.lastSeen) / 60000));
-              st = mins < 60 ? `Offline · ${mins}m` : "Offline";
+              if (mins < 60) st = `Offline · ${mins}m`;
+              else if (mins < 1440) st = `Offline · ${Math.round(mins / 60)}h`;
+              else st = "Offline";
+            } else {
+              st = "Offline";
             }
             return makePersonRow(p, st, "offline", p.username ? `@${p.username}` : "");
           }
         );
 
-        if (bodyEl.childElementCount === 0) {
-          bodyEl.innerHTML = `<div style="font-size:13px;color:var(--text-muted);text-align:center;padding:18px 0;">No read receipts yet.</div>`;
+        if (seenPeople.length === 0 && deliveredOnly.length === 0 && pendingPeople.length === 0) {
+          const emptyEl = document.createElement("div");
+          emptyEl.style.cssText = "font-size:13px;color:var(--text-muted);text-align:center;padding:12px 0;";
+          emptyEl.textContent = "No read receipts yet.";
+          bodyEl.appendChild(emptyEl);
         }
         grpSeenModal.classList.remove("hidden");
       }
