@@ -9,6 +9,12 @@ import {
   INITIAL_FREQUENT_EMOJIS,
   searchEmojiCatalog
 } from "/js/emoji-catalog.js";
+import {
+  SVG_EMOJI_PACKS,
+  isSvgEmojiPackKey,
+  getSvgEmojiItemByKey,
+  searchSvgEmojiPackItems
+} from "/js/svg-emoji-packs.js";
 
 export const DEFAULT_QUICK_REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
 
@@ -420,18 +426,18 @@ export function extractSingleEmoji(raw) {
 }
 
 export function isCustomSvgReaction(key) {
-  return typeof key === "string" && CUSTOM_SVG_MAP.has(key);
+  return typeof key === "string" && (CUSTOM_SVG_MAP.has(key) || isSvgEmojiPackKey(key));
 }
 
 export function getCustomSvgItem(key) {
-  return CUSTOM_SVG_MAP.get(key) || null;
+  return CUSTOM_SVG_MAP.get(key) || getSvgEmojiItemByKey(key) || null;
 }
 
 export function normalizeReactionKey(val) {
   if (!val) return "";
   const s = String(val).trim();
   if (!s) return "";
-  if (CUSTOM_SVG_MAP.has(s)) return s;
+  if (CUSTOM_SVG_MAP.has(s) || isSvgEmojiPackKey(s)) return s;
   const em = extractSingleEmoji(s);
   if (em) return em;
   return "";
@@ -442,6 +448,8 @@ export function getReactionUnicodeEmoji(val) {
   const s = String(val).trim();
   const custom = CUSTOM_SVG_MAP.get(s);
   if (custom) return custom.emojiFallback || "✨";
+  const svgPackItem = getSvgEmojiItemByKey(s);
+  if (svgPackItem) return svgPackItem.char || "✨";
   const em = extractSingleEmoji(s);
   return em || "❤️";
 }
@@ -449,13 +457,16 @@ export function getReactionUnicodeEmoji(val) {
 export function getReactionLabel(key) {
   const custom = CUSTOM_SVG_MAP.get(key);
   if (custom) return custom.label;
+  const svgPackItem = getSvgEmojiItemByKey(key);
+  if (svgPackItem) return svgPackItem.label;
   return key || "React";
 }
 
 /**
- * Renders either a handcrafted Custom SVG reaction OR a standard Unicode emoji
- * styled with the active Reaction Emoji Pack (Meta/Facebook by default, or Apple iOS,
- * Android Google Noto, Twitter/X, OpenMoji, or System Native).
+ * Renders either a handcrafted Custom SVG reaction, an Iconify CDN SVG pack reaction
+ * (e.g. fluent-emoji:red-heart), OR a standard Unicode emoji styled with the active
+ * Reaction Emoji Pack (Meta/Facebook by default, or Apple iOS, Android Google Noto,
+ * Twitter/X, OpenMoji, or System Native).
  */
 export function renderReactionVisual(key, opts = {}) {
   const norm = normalizeReactionKey(key);
@@ -463,6 +474,14 @@ export function renderReactionVisual(key, opts = {}) {
   if (custom) {
     const cls = opts.extraClass ? `react-svg-glyph ${opts.extraClass}` : "react-svg-glyph";
     return `<span class="${cls}" aria-hidden="true">${custom.svg}</span>`;
+  }
+
+  const svgPackItem = getSvgEmojiItemByKey(norm);
+  if (svgPackItem) {
+    const cls = opts.extraClass ? `react-svg-glyph react-fluent-glyph ${opts.extraClass}` : "react-svg-glyph react-fluent-glyph";
+    const loadingAttr = opts.eager ? "eager" : "lazy";
+    const altUrl = `https://api.unisvg.com/${svgPackItem.prefix}/${svgPackItem.name}.svg`;
+    return `<span class="${cls}" aria-hidden="true"><img class="react-pack-img" src="${escapeAttr(svgPackItem.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(svgPackItem.char)}" aria-label="${escapeAttr(svgPackItem.label)}" loading="${loadingAttr}" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)"></span>`;
   }
 
   const emoji = norm || "❤️";
@@ -580,6 +599,12 @@ const REACTION_FALLBACK_TINTS = [
 export function getReactionPillTint(key) {
   const norm = normalizeReactionKey(key);
   if (REACTION_TINT_MAP.has(norm)) return REACTION_TINT_MAP.get(norm);
+  const svgPackItem = getSvgEmojiItemByKey(norm);
+  if (svgPackItem && svgPackItem.char) {
+    if (REACTION_TINT_MAP.has(svgPackItem.char)) return REACTION_TINT_MAP.get(svgPackItem.char);
+    const strippedChar = svgPackItem.char.replace(/\uFE0F/g, "");
+    if (REACTION_TINT_MAP.has(strippedChar)) return REACTION_TINT_MAP.get(strippedChar);
+  }
   const stripped = norm.replace(/\uFE0F/g, "");
   if (REACTION_TINT_MAP.has(stripped)) return REACTION_TINT_MAP.get(stripped);
   let hash = 0;
@@ -885,20 +910,24 @@ export function initNiribiliReactions(deps) {
   function setSearchMode(enabled) {
     searchMode = Boolean(enabled);
     if (!searchMode) searchQuery = "";
+    if (searchMode && activeTab === "stickers") {
+      activeTab = "emojis";
+    }
     if (searchWrapEl) searchWrapEl.classList.toggle("hidden", !searchMode);
     if (tabsWrapEl) tabsWrapEl.classList.toggle("hidden", searchMode);
     if (btnSearchToggle) btnSearchToggle.classList.toggle("is-active", searchMode);
     if (searchInputEl) {
       if (searchMode) {
+        searchInputEl.placeholder = activeTab === "svgs"
+          ? "Search Custom SVGs & Fluent…"
+          : "Search emojis (love, laugh, fire…)";
+        searchInputEl.setAttribute("aria-label", activeTab === "svgs" ? "Search Custom SVGs" : "Search emojis");
         searchInputEl.value = searchQuery;
         requestAnimationFrame(() => searchInputEl.focus());
       } else {
         searchInputEl.value = "";
         searchInputEl.blur();
       }
-    }
-    if (searchMode && activeTab !== "emojis") {
-      activeTab = "emojis";
     }
     renderReactionPickerSheet();
   }
@@ -999,7 +1028,7 @@ export function initNiribiliReactions(deps) {
           els.reactionPickerGrid.insertAdjacentElement("afterbegin", newBlock);
         }
       }
-    } else if (activeTab === "svgs") {
+    } else if (activeTab === "svgs" && !searchQuery.trim()) {
       const head = els.reactionPickerGrid.querySelector(".react-svg-section-head");
       if (head) {
         const existingBtn = head.querySelector(".react-corner-customize-btn");
@@ -1293,6 +1322,16 @@ export function initNiribiliReactions(deps) {
     }
   }
 
+  function searchHandcraftedSvgs(query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return [];
+    const terms = q.split(/\s+/).filter(Boolean);
+    return CUSTOM_SVG_REACTIONS.filter((item) => {
+      const hay = `${item.label} ${item.key.replace(/^svg:/, "").replace(/_/g, " ")} ${item.group || ""} ${item.emojiFallback || ""}`.toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    });
+  }
+
   function renderCustomSvgsTabBody(myCurrentKey, activeSlots, customizing) {
     teardownObserver();
     const container = els.reactionPickerGrid;
@@ -1302,34 +1341,113 @@ export function initNiribiliReactions(deps) {
     const loveItems = CUSTOM_SVG_REACTIONS.filter((r) => r.group === "love");
     const sigItems = CUSTOM_SVG_REACTIONS.filter((r) => r.group !== "love");
 
-    const buildCardHtml = (item) => {
+    const buildHandcraftedIconHtml = (item) => {
       const isPrem = item.tier === "premium";
       const locked = isPrem && !unlocked;
       const slotIdx = customizing ? activeSlots.indexOf(item.key) : -1;
       const isSelected = customizing ? slotIdx !== -1 : myCurrentKey === item.key;
 
       return `
-        <button type="button" class="reaction-grid-item${isSelected ? " active-slot" : ""}${isPrem ? " is-premium-card" : ""}${locked ? " is-locked" : ""}" data-react-key="${escapeAttr(item.key)}" title="${escapeAttr(item.label)}">
-          <div class="reaction-svg-icon-wrap">${item.svg}</div>
-          <span class="reaction-svg-label">${escapeAttr(item.label)}</span>
+        <button type="button" class="react-svg-icon-btn${isSelected ? " is-active" : ""}${locked ? " is-locked" : ""}" data-react-key="${escapeAttr(item.key)}" title="${escapeAttr(item.label)}" aria-label="${escapeAttr(item.label)}">
+          <span class="react-svg-glyph" aria-hidden="true">${item.svg}</span>
           ${customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : ""}
           ${locked
-            ? `<span class="reaction-lock-badge" title="Niribili Premium"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M18 10h-1V7a5 5 0 0 0-10 0v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-8-3a3 3 0 0 1 6 0v3h-6V7z"/></svg></span>`
-            : (isPrem ? `<span class="reaction-pro-dot" title="Premium SVG">✦</span>` : `<span class="reaction-free-dot">FREE</span>`)}
+            ? `<span class="reaction-lock-badge" title="Niribili Premium" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M18 10h-1V7a5 5 0 0 0-10 0v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-8-3a3 3 0 0 1 6 0v3h-6V7z"/></svg></span>`
+            : ""}
         </button>`;
     };
 
-    const customizeCornerBtn = !customizing
-      ? `<button type="button" class="react-corner-customize-btn" data-action="customize" title="Customize default 6 reactions">
-           <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-             <line x1="4" y1="7" x2="20" y2="7"></line>
-             <line x1="4" y1="17" x2="20" y2="17"></line>
-             <circle cx="9" cy="7" r="2.2" fill="currentColor"></circle>
-             <circle cx="15" cy="17" r="2.2" fill="currentColor"></circle>
-           </svg>
-           <span>Customize</span>
-         </button>`
-      : "";
+    const buildFluentIconHtml = (item, eager = false) => {
+      const slotIdx = customizing ? activeSlots.indexOf(item.key) : -1;
+      const isSelected = customizing ? slotIdx !== -1 : myCurrentKey === item.key;
+      const loadingAttr = eager ? "eager" : "lazy";
+      const altUrl = `https://api.unisvg.com/${item.prefix}/${item.name}.svg`;
+
+      return `
+        <button type="button" class="react-svg-icon-btn${isSelected ? " is-active" : ""}" data-react-key="${escapeAttr(item.key)}" title="${escapeAttr(item.label)}" aria-label="${escapeAttr(item.label)}">
+          <span class="react-svg-glyph react-fluent-glyph" aria-hidden="true">
+            <img class="react-pack-img" src="${escapeAttr(item.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(item.char)}" aria-label="${escapeAttr(item.label)}" loading="${loadingAttr}" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)">
+          </span>
+          ${customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : ""}
+        </button>`;
+    };
+
+    const trimmedQuery = searchQuery.trim();
+    if (trimmedQuery) {
+      const matchedHandcrafted = searchHandcraftedSvgs(trimmedQuery);
+      const matchedPackItems = searchSvgEmojiPackItems(trimmedQuery);
+      const totalMatches = matchedHandcrafted.length + matchedPackItems.length;
+
+      if (totalMatches === 0) {
+        container.innerHTML = `
+          <div class="reaction-empty-search">
+            <span class="reaction-empty-ico" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>
+            </span>
+            <strong>No matching SVGs</strong>
+            <span>Try searching "heart", "crystal", "crown", "fire", "cry", or "cat"</span>
+          </div>`;
+        return;
+      }
+
+      const itemsHtml = [
+        ...matchedHandcrafted.map(buildHandcraftedIconHtml),
+        ...matchedPackItems.map((it, idx) => buildFluentIconHtml(it, idx < 21))
+      ].join("");
+
+      container.innerHTML = `
+        <div class="react-svg-section">
+          <div class="react-svg-section-head">
+            <span class="react-svg-section-title">Search results (${totalMatches})</span>
+          </div>
+          <div class="reaction-svg-icon-grid">${itemsHtml}</div>
+        </div>`;
+      return;
+    }
+
+    const customizeCornerBtn = !customizing ? buildCustomizeCornerBtnHtml() : "";
+
+    const fluentGridLookup = new Map();
+    let fluentCatIdx = 0;
+
+    const packsHtml = SVG_EMOJI_PACKS.map((pack) => {
+      const categoriesHtml = pack.categories.map((cat) => {
+        const gridKey = `${pack.id}:${cat.id}`;
+        fluentGridLookup.set(gridKey, { pack, cat });
+        const eagerHydrate = fluentCatIdx < 2;
+        const estRows = Math.ceil(cat.items.length / 7);
+        const estH = estRows * 47;
+        const iconsHtml = eagerHydrate
+          ? cat.items.map((raw) => {
+              const fullKey = `${pack.prefix}:${raw.name}`;
+              const item = getSvgEmojiItemByKey(fullKey);
+              return item ? buildFluentIconHtml(item, false) : "";
+            }).join("")
+          : "";
+        fluentCatIdx += 1;
+        return `
+          <div class="react-svg-subcat">
+            <div class="react-svg-subcat-head">
+              <span class="react-svg-subcat-title">${escapeAttr(cat.label)}</span>
+            </div>
+            <div class="reaction-svg-icon-grid react-svg-lazy-grid" data-svg-cat-grid="${escapeAttr(gridKey)}" data-hydrated="${eagerHydrate ? "1" : "0"}"${eagerHydrate ? "" : ` style="min-height:${estH}px;"`}>
+              ${iconsHtml}
+            </div>
+          </div>`;
+      }).join("");
+
+      return `
+        <div class="react-svg-section react-svg-pack-section" data-svg-pack="${escapeAttr(pack.id)}">
+          <div class="react-svg-section-head react-svg-pack-head">
+            <div class="react-svg-head-left">
+              <span class="react-svg-section-title">${escapeAttr(pack.label)}</span>
+            </div>
+          </div>
+          <div class="react-svg-pack-cats">
+            ${categoriesHtml}
+          </div>
+        </div>`;
+    }).join("");
 
     container.innerHTML = `
       <div class="react-svg-section">
@@ -1340,8 +1458,8 @@ export function initNiribiliReactions(deps) {
           </div>
           ${customizeCornerBtn}
         </div>
-        <div class="reaction-grid">
-          ${loveItems.map(buildCardHtml).join("")}
+        <div class="reaction-svg-icon-grid">
+          ${loveItems.map(buildHandcraftedIconHtml).join("")}
         </div>
       </div>
 
@@ -1352,10 +1470,57 @@ export function initNiribiliReactions(deps) {
             <span class="react-svg-tier-pill ${unlocked ? "is-premium" : "is-free"}">${unlocked ? "✦ All Unlocked" : "Starter + PRO"}</span>
           </div>
         </div>
-        <div class="reaction-grid">
-          ${sigItems.map(buildCardHtml).join("")}
+        <div class="reaction-svg-icon-grid">
+          ${sigItems.map(buildHandcraftedIconHtml).join("")}
         </div>
-      </div>`;
+      </div>
+
+      ${packsHtml}`;
+
+    const hydrateFluentSubcat = (gridEl) => {
+      if (!gridEl || gridEl.dataset.hydrated === "1") return;
+      const entry = fluentGridLookup.get(gridEl.getAttribute("data-svg-cat-grid"));
+      if (!entry) return;
+      gridEl.dataset.hydrated = "1";
+      const curCustomizing = state.customizingReactions;
+      const curSlots = curCustomizing && Array.isArray(draftQuickReactions)
+        ? draftQuickReactions
+        : getActiveQuickReactions().map((i) => i.key);
+      gridEl.innerHTML = entry.cat.items.map((raw) => {
+        const fullKey = `${entry.pack.prefix}:${raw.name}`;
+        const item = getSvgEmojiItemByKey(fullKey);
+        if (!item) return "";
+        const slotIdx = curCustomizing ? curSlots.indexOf(item.key) : -1;
+        const isSelected = curCustomizing ? slotIdx !== -1 : myCurrentKey === item.key;
+        const altUrl = `https://api.unisvg.com/${item.prefix}/${item.name}.svg`;
+        return `
+          <button type="button" class="react-svg-icon-btn${isSelected ? " is-active" : ""}" data-react-key="${escapeAttr(item.key)}" title="${escapeAttr(item.label)}" aria-label="${escapeAttr(item.label)}">
+            <span class="react-svg-glyph react-fluent-glyph" aria-hidden="true">
+              <img class="react-pack-img" src="${escapeAttr(item.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(item.char)}" aria-label="${escapeAttr(item.label)}" loading="lazy" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)">
+            </span>
+            ${curCustomizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : ""}
+          </button>`;
+      }).join("");
+      gridEl.style.minHeight = "";
+    };
+
+    if (typeof IntersectionObserver === "function" && pickerScrollEl) {
+      categoryObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          hydrateFluentSubcat(entry.target);
+          categoryObserver && categoryObserver.unobserve(entry.target);
+        }
+      }, {
+        root: pickerScrollEl,
+        rootMargin: "140px 0px"
+      });
+      container.querySelectorAll('.react-svg-lazy-grid[data-hydrated="0"]').forEach((g) => {
+        categoryObserver.observe(g);
+      });
+    } else {
+      container.querySelectorAll('.react-svg-lazy-grid[data-hydrated="0"]').forEach(hydrateFluentSubcat);
+    }
   }
 
   function renderStickersComingSoonBody() {
@@ -1417,11 +1582,14 @@ export function initNiribiliReactions(deps) {
     }
 
     if (btnSearchToggle) {
-      btnSearchToggle.classList.toggle("hidden", activeTab !== "emojis");
+      btnSearchToggle.classList.toggle("hidden", activeTab === "stickers");
+      const searchLbl = activeTab === "svgs" ? "Search Custom SVGs" : "Search emojis";
+      btnSearchToggle.setAttribute("aria-label", searchLbl);
+      btnSearchToggle.title = searchLbl;
     }
 
     if (svgBanner) {
-      const showBanner = activeTab === "svgs" && !hasPremiumSvgAccess();
+      const showBanner = activeTab === "svgs" && !hasPremiumSvgAccess() && !searchQuery.trim();
       svgBanner.classList.toggle("hidden", !showBanner);
     }
 

@@ -317,8 +317,11 @@
   overflow-x: hidden;
   overscroll-behavior: contain;
   contain: layout style;
-  padding: 10px 12px 66px;
+  padding: 10px 12px 78px;
   -webkit-overflow-scrolling: touch;
+}
+.nb-sticker-grid-wrap.hidden {
+  display: none !important;
 }
 
 .nb-sticker-grid {
@@ -1398,5 +1401,259 @@
   -webkit-backdrop-filter: none !important;
   background: rgba(15, 23, 42, 0.82);
 }
+
+/* =========================================================================
+   TELEGRAM-STYLE STICKERS | EMOJI FLOATING SWITCHER & FLUENT EMOJI PANEL
+   ========================================================================= */
+.nb-sticker-tabs.hidden,
+.nb-sticker-icon-btn.hidden,
+.nb-emoji-cat-bar.hidden,
+.nb-emoji-drawer-wrap.hidden,
+.nb-emoji-backspace-btn.hidden {
+  display: none !important;
+}
+
+/* Top horizontal category quick-jump icon bar (Emoji mode header) */
+.nb-emoji-cat-bar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 1px 0;
+}
+.nb-emoji-cat-bar::-webkit-scrollbar {
+  display: none;
+}
+.nb-emoji-cat-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  width: 31px;
+  height: 31px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.64;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, transform 0.11s ease;
+}
+.nb-emoji-cat-btn:active {
+  transform: scale(0.9);
+}
+.nb-emoji-cat-btn.is-active {
+  opacity: 1;
+  background: var(--accent-soft, rgba(59, 130, 246, 0.16));
+  border-color: rgba(59, 130, 246, 0.34);
+}
+@media (hover: hover) and (pointer: fine) {
+  .nb-emoji-cat-btn:hover {
+    opacity: 0.95;
+    background: var(--bg-surface-hover, rgba(255, 255, 255, 0.08));
+  }
+}
+.nb-emoji-cat-ico {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Scrollable Emoji Grid Body */
+.nb-emoji-drawer-wrap {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  padding: 8px 10px 78px;
+  -webkit-overflow-scrolling: touch;
+}
+.nb-emoji-drawer-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nb-emoji-pack-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nb-emoji-pack-head {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.01em;
+  padding: 0 4px;
+}
+.nb-emoji-cat-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nb-emoji-cat-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 0 4px;
+  letter-spacing: 0.01em;
+}
+.nb-emoji-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+@media (min-width: 600px) {
+  .nb-emoji-icon-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+.nb-emoji-icon-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  height: 44px;
+  border-radius: 12px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+.nb-emoji-icon-btn:active {
+  background: var(--bg-surface-hover, rgba(255, 255, 255, 0.1));
+  transform: scale(0.88);
+}
+@media (hover: hover) and (pointer: fine) {
+  .nb-emoji-icon-btn:hover {
+    background: var(--bg-surface-hover, rgba(255, 255, 255, 0.08));
+    transform: scale(1.1);
+  }
+}
+.nb-emoji-icon-img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Floating Bottom-Center Translucent Switcher Pill + Backspace Button */
+.nb-drawer-float-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.nb-drawer-mode-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(13, 21, 36, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+[data-theme="light"] .nb-drawer-mode-pill {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.nb-drawer-mode-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.1s ease, box-shadow 0.16s ease;
+}
+.nb-drawer-mode-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.nb-drawer-mode-btn:active {
+  transform: scale(0.95);
+}
+.nb-drawer-mode-btn.is-active {
+  background: var(--accent, #3b82f6);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(59, 130, 246, 0.38);
+}
+
+.nb-emoji-backspace-btn {
+  pointer-events: auto;
+  appearance: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(13, 21, 36, 0.84);
+  color: var(--text-primary, #f1f5f9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, background 0.14s ease, color 0.14s ease;
+}
+[data-theme="light"] .nb-emoji-backspace-btn {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: var(--text-primary, #0f172a);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+}
+.nb-emoji-backspace-btn svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+.nb-emoji-backspace-btn:active {
+  transform: scale(0.9);
+  background: var(--accent-soft, rgba(59, 130, 246, 0.2));
+  color: var(--accent, #3b82f6);
+}
+
 
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "niribili-pwa-v48";
+const CACHE_NAME = "niribili-pwa-v49";
 const SHARE_STICKER_CACHE = "niribili-shared-sticker-v1";
 const APP_SHELL = [
   "/",
@@ -28,6 +28,7 @@ const APP_SHELL = [
   "/js/gif-codec.js",
   "/js/stickers.js",
   "/js/emoji-catalog.js",
+  "/js/svg-emoji-packs.js",
   "/js/reactions.js",
   "/js/vendor/mp4-muxer.mjs",
   "/js/vendor/lame.min.js"

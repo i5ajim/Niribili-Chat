@@ -11,11 +11,16 @@ import { initNiribiliMessaging } from "/js/messaging.js";
 import { initNiribiliFirebaseCore } from "/js/firebase-core.js";
 import { initNiribiliStickers } from "/js/stickers.js";
 import { initNiribiliReactions, DEFAULT_QUICK_REACTIONS } from "/js/reactions.js";
+import {
+  tokenizeTextWithSvgEmojiPacks,
+  createSvgEmojiImgElement,
+  isRegisteredSvgEmojiChar
+} from "/js/svg-emoji-packs.js";
 
 /* =========================================================================
    0. SELF-HEALING STALE HTML SHELL GUARD (Prevents old index.html + new CSS/JS desync)
    ========================================================================= */
-const EXPECTED_APP_SHELL_VERSION = "v48";
+const EXPECTED_APP_SHELL_VERSION = "v49";
 (function guardAppShellVersion() {
   try {
     const url = new URL(window.location.href);
@@ -4404,13 +4409,13 @@ function segmentString(str) {
 
 function isEmojiOnlyMessage(text) {
   const trimmed = (text || "").trim();
-  if (!trimmed || trimmed.length > 24) return false;
+  if (!trimmed || trimmed.length > 36) return false;
   const segs = segmentString(trimmed).filter((s) => s.trim().length > 0);
   if (segs.length === 0 || segs.length > 3) return false;
-  return segs.every((seg) => /\p{Extended_Pictographic}/u.test(seg));
+  return segs.every((seg) => isRegisteredSvgEmojiChar(seg) || /\p{Extended_Pictographic}/u.test(seg));
 }
 
-function appendTextWithCustomEmojis(container, text) {
+function appendPlainOrPackEmojis(container, text) {
   if (!text) return;
   if (activeEmojiPack === "native" || !/\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]/u.test(text)) {
     container.appendChild(document.createTextNode(text));
@@ -4430,6 +4435,22 @@ function appendTextWithCustomEmojis(container, text) {
     }
   }
   if (buf) container.appendChild(document.createTextNode(buf));
+}
+
+function appendTextWithCustomEmojis(container, text, opts = null) {
+  if (!text) return;
+  if (opts && opts.enableSvgPacks) {
+    const tokens = tokenizeTextWithSvgEmojiPacks(text);
+    for (const tok of tokens) {
+      if (tok.type === "svg-emoji") {
+        container.appendChild(createSvgEmojiImgElement(tok.item));
+      } else {
+        appendPlainOrPackEmojis(container, tok.value);
+      }
+    }
+    return;
+  }
+  appendPlainOrPackEmojis(container, text);
 }
 
 function renderEmojiPackPreviewStrip() {
@@ -4510,9 +4531,9 @@ function setActiveEmojiPack(packKey) {
   if (state.activeChatUid) renderMessages();
 }
 
-function appendHighlightedText(container, text, query) {
+function appendHighlightedText(container, text, query, opts = null) {
   if (!query) {
-    appendTextWithCustomEmojis(container, text);
+    appendTextWithCustomEmojis(container, text, opts);
     return;
   }
   const lower = text.toLowerCase();
@@ -4521,17 +4542,17 @@ function appendHighlightedText(container, text, query) {
   let idx = lower.indexOf(qLower, cursor);
   while (idx !== -1) {
     if (idx > cursor) {
-      appendTextWithCustomEmojis(container, text.slice(cursor, idx));
+      appendTextWithCustomEmojis(container, text.slice(cursor, idx), opts);
     }
     const mark = document.createElement("mark");
     mark.className = "msg-search-mark";
-    appendTextWithCustomEmojis(mark, text.slice(idx, idx + query.length));
+    appendTextWithCustomEmojis(mark, text.slice(idx, idx + query.length), opts);
     container.appendChild(mark);
     cursor = idx + query.length;
     idx = lower.indexOf(qLower, cursor);
   }
   if (cursor < text.length) {
-    appendTextWithCustomEmojis(container, text.slice(cursor));
+    appendTextWithCustomEmojis(container, text.slice(cursor), opts);
   }
 }
 
@@ -4776,7 +4797,7 @@ function renderSharedContactCard(container, contactData) {
   container.appendChild(card);
 }
 
-function appendMentionAwareText(container, segment, searchQuery) {
+function appendMentionAwareText(container, segment, searchQuery, opts = null) {
   if (!segment) return;
   const mentionRe = /(^|[\s(])(@[a-zA-Z0-9_]{2,24})\b/g;
   let idx = 0;
@@ -4787,7 +4808,7 @@ function appendMentionAwareText(container, segment, searchQuery) {
     const fullMention = m[2];
     const mentionStart = m.index + prefix.length;
     if (mentionStart > idx) {
-      appendHighlightedText(container, segment.slice(idx, mentionStart), searchQuery);
+      appendHighlightedText(container, segment.slice(idx, mentionStart), searchQuery, opts);
     }
     const plainHandle = fullMention.slice(1).toLowerCase();
     const span = document.createElement("span");
@@ -4805,19 +4826,20 @@ function appendMentionAwareText(container, segment, searchQuery) {
     idx = mentionStart + fullMention.length;
   }
   if (idx < segment.length) {
-    appendHighlightedText(container, segment.slice(idx), searchQuery);
+    appendHighlightedText(container, segment.slice(idx), searchQuery, opts);
   }
 }
 
 function renderRichMessageText(container, text, searchQuery) {
   container.textContent = "";
+  const textOpts = { enableSvgPacks: true };
   SMART_URL_REGEX.lastIndex = 0;
   let lastIndex = 0;
   let match;
   let firstPreviewUrl = "";
   while ((match = SMART_URL_REGEX.exec(text)) !== null) {
     if (match.index > lastIndex) {
-      appendMentionAwareText(container, text.slice(lastIndex, match.index), searchQuery);
+      appendMentionAwareText(container, text.slice(lastIndex, match.index), searchQuery, textOpts);
     }
     const rawMatch = match[0];
     const cleanRaw = rawMatch.replace(/[.,!?;:)\]]+$/, "");
@@ -4833,16 +4855,17 @@ function renderRichMessageText(container, text, searchQuery) {
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     a.addEventListener("click", (e) => e.stopPropagation());
+    // Never replace SVG emojis inside URLs
     appendHighlightedText(a, cleanRaw, searchQuery);
     container.appendChild(a);
 
     if (trailing) {
-      appendMentionAwareText(container, trailing, searchQuery);
+      appendMentionAwareText(container, trailing, searchQuery, textOpts);
     }
     lastIndex = match.index + rawMatch.length;
   }
   if (lastIndex < text.length) {
-    appendMentionAwareText(container, text.slice(lastIndex), searchQuery);
+    appendMentionAwareText(container, text.slice(lastIndex), searchQuery, textOpts);
   }
   if (firstPreviewUrl && typeof window.appendLinkPreviewCard === "function" && container.classList && container.classList.contains("msg-text")) {
     window.appendLinkPreviewCard(container, firstPreviewUrl);
@@ -5462,7 +5485,7 @@ function renderMessages(opts = {}) {
 
     const bubble = document.createElement("div");
     const isStickerMsg = !msg.unsent && (msg.type === "sticker" || msg.mediaType === "sticker");
-    const isPureEmojiMsg = !msg.unsent && !isStickerMsg && isEmojiOnlyMessage(msg.text || "");
+    const isPureEmojiMsg = !msg.unsent && !isStickerMsg && msg.type !== "image" && !msg.imageUrl && msg.type !== "voice" && msg.mediaType !== "voice" && isEmojiOnlyMessage(msg.text || "");
     bubble.className = "msg-bubble" + (msg.unsent ? " unsent" : "") + (isStickerMsg ? " is-sticker" : "") + (isPureEmojiMsg ? " emoji-only" : "");
     bubble.dataset.msgId = msg.clientMsgId || "";
     bubble.title = msg.unsent

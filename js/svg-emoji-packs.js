@@ -1,0 +1,422 @@
+// =========================================================================
+// NIRIBILI CHAT — SHARED MODULAR SVG EMOJI PACKS (Iconify CDN)
+// Single source of truth for Reaction Picker (Custom SVG), Sticker Drawer
+// (Emoji tab), and Chat Message Inline Fluent SVG Replacement.
+// =========================================================================
+
+export const ICONIFY_CDN_BASE = "https://api.iconify.design";
+
+export const SVG_EMOJI_PACKS = [
+  {
+    id: "fluent",
+    prefix: "fluent-emoji",
+    label: "Fluent",
+    cdnBase: `${ICONIFY_CDN_BASE}/fluent-emoji`,
+    categories: [
+      {
+        id: "love-hearts",
+        label: "Love & Hearts",
+        iconName: "red-heart",
+        keywords: "love romance",
+        items: [
+          { name: "red-heart", char: "❤️" },
+          { name: "pink-heart", char: "🩷" },
+          { name: "two-hearts", char: "💕" },
+          { name: "revolving-hearts", char: "💞" },
+          { name: "growing-heart", char: "💗" },
+          { name: "sparkling-heart", char: "💖" },
+          { name: "heart-on-fire", char: "❤️‍🔥" },
+          { name: "mending-heart", char: "❤️‍🩹" },
+          { name: "heart-with-arrow", char: "💘" },
+          { name: "heart-with-ribbon", char: "💝" },
+          { name: "heart-exclamation", char: "❣️" },
+          { name: "heart-suit", char: "♥️" },
+          { name: "anatomical-heart", char: "🫀" },
+          { name: "broken-heart", char: "💔" },
+          { name: "face-blowing-a-kiss", char: "😘" },
+          { name: "kissing-face-with-closed-eyes", char: "😚" },
+          { name: "people-hugging", char: "🫂" },
+          { name: "biting-lip", char: "🫦" }
+        ]
+      },
+      {
+        id: "smile-laugh",
+        label: "Smile & Laugh",
+        iconName: "face-with-tears-of-joy",
+        keywords: "smile laugh haha lol happy",
+        items: [
+          { name: "grinning-face", char: "😀" },
+          { name: "grinning-face-with-big-eyes", char: "😃" },
+          { name: "grinning-face-with-smiling-eyes", char: "😄" },
+          { name: "grinning-squinting-face", char: "😆" },
+          { name: "grinning-face-with-sweat", char: "😅" },
+          { name: "face-with-tears-of-joy", char: "😂" },
+          { name: "rolling-on-the-floor-laughing", char: "🤣" },
+          { name: "winking-face", char: "😉" },
+          { name: "winking-face-with-tongue", char: "😜" },
+          { name: "face-with-tongue", char: "😛" },
+          { name: "face-savoring-food", char: "😋" },
+          { name: "star-struck", char: "🤩" },
+          { name: "partying-face", char: "🥳" },
+          { name: "hugging-face", char: "🤗" },
+          { name: "cowboy-hat-face", char: "🤠" },
+          { name: "upside-down-face", char: "🙃" }
+        ]
+      },
+      {
+        id: "moods-expressions",
+        label: "Moods & Expressions",
+        iconName: "thinking-face",
+        keywords: "mood expression",
+        items: [
+          { name: "thinking-face", char: "🤔" },
+          { name: "face-with-raised-eyebrow", char: "🤨" },
+          { name: "face-with-monocle", char: "🧐" },
+          { name: "face-with-rolling-eyes", char: "🙄" },
+          { name: "unamused-face", char: "😒" },
+          { name: "expressionless-face", char: "😑" },
+          { name: "neutral-face", char: "😐" },
+          { name: "face-without-mouth", char: "😶" },
+          { name: "face-with-diagonal-mouth", char: "🫤" },
+          { name: "face-in-clouds", char: "😶‍🌫️" },
+          { name: "face-exhaling", char: "😮‍💨" },
+          { name: "face-with-peeking-eye", char: "🫣" },
+          { name: "face-with-hand-over-mouth", char: "🤭" },
+          { name: "face-with-open-eyes-and-hand-over-mouth", char: "🫢" },
+          { name: "drooling-face", char: "🤤" },
+          { name: "woozy-face", char: "🥴" },
+          { name: "grimacing-face", char: "😬" },
+          { name: "confused-face", char: "😕" },
+          { name: "astonished-face", char: "😲" },
+          { name: "face-with-open-mouth", char: "😮" },
+          { name: "hushed-face", char: "😯" }
+        ]
+      },
+      {
+        id: "sad-crying-sick",
+        label: "Sad, Crying & Sick",
+        iconName: "loudly-crying-face",
+        keywords: "sad crying sick",
+        items: [
+          { name: "pleading-face", char: "🥺" },
+          { name: "face-holding-back-tears", char: "🥹" },
+          { name: "crying-face", char: "😢" },
+          { name: "loudly-crying-face", char: "😭" },
+          { name: "droplet", char: "💧" },
+          { name: "sad-but-relieved-face", char: "😥" },
+          { name: "disappointed-face", char: "😞" },
+          { name: "pensive-face", char: "😔" },
+          { name: "worried-face", char: "😟" },
+          { name: "frowning-face", char: "☹️" },
+          { name: "frowning-face-with-open-mouth", char: "😦" },
+          { name: "anguished-face", char: "😧" },
+          { name: "confounded-face", char: "😖" },
+          { name: "tired-face", char: "😫" },
+          { name: "weary-face", char: "😩" },
+          { name: "anxious-face-with-sweat", char: "😰" },
+          { name: "fearful-face", char: "😨" },
+          { name: "face-screaming-in-fear", char: "😱" },
+          { name: "shaking-face", char: "🫨" },
+          { name: "knocked-out-face", char: "😵" },
+          { name: "face-vomiting", char: "🤮" },
+          { name: "face-with-head-bandage", char: "🤕" },
+          { name: "face-with-medical-mask", char: "😷" },
+          { name: "face-with-thermometer", char: "🤒" }
+        ]
+      },
+      {
+        id: "angry",
+        label: "Angry",
+        iconName: "angry-face",
+        keywords: "angry mad rage",
+        items: [
+          { name: "angry-face", char: "😠" },
+          { name: "face-with-steam-from-nose", char: "😤" },
+          { name: "angry-face-with-horns", char: "👿" },
+          { name: "anger-symbol", char: "💢" }
+        ]
+      },
+      {
+        id: "cool-aura-vibes",
+        label: "Cool, Aura & Vibes",
+        iconName: "fire",
+        keywords: "cool aura vibe",
+        items: [
+          { name: "skull", char: "💀" },
+          { name: "skull-and-crossbones", char: "☠️" },
+          { name: "moai", char: "🗿" },
+          { name: "fire", char: "🔥" },
+          { name: "high-voltage", char: "⚡" },
+          { name: "sparkles", char: "✨" },
+          { name: "hundred-points", char: "💯" },
+          { name: "collision", char: "💥" },
+          { name: "comet", char: "☄️" },
+          { name: "new-moon-face", char: "🌚" },
+          { name: "full-moon-face", char: "🌝" },
+          { name: "drop-of-blood", char: "🩸" },
+          { name: "hot-face", char: "🥵" },
+          { name: "cold-face", char: "🥶" },
+          { name: "hot-pepper", char: "🌶️" },
+          { name: "exploding-head", char: "🤯" },
+          { name: "eyes", char: "👀" },
+          { name: "ghost", char: "👻" },
+          { name: "alien", char: "👽" },
+          { name: "alien-monster", char: "👾" },
+          { name: "clown-face", char: "🤡" },
+          { name: "disguised-face", char: "🥸" },
+          { name: "nerd-face", char: "🤓" },
+          { name: "jack-o-lantern", char: "🎃" }
+        ]
+      },
+      {
+        id: "hands-gestures",
+        label: "Hands & Gestures",
+        iconName: "heart-hands-medium-light",
+        keywords: "hands gesture",
+        items: [
+          { name: "heart-hands-medium-light", char: "🫶🏼" },
+          { name: "raising-hands-medium-light", char: "🙌🏼" },
+          { name: "saluting-face", char: "🫡" }
+        ]
+      },
+      {
+        id: "flowers-nature",
+        label: "Flowers & Nature",
+        iconName: "rose",
+        keywords: "flower nature",
+        items: [
+          { name: "rose", char: "🌹" },
+          { name: "wilted-flower", char: "🥀" },
+          { name: "hibiscus", char: "🌺" },
+          { name: "cherry-blossom", char: "🌸" },
+          { name: "bouquet", char: "💐" },
+          { name: "tulip", char: "🌷" },
+          { name: "sunflower", char: "🌻" }
+        ]
+      },
+      {
+        id: "cats-cute-animals",
+        label: "Cats & Cute Animals",
+        iconName: "grinning-cat",
+        keywords: "cute animal pet",
+        items: [
+          { name: "grinning-cat", char: "😺" },
+          { name: "grinning-cat-with-smiling-eyes", char: "😸" },
+          { name: "cat-with-tears-of-joy", char: "😹" },
+          { name: "kissing-cat", char: "😽" },
+          { name: "pouting-cat", char: "😾" },
+          { name: "rabbit-face", char: "🐰" },
+          { name: "panda", char: "🐼" },
+          { name: "frog", char: "🐸" }
+        ]
+      }
+    ]
+  }
+];
+
+function formatIconLabel(name) {
+  return String(name || "")
+    .split("-")
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function stripFe0f(str) {
+  return String(str || "").replace(/\uFE0F/g, "");
+}
+
+// Build regex fragment for an emoji char allowing optional U+FE0F variation selectors
+// after any non-ZWJ codepoint (so both ❤️‍🔥 and ❤‍🔥 or 😶‍🌫️ and 😶‍🌫 match cleanly).
+function buildOptionalFe0fPattern(char) {
+  const norm = stripFe0f(char);
+  const parts = [];
+  for (const cp of Array.from(norm)) {
+    if (cp === "\u200D") {
+      parts.push("\u200D");
+    } else {
+      parts.push(`${escapeRegExp(cp)}\uFE0F?`);
+    }
+  }
+  return parts.join("");
+}
+
+// Precomputed O(1) indexes across all registered SVG_EMOJI_PACKS
+const _packById = new Map();
+const _packByPrefix = new Map();
+const _itemByKey = new Map();
+const _itemByNormChar = new Map();
+const _allItems = [];
+
+for (const pack of SVG_EMOJI_PACKS) {
+  _packById.set(pack.id, pack);
+  _packByPrefix.set(pack.prefix, pack);
+  for (const cat of pack.categories) {
+    for (const raw of cat.items) {
+      const key = `${pack.prefix}:${raw.name}`;
+      const label = formatIconLabel(raw.name);
+      const url = `${pack.cdnBase}/${raw.name}.svg`;
+      const normChar = stripFe0f(raw.char);
+      const entry = {
+        key,
+        packId: pack.id,
+        prefix: pack.prefix,
+        packLabel: pack.label,
+        categoryId: cat.id,
+        categoryLabel: cat.label,
+        name: raw.name,
+        char: raw.char,
+        normChar,
+        label,
+        url,
+        searchBlob: `${raw.name.replace(/-/g, " ")} ${raw.name} ${label.toLowerCase()} ${cat.label.toLowerCase()} ${cat.keywords || ""} ${raw.char}`
+      };
+      _itemByKey.set(key, entry);
+      if (!_itemByNormChar.has(normChar)) {
+        _itemByNormChar.set(normChar, entry);
+      }
+      _allItems.push(entry);
+    }
+  }
+}
+
+// CRITICAL: Sort all Unicode patterns by descending string length so compound ZWJ / skin-tone
+// emojis (❤️‍🔥, ❤️‍🩹, 😶‍🌫️, 😮‍💨, 🫶🏼, 🙌🏼) ALWAYS match before shorter emojis (❤️, 😶, 😮).
+// Trailing negative lookahead prevents stealing the prefix of an unmatched ZWJ / skin-tone emoji (e.g. 😵‍💫).
+const _sortedCharEntries = Array.from(_itemByNormChar.values()).sort((a, b) => {
+  if (b.normChar.length !== a.normChar.length) return b.normChar.length - a.normChar.length;
+  return b.char.length - a.char.length;
+});
+
+const _unicodeMatchRegex = _sortedCharEntries.length > 0
+  ? new RegExp(
+      `(?:${_sortedCharEntries.map((e) => buildOptionalFe0fPattern(e.char)).join("|")})(?!\\u200D|[\\u{1F3FB}-\\u{1F3FF}])`,
+      "gu"
+    )
+  : null;
+
+export function getSvgEmojiPack(packId = "fluent") {
+  return _packById.get(packId) || SVG_EMOJI_PACKS[0] || null;
+}
+
+export function getSvgEmojiIconUrl(prefixOrKey, maybeName) {
+  if (maybeName) {
+    const pack = _packByPrefix.get(prefixOrKey) || _packById.get(prefixOrKey);
+    const base = pack ? pack.cdnBase : `${ICONIFY_CDN_BASE}/${prefixOrKey}`;
+    return `${base}/${maybeName}.svg`;
+  }
+  const item = _itemByKey.get(String(prefixOrKey || "").trim());
+  return item ? item.url : "";
+}
+
+export function isSvgEmojiPackKey(key) {
+  return typeof key === "string" && _itemByKey.has(key.trim());
+}
+
+export function getSvgEmojiItemByKey(key) {
+  if (typeof key !== "string") return null;
+  return _itemByKey.get(key.trim()) || null;
+}
+
+export function getSvgEmojiItemByChar(char) {
+  if (typeof char !== "string" || !char) return null;
+  return _itemByNormChar.get(stripFe0f(char)) || null;
+}
+
+export function getAllSvgEmojiItems(packId) {
+  if (!packId) return _allItems;
+  return _allItems.filter((item) => item.packId === packId);
+}
+
+export function searchSvgEmojiPackItems(query, packId) {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return [];
+  const terms = q.split(/\s+/).filter(Boolean);
+  const pool = packId ? getAllSvgEmojiItems(packId) : _allItems;
+  const results = [];
+  for (const item of pool) {
+    let ok = true;
+    for (const term of terms) {
+      if (!item.searchBlob.includes(term)) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) results.push(item);
+  }
+  return results;
+}
+
+export function getSvgEmojiFallbackUrl(item) {
+  if (!item || !item.prefix || !item.name) return "";
+  return `https://api.unisvg.com/${item.prefix}/${item.name}.svg`;
+}
+
+/**
+ * Creates a lazy-loaded CDN <img> element for a matched SVG emoji item.
+ * Retries once via Iconify's official mirror on transient errors, then falls back cleanly to its Unicode char.
+ */
+export function createSvgEmojiImgElement(item, opts = {}) {
+  const img = document.createElement("img");
+  img.className = opts.className || "nb-fluent-emoji";
+  img.src = item.url;
+  const altUrl = getSvgEmojiFallbackUrl(item);
+  if (altUrl) img.setAttribute("data-alt-src", altUrl);
+  img.alt = item.char;
+  img.setAttribute("aria-label", item.label);
+  img.loading = opts.eager ? "eager" : "lazy";
+  img.decoding = "async";
+  img.draggable = false;
+  img.addEventListener("error", () => {
+    const fallbackSrc = img.getAttribute("data-alt-src");
+    if (fallbackSrc && !img.dataset.triedAlt) {
+      img.dataset.triedAlt = "1";
+      img.src = fallbackSrc;
+      return;
+    }
+    if (img.parentNode) {
+      img.replaceWith(document.createTextNode(item.char));
+    }
+  });
+  return img;
+}
+
+/**
+ * Splits a plain-text string into runs of unmatched plain text and matched SVG_EMOJI_PACKS items.
+ * Safe: operates ONLY on plain text, never on HTML markup or URLs.
+ */
+export function tokenizeTextWithSvgEmojiPacks(text) {
+  if (!text || !_unicodeMatchRegex) {
+    return text ? [{ type: "text", value: text }] : [];
+  }
+  _unicodeMatchRegex.lastIndex = 0;
+  const tokens = [];
+  let lastIndex = 0;
+  let match;
+  while ((match = _unicodeMatchRegex.exec(text)) !== null) {
+    const matchedStr = match[0];
+    const item = _itemByNormChar.get(stripFe0f(matchedStr));
+    if (!item) continue;
+    if (match.index > lastIndex) {
+      tokens.push({ type: "text", value: text.slice(lastIndex, match.index) });
+    }
+    tokens.push({ type: "svg-emoji", item, matched: matchedStr });
+    lastIndex = match.index + matchedStr.length;
+  }
+  if (lastIndex < text.length) {
+    tokens.push({ type: "text", value: text.slice(lastIndex) });
+  }
+  return tokens;
+}
+
+/**
+ * Checks whether a single grapheme segment corresponds to a registered SVG emoji pack item.
+ */
+export function isRegisteredSvgEmojiChar(seg) {
+  if (!seg) return false;
+  return _itemByNormChar.has(stripFe0f(seg));
+}
