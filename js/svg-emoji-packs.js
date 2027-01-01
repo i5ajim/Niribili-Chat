@@ -11,39 +11,14 @@ export const SVG_EMOJI_PACKS = [
     id: "fluent",
     prefix: "fluent-emoji",
     label: "Fluent",
+    iconName: "face-with-tears-of-joy",
     cdnBase: `${ICONIFY_CDN_BASE}/fluent-emoji`,
     categories: [
-      {
-        id: "love-hearts",
-        label: "Love & Hearts",
-        iconName: "red-heart",
-        keywords: "love romance",
-        items: [
-          { name: "red-heart", char: "❤️" },
-          { name: "pink-heart", char: "🩷" },
-          { name: "two-hearts", char: "💕" },
-          { name: "revolving-hearts", char: "💞" },
-          { name: "growing-heart", char: "💗" },
-          { name: "sparkling-heart", char: "💖" },
-          { name: "heart-on-fire", char: "❤️‍🔥" },
-          { name: "mending-heart", char: "❤️‍🩹" },
-          { name: "heart-with-arrow", char: "💘" },
-          { name: "heart-with-ribbon", char: "💝" },
-          { name: "heart-exclamation", char: "❣️" },
-          { name: "heart-suit", char: "♥️" },
-          { name: "anatomical-heart", char: "🫀" },
-          { name: "broken-heart", char: "💔" },
-          { name: "face-blowing-a-kiss", char: "😘" },
-          { name: "kissing-face-with-closed-eyes", char: "😚" },
-          { name: "people-hugging", char: "🫂" },
-          { name: "biting-lip", char: "🫦" }
-        ]
-      },
       {
         id: "smile-laugh",
         label: "Smile & Laugh",
         iconName: "face-with-tears-of-joy",
-        keywords: "smile laugh haha lol happy",
+        keywords: "smile laugh haha lol happy face",
         items: [
           { name: "grinning-face", char: "😀" },
           { name: "grinning-face-with-big-eyes", char: "😃" },
@@ -59,15 +34,18 @@ export const SVG_EMOJI_PACKS = [
           { name: "star-struck", char: "🤩" },
           { name: "partying-face", char: "🥳" },
           { name: "hugging-face", char: "🤗" },
+          { name: "face-blowing-a-kiss", char: "😘" },
+          { name: "kissing-face-with-closed-eyes", char: "😚" },
           { name: "cowboy-hat-face", char: "🤠" },
-          { name: "upside-down-face", char: "🙃" }
+          { name: "upside-down-face", char: "🙃" },
+          { name: "saluting-face", char: "🫡" }
         ]
       },
       {
         id: "moods-expressions",
         label: "Moods & Expressions",
         iconName: "thinking-face",
-        keywords: "mood expression",
+        keywords: "mood expression face",
         items: [
           { name: "thinking-face", char: "🤔" },
           { name: "face-with-raised-eyebrow", char: "🤨" },
@@ -89,20 +67,25 @@ export const SVG_EMOJI_PACKS = [
           { name: "confused-face", char: "😕" },
           { name: "astonished-face", char: "😲" },
           { name: "face-with-open-mouth", char: "😮" },
-          { name: "hushed-face", char: "😯" }
+          { name: "hushed-face", char: "😯" },
+          { name: "hot-face", char: "🥵" },
+          { name: "cold-face", char: "🥶" },
+          { name: "exploding-head", char: "🤯" },
+          { name: "clown-face", char: "🤡" },
+          { name: "disguised-face", char: "🥸" },
+          { name: "nerd-face", char: "🤓" }
         ]
       },
       {
         id: "sad-crying-sick",
         label: "Sad, Crying & Sick",
         iconName: "loudly-crying-face",
-        keywords: "sad crying sick",
+        keywords: "sad crying sick face",
         items: [
           { name: "pleading-face", char: "🥺" },
           { name: "face-holding-back-tears", char: "🥹" },
           { name: "crying-face", char: "😢" },
           { name: "loudly-crying-face", char: "😭" },
-          { name: "droplet", char: "💧" },
           { name: "sad-but-relieved-face", char: "😥" },
           { name: "disappointed-face", char: "😞" },
           { name: "pensive-face", char: "😔" },
@@ -128,12 +111,46 @@ export const SVG_EMOJI_PACKS = [
         id: "angry",
         label: "Angry",
         iconName: "angry-face",
-        keywords: "angry mad rage",
+        keywords: "angry mad rage face",
         items: [
           { name: "angry-face", char: "😠" },
           { name: "face-with-steam-from-nose", char: "😤" },
           { name: "angry-face-with-horns", char: "👿" },
           { name: "anger-symbol", char: "💢" }
+        ]
+      },
+      {
+        id: "love-hearts",
+        label: "Love & Hearts",
+        iconName: "red-heart",
+        keywords: "love romance heart",
+        items: [
+          { name: "red-heart", char: "❤️" },
+          { name: "pink-heart", char: "🩷" },
+          { name: "two-hearts", char: "💕" },
+          { name: "revolving-hearts", char: "💞" },
+          { name: "growing-heart", char: "💗" },
+          { name: "sparkling-heart", char: "💖" },
+          { name: "heart-on-fire", char: "❤️‍🔥" },
+          { name: "mending-heart", char: "❤️‍🩹" },
+          { name: "heart-with-arrow", char: "💘" },
+          { name: "heart-with-ribbon", char: "💝" },
+          { name: "heart-exclamation", char: "❣️" },
+          { name: "heart-suit", char: "♥️" },
+          { name: "anatomical-heart", char: "🫀" },
+          { name: "broken-heart", char: "💔" },
+          { name: "people-hugging", char: "🫂" },
+          { name: "biting-lip", char: "🫦" }
+        ]
+      },
+      {
+        id: "hands-gestures",
+        label: "Hands & Gestures",
+        iconName: "heart-hands-medium-light",
+        keywords: "hands gesture",
+        items: [
+          { name: "heart-hands-medium-light", char: "🫶🏼" },
+          { name: "raising-hands-medium-light", char: "🙌🏼" }
         ]
       },
       {
@@ -151,32 +168,16 @@ export const SVG_EMOJI_PACKS = [
           { name: "hundred-points", char: "💯" },
           { name: "collision", char: "💥" },
           { name: "comet", char: "☄️" },
+          { name: "droplet", char: "💧" },
+          { name: "drop-of-blood", char: "🩸" },
+          { name: "hot-pepper", char: "🌶️" },
+          { name: "eyes", char: "👀" },
           { name: "new-moon-face", char: "🌚" },
           { name: "full-moon-face", char: "🌝" },
-          { name: "drop-of-blood", char: "🩸" },
-          { name: "hot-face", char: "🥵" },
-          { name: "cold-face", char: "🥶" },
-          { name: "hot-pepper", char: "🌶️" },
-          { name: "exploding-head", char: "🤯" },
-          { name: "eyes", char: "👀" },
           { name: "ghost", char: "👻" },
           { name: "alien", char: "👽" },
           { name: "alien-monster", char: "👾" },
-          { name: "clown-face", char: "🤡" },
-          { name: "disguised-face", char: "🥸" },
-          { name: "nerd-face", char: "🤓" },
           { name: "jack-o-lantern", char: "🎃" }
-        ]
-      },
-      {
-        id: "hands-gestures",
-        label: "Hands & Gestures",
-        iconName: "heart-hands-medium-light",
-        keywords: "hands gesture",
-        items: [
-          { name: "heart-hands-medium-light", char: "🫶🏼" },
-          { name: "raising-hands-medium-light", char: "🙌🏼" },
-          { name: "saluting-face", char: "🫡" }
         ]
       },
       {

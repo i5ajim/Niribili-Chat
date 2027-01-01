@@ -2618,13 +2618,15 @@
       to { opacity: 1; transform: translateY(0); }
     }
     .reaction-sheet-handle {
-      width: 36px;
+      width: 40px;
       height: 4px;
       border-radius: 999px;
       background: var(--border-strong);
-      margin: 0 auto 8px;
+      margin: 0 auto 9px;
       flex-shrink: 0;
-      opacity: 0.8;
+      opacity: 0.82;
+      cursor: grab;
+      touch-action: none;
     }
 
     /* Compact Top Control Bar: Search + 3-Tab Segmented Pill + Close */
@@ -2647,8 +2649,12 @@
       flex-shrink: 0;
       color: var(--text-secondary);
       background: var(--bg-input);
-      border: 1px solid transparent;
-      transition: background 130ms ease, color 130ms ease, border-color 130ms ease, transform 120ms ease;
+      border: 1px solid var(--border);
+      transition: background 130ms ease, color 130ms ease, border-color 130ms ease, transform 110ms ease;
+    }
+    .reaction-sheet-close {
+      background: color-mix(in srgb, var(--bg-input) 88%, var(--text-primary) 12%);
+      color: var(--text-primary);
     }
     .reaction-search-toggle:hover,
     .reaction-search-toggle:active,
@@ -2656,6 +2662,7 @@
     .reaction-sheet-close:active {
       background: var(--bg-surface-hover);
       color: var(--text-primary);
+      transform: scale(0.92);
     }
     .reaction-search-toggle.is-active {
       background: var(--accent-soft);
@@ -3227,7 +3234,81 @@
       border: 1px solid rgba(245, 158, 11, 0.35);
     }
 
+    /* SVG Pack Switcher Bar (Fluent | Signature | Love | future packs) */
+    .reaction-svg-pack-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding: 2px 1px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      flex-shrink: 0;
+    }
+    .reaction-svg-pack-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .reaction-svg-pack-bar.hidden {
+      display: none !important;
+    }
+    .reaction-svg-pack-pill {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      height: 29px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 130ms ease, color 130ms ease, border-color 130ms ease, transform 100ms ease;
+    }
+    .reaction-svg-pack-pill:active {
+      transform: scale(0.94);
+    }
+    .reaction-svg-pack-pill.active {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      color: var(--accent);
+    }
+    .reaction-svg-pack-pill-ico {
+      width: 15px;
+      height: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+    .reaction-svg-pack-pill-ico img,
+    .reaction-svg-pack-pill-ico svg {
+      width: 15px;
+      height: 15px;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+      -webkit-touch-callout: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+    }
+
     /* Clean Icon-Only Custom SVG Grid (matches Emojis tab cleanliness) */
+    .react-sec-block,
+    .react-svg-subcat {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 200px;
+      contain: layout style;
+    }
     .reaction-svg-icon-grid {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -3249,8 +3330,12 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      contain: layout style paint;
       -webkit-tap-highlight-color: transparent;
-      transition: transform 110ms ease, background 110ms ease, box-shadow 110ms ease;
+      -webkit-touch-callout: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 100ms ease, background 100ms ease, box-shadow 100ms ease;
     }
     .react-svg-icon-btn .react-svg-glyph {
       width: 30px;
@@ -3258,6 +3343,20 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      pointer-events: none;
+    }
+    .react-svg-icon-btn .react-svg-glyph svg,
+    .react-svg-icon-btn .react-pack-img,
+    .react-emoji-glyph img,
+    .react-svg-glyph img,
+    .nb-fluent-emoji,
+    .reaction-chip img,
+    .floating-react-btn img {
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+      -webkit-touch-callout: none;
     }
     .react-svg-icon-btn .react-svg-glyph svg,
     .react-svg-icon-btn .react-pack-img {
@@ -3265,13 +3364,19 @@
       height: 30px;
       object-fit: contain;
       display: block;
+    }
+    .react-emoji-btn,
+    .react-slot-btn,
+    .floating-react-btn,
+    .reaction-chip {
+      -webkit-touch-callout: none;
       user-select: none;
-      -webkit-user-drag: none;
+      -webkit-user-select: none;
     }
     .react-svg-icon-btn:hover,
     .react-svg-icon-btn:active {
       background: var(--bg-surface-hover);
-      transform: scale(1.12);
+      transform: scale(1.1);
     }
     .react-svg-icon-btn.is-active {
       background: var(--accent-soft);
@@ -3573,6 +3678,14 @@
       padding: 6px 8px 6px;
     }
 
+    .composer-input-wrap {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      display: flex;
+      align-items: stretch;
+    }
+
     .composer-input {
       flex: 1;
       min-width: 0;
@@ -3596,6 +3709,51 @@
     }
     .composer-input:focus {
       border-color: var(--accent);
+    }
+    .composer-fluent-mirror {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      padding: 10px 14px;
+      border: 1px solid transparent;
+      border-radius: 20px;
+      font-family: inherit;
+      font-size: 14.5px;
+      line-height: 1.4;
+      letter-spacing: normal;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      overflow: hidden;
+      box-sizing: border-box;
+      contain: layout style;
+    }
+    .composer-input-wrap.has-fluent-emoji .composer-fluent-mirror {
+      display: block;
+    }
+    .composer-input-wrap.has-fluent-emoji .composer-input {
+      color: transparent !important;
+      -webkit-text-fill-color: transparent;
+      caret-color: var(--text-primary);
+    }
+    .composer-input-wrap.has-fluent-emoji .composer-input::placeholder {
+      color: var(--text-muted);
+      -webkit-text-fill-color: var(--text-muted);
+    }
+    .nb-composer-fluent-emoji {
+      display: inline-block;
+      width: 1.24em;
+      height: 1.24em;
+      vertical-align: -0.22em;
+      object-fit: contain;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+      -webkit-touch-callout: none;
     }
 
     #reply-banner {

@@ -7226,10 +7226,10 @@ els.composerInput.addEventListener("keydown", (e) => {
     window.visualViewport.addEventListener("resize", syncViewport, { passive: true });
     window.visualViewport.addEventListener("scroll", scheduleSyncViewport, { passive: true });
   }
-  window.addEventListener("resize", scheduleSyncViewport, { passive: true });
+  window.addEventListener("resize", syncViewport, { passive: true });
   window.addEventListener("orientationchange", () => {
     baseHeight = window.innerHeight;
-    setTimeout(scheduleSyncViewport, 120);
+    setTimeout(syncViewport, 120);
   });
 })();
 

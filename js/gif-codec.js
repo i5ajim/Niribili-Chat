@@ -374,7 +374,7 @@ export async function decodeAnimatedWebpFrames(bytes) {
       let height = 0;
 
       for (let i = 0; i < count; i++) {
-        const result = await decoder.decode({ frameIndex: i });
+        const result = await decoder.decode({ frameIndex: i, completeFramesOnly: true });
         const vf = result.image;
         width = vf.displayWidth || vf.codedWidth || 256;
         height = vf.displayHeight || vf.codedHeight || 256;
@@ -382,6 +382,7 @@ export async function decodeAnimatedWebpFrames(bytes) {
         c.width = width;
         c.height = height;
         const ctx = c.getContext("2d");
+        ctx.clearRect(0, 0, width, height);
         ctx.drawImage(vf, 0, 0, width, height);
         const delayMs = Math.max(20, Math.round((vf.duration || 80000) / 1000));
         vf.close();
@@ -793,7 +794,10 @@ export function encodeFramesToGifBytes(frames, width, height, options = {}) {
     let frameIndices = indexedFrames[i];
     let frameHasTrans = hasTransparent;
 
-    if (i > 0 && canDelta[i] === 1) {
+    // CRITICAL: In GIF89a, disposal=2 only clears the frame's own [left, top, fw, fh] sub-rect.
+    // Only use a cropped delta sub-rect when disposal=1 (nextUsesDelta); otherwise emit the full
+    // canvas so disposal=2 cleanly wipes the entire frame with zero ghosting/trailing layers!
+    if (i > 0 && canDelta[i] === 1 && nextUsesDelta) {
       const prev = indexedFrames[i - 1];
       const curr = indexedFrames[i];
       let minX = width;

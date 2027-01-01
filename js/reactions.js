@@ -636,6 +636,7 @@ export function initNiribiliReactions(deps) {
 
   // Picker state
   let activeTab = "emojis"; // "emojis" | "svgs" | "stickers"
+  let activeSvgPackId = (SVG_EMOJI_PACKS[0] && SVG_EMOJI_PACKS[0].id) || "fluent";
   let activeDockCat = "recent";
   let searchMode = false;
   let searchQuery = "";
@@ -658,7 +659,7 @@ export function initNiribiliReactions(deps) {
   const customizeTray = document.getElementById("reaction-customize-tray");
   const customizeSlotsEl = document.getElementById("reaction-customize-slots");
   const btnCancelCustomize = document.getElementById("btn-cancel-customize-react");
-  const svgBanner = document.getElementById("reaction-svg-premium-banner");
+  const svgPackBarEl = document.getElementById("reaction-svg-pack-bar");
   const pickerScrollEl = document.getElementById("reaction-picker-scroll");
   const catDockEl = document.getElementById("reaction-cat-dock");
 
@@ -1043,13 +1044,19 @@ export function initNiribiliReactions(deps) {
     if (customizing) {
       updateSlotBadgesInDom();
     } else {
-      els.reactionPickerGrid.querySelectorAll("[data-react-key]").forEach((btn) => {
-        const key = btn.getAttribute("data-react-key");
-        const isSvgCard = btn.classList.contains("reaction-grid-item");
-        btn.classList.toggle(isSvgCard ? "active-slot" : "is-active", Boolean(myCurrentKey) && key === myCurrentKey);
+      // O(active) cleanup instead of scanning 1,500+ emoji DOM nodes
+      els.reactionPickerGrid.querySelectorAll(".is-active, .active-slot").forEach((btn) => {
+        btn.classList.remove("is-active", "active-slot");
         const badge = btn.querySelector(".reaction-slot-badge");
         if (badge) badge.remove();
       });
+      els.reactionPickerGrid.querySelectorAll(".reaction-slot-badge").forEach((b) => b.remove());
+      if (myCurrentKey) {
+        const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(myCurrentKey) : myCurrentKey.replace(/"/g, '\\"');
+        els.reactionPickerGrid.querySelectorAll(`[data-react-key="${escaped}"]`).forEach((btn) => {
+          btn.classList.add(btn.classList.contains("reaction-grid-item") ? "active-slot" : "is-active");
+        });
+      }
     }
   }
 
@@ -1110,46 +1117,80 @@ export function initNiribiliReactions(deps) {
       ? draftQuickReactions
       : getActiveQuickReactions().map((i) => i.key);
 
-    customizeSlotsEl.innerHTML = "";
-    slots.forEach((key, idx) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
+    // Build 6 slot buttons once, then patch in-place so existing <img> nodes aren't torn down on every tap
+    if (customizeSlotsEl.childElementCount !== 6) {
+      customizeSlotsEl.innerHTML = "";
+      for (let idx = 0; idx < 6; idx++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "react-slot-btn";
+        btn.dataset.slotIdx = String(idx);
+        btn.innerHTML = `<span class="react-slot-vis"></span><span class="react-slot-num">${idx + 1}</span>`;
+        btn.addEventListener("click", () => {
+          selectedSlotIndex = idx;
+          renderCustomizeSlots(false);
+        });
+        customizeSlotsEl.appendChild(btn);
+      }
+    }
+
+    const updatedIdx = (selectedSlotIndex + 5) % 6;
+    const children = customizeSlotsEl.children;
+    for (let idx = 0; idx < 6; idx++) {
+      const btn = children[idx];
+      const key = slots[idx];
       const isTarget = idx === selectedSlotIndex;
-      btn.className = "react-slot-btn" + (isTarget ? " is-target" : "") + (animateSlot && idx === (selectedSlotIndex + 5) % 6 ? " just-updated" : "");
-      btn.setAttribute("aria-label", `Slot ${idx + 1}: ${getReactionLabel(key)}`);
-      btn.innerHTML = `${renderReactionVisual(key, { eager: true })}<span class="react-slot-num">${idx + 1}</span>`;
-      btn.addEventListener("click", () => {
-        selectedSlotIndex = idx;
-        renderCustomizeSlots(false);
-      });
-      customizeSlotsEl.appendChild(btn);
-    });
+      btn.classList.toggle("is-target", isTarget);
+      if (animateSlot && idx === updatedIdx) {
+        btn.classList.remove("just-updated");
+        void btn.offsetWidth;
+        btn.classList.add("just-updated");
+      } else {
+        btn.classList.remove("just-updated");
+      }
+      if (btn.dataset.slotKey !== key) {
+        btn.dataset.slotKey = key;
+        btn.setAttribute("aria-label", `Slot ${idx + 1}: ${getReactionLabel(key)}`);
+        const vis = btn.querySelector(".react-slot-vis");
+        if (vis) vis.innerHTML = renderReactionVisual(key, { eager: true });
+      }
+    }
   }
 
-  // Fast in-place badge update during Customize mode (avoids re-rendering 1,500+ emoji nodes!)
+  // Ultra-fast O(6) in-place badge update during Customize mode (never scans all 1,500+ emoji nodes!)
   function updateSlotBadgesInDom() {
     if (!els.reactionPickerGrid) return;
     const activeSlots = Array.isArray(draftQuickReactions)
       ? draftQuickReactions
       : getActiveQuickReactions().map((i) => i.key);
 
-    els.reactionPickerGrid.querySelectorAll("[data-react-key]").forEach((btn) => {
+    // Clear only previously highlighted elements
+    els.reactionPickerGrid.querySelectorAll(".is-active, .active-slot").forEach((btn) => {
       const key = btn.getAttribute("data-react-key");
-      const slotIdx = activeSlots.indexOf(key);
-      const isSvgCard = btn.classList.contains("reaction-grid-item");
-      btn.classList.toggle(isSvgCard ? "active-slot" : "is-active", slotIdx !== -1);
-      let badge = btn.querySelector(".reaction-slot-badge");
-      if (slotIdx !== -1) {
+      if (activeSlots.indexOf(key) === -1) {
+        btn.classList.remove("is-active", "active-slot");
+        const badge = btn.querySelector(".reaction-slot-badge");
+        if (badge) badge.remove();
+      }
+    });
+
+    // Apply badges strictly to the 6 active slot keys
+    for (let idx = 0; idx < activeSlots.length; idx++) {
+      const key = activeSlots[idx];
+      if (!key) continue;
+      const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(key) : key.replace(/"/g, '\\"');
+      els.reactionPickerGrid.querySelectorAll(`[data-react-key="${escaped}"]`).forEach((btn) => {
+        const isSvgCard = btn.classList.contains("reaction-grid-item");
+        btn.classList.add(isSvgCard ? "active-slot" : "is-active");
+        let badge = btn.querySelector(".reaction-slot-badge");
         if (!badge) {
           badge = document.createElement("span");
           badge.className = "reaction-slot-badge";
           btn.appendChild(badge);
         }
-        badge.textContent = String(slotIdx + 1);
-      } else if (badge) {
-        badge.remove();
-      }
-    });
+        badge.textContent = String(idx + 1);
+      });
+    }
   }
 
   function buildEmojiButtonHtml(emoji, myCurrentKey, activeSlots, customizing, eager = false) {
@@ -1332,6 +1373,68 @@ export function initNiribiliReactions(deps) {
     });
   }
 
+  function getSvgPackDefs() {
+    const defs = [];
+    for (const pack of SVG_EMOJI_PACKS) {
+      const icoName = pack.iconName || (pack.categories[0] && pack.categories[0].iconName) || "face-with-tears-of-joy";
+      const icoUrl = `${pack.cdnBase}/${icoName}.svg`;
+      defs.push({
+        id: pack.id,
+        kind: "external",
+        label: pack.label,
+        fullLabel: `${pack.label} Pack`,
+        iconHtml: `<img src="${escapeAttr(icoUrl)}" alt="" width="15" height="15" loading="lazy" decoding="async" draggable="false">`,
+        pack
+      });
+    }
+    const sigFirst = CUSTOM_SVG_REACTIONS.find((r) => r.group !== "love");
+    const loveFirst = CUSTOM_SVG_REACTIONS.find((r) => r.group === "love");
+    defs.push({
+      id: "signature",
+      kind: "signature",
+      label: "Signature",
+      fullLabel: "Signature Collection",
+      iconHtml: sigFirst ? sigFirst.svg : ""
+    });
+    defs.push({
+      id: "love",
+      kind: "love",
+      label: "Love",
+      fullLabel: "Love Collection",
+      iconHtml: loveFirst ? loveFirst.svg : ""
+    });
+    return defs;
+  }
+
+  function renderSvgPackBar() {
+    if (!svgPackBarEl) return;
+    const showBar = activeTab === "svgs" && !searchQuery.trim();
+    svgPackBarEl.classList.toggle("hidden", !showBar);
+    if (!showBar) return;
+    const defs = getSvgPackDefs();
+    if (!defs.some((d) => d.id === activeSvgPackId)) {
+      activeSvgPackId = defs[0] ? defs[0].id : "fluent";
+    }
+    if (!svgPackBarEl.dataset.built) {
+      svgPackBarEl.dataset.built = "1";
+      svgPackBarEl.innerHTML = defs.map((d) => `
+        <button type="button" class="reaction-svg-pack-pill${d.id === activeSvgPackId ? " active" : ""}" data-svg-pack-tab="${escapeAttr(d.id)}" role="tab" aria-selected="${d.id === activeSvgPackId ? "true" : "false"}">
+          <span class="reaction-svg-pack-pill-ico" aria-hidden="true">${d.iconHtml}</span>
+          <span>${escapeAttr(d.label)}</span>
+        </button>
+      `).join("");
+    } else {
+      svgPackBarEl.querySelectorAll(".reaction-svg-pack-pill").forEach((btn) => {
+        const isAct = btn.dataset.svgPackTab === activeSvgPackId;
+        btn.classList.toggle("active", isAct);
+        btn.setAttribute("aria-selected", String(isAct));
+        if (isAct && typeof btn.scrollIntoView === "function") {
+          try { btn.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch {}
+        }
+      });
+    }
+  }
+
   function renderCustomSvgsTabBody(myCurrentKey, activeSlots, customizing) {
     teardownObserver();
     const container = els.reactionPickerGrid;
@@ -1366,7 +1469,7 @@ export function initNiribiliReactions(deps) {
       return `
         <button type="button" class="react-svg-icon-btn${isSelected ? " is-active" : ""}" data-react-key="${escapeAttr(item.key)}" title="${escapeAttr(item.label)}" aria-label="${escapeAttr(item.label)}">
           <span class="react-svg-glyph react-fluent-glyph" aria-hidden="true">
-            <img class="react-pack-img" src="${escapeAttr(item.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(item.char)}" aria-label="${escapeAttr(item.label)}" loading="${loadingAttr}" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)">
+            <img class="react-pack-img" src="${escapeAttr(item.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(item.char)}" width="30" height="30" loading="${loadingAttr}" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)">
           </span>
           ${customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : ""}
         </button>`;
@@ -1406,76 +1509,87 @@ export function initNiribiliReactions(deps) {
     }
 
     const customizeCornerBtn = !customizing ? buildCustomizeCornerBtnHtml() : "";
+    const defs = getSvgPackDefs();
+    const activeDef = defs.find((d) => d.id === activeSvgPackId) || defs[0];
+
+    if (activeDef && activeDef.kind === "love") {
+      container.innerHTML = `
+        <div class="react-svg-section">
+          <div class="react-svg-section-head">
+            <div class="react-svg-head-left">
+              <span class="react-svg-section-title">Love Collection</span>
+              <span class="react-svg-tier-pill is-premium">${unlocked ? "✦ Unlocked" : "PRO"}</span>
+            </div>
+            ${customizeCornerBtn}
+          </div>
+          <div class="reaction-svg-icon-grid">
+            ${loveItems.map(buildHandcraftedIconHtml).join("")}
+          </div>
+        </div>`;
+      return;
+    }
+
+    if (activeDef && activeDef.kind === "signature") {
+      container.innerHTML = `
+        <div class="react-svg-section">
+          <div class="react-svg-section-head">
+            <div class="react-svg-head-left">
+              <span class="react-svg-section-title">Signature Collection</span>
+              <span class="react-svg-tier-pill ${unlocked ? "is-premium" : "is-free"}">${unlocked ? "✦ All Unlocked" : "Starter + PRO"}</span>
+            </div>
+            ${customizeCornerBtn}
+          </div>
+          <div class="reaction-svg-icon-grid">
+            ${sigItems.map(buildHandcraftedIconHtml).join("")}
+          </div>
+        </div>`;
+      return;
+    }
+
+    // External modular SVG Pack (e.g. Fluent or any future pack in SVG_EMOJI_PACKS)
+    const pack = (activeDef && activeDef.pack) || SVG_EMOJI_PACKS[0];
+    if (!pack) {
+      container.innerHTML = "";
+      return;
+    }
 
     const fluentGridLookup = new Map();
-    let fluentCatIdx = 0;
-
-    const packsHtml = SVG_EMOJI_PACKS.map((pack) => {
-      const categoriesHtml = pack.categories.map((cat) => {
-        const gridKey = `${pack.id}:${cat.id}`;
-        fluentGridLookup.set(gridKey, { pack, cat });
-        const eagerHydrate = fluentCatIdx < 2;
-        const estRows = Math.ceil(cat.items.length / 7);
-        const estH = estRows * 47;
-        const iconsHtml = eagerHydrate
-          ? cat.items.map((raw) => {
-              const fullKey = `${pack.prefix}:${raw.name}`;
-              const item = getSvgEmojiItemByKey(fullKey);
-              return item ? buildFluentIconHtml(item, false) : "";
-            }).join("")
-          : "";
-        fluentCatIdx += 1;
-        return `
-          <div class="react-svg-subcat">
-            <div class="react-svg-subcat-head">
-              <span class="react-svg-subcat-title">${escapeAttr(cat.label)}</span>
-            </div>
-            <div class="reaction-svg-icon-grid react-svg-lazy-grid" data-svg-cat-grid="${escapeAttr(gridKey)}" data-hydrated="${eagerHydrate ? "1" : "0"}"${eagerHydrate ? "" : ` style="min-height:${estH}px;"`}>
-              ${iconsHtml}
-            </div>
-          </div>`;
-      }).join("");
-
+    const categoriesHtml = pack.categories.map((cat, idx) => {
+      const gridKey = `${pack.id}:${cat.id}`;
+      fluentGridLookup.set(gridKey, { pack, cat });
+      const eagerHydrate = idx < 2;
+      const estRows = Math.ceil(cat.items.length / 7);
+      const estH = estRows * 47;
+      const iconsHtml = eagerHydrate
+        ? cat.items.map((raw) => {
+            const fullKey = `${pack.prefix}:${raw.name}`;
+            const item = getSvgEmojiItemByKey(fullKey);
+            return item ? buildFluentIconHtml(item, false) : "";
+          }).join("")
+        : "";
       return `
-        <div class="react-svg-section react-svg-pack-section" data-svg-pack="${escapeAttr(pack.id)}">
-          <div class="react-svg-section-head react-svg-pack-head">
-            <div class="react-svg-head-left">
-              <span class="react-svg-section-title">${escapeAttr(pack.label)}</span>
-            </div>
+        <div class="react-svg-subcat">
+          <div class="react-svg-subcat-head">
+            <span class="react-svg-subcat-title">${escapeAttr(cat.label)}</span>
           </div>
-          <div class="react-svg-pack-cats">
-            ${categoriesHtml}
+          <div class="reaction-svg-icon-grid react-svg-lazy-grid" data-svg-cat-grid="${escapeAttr(gridKey)}" data-hydrated="${eagerHydrate ? "1" : "0"}"${eagerHydrate ? "" : ` style="min-height:${estH}px;"`}>
+            ${iconsHtml}
           </div>
         </div>`;
     }).join("");
 
     container.innerHTML = `
-      <div class="react-svg-section">
+      <div class="react-svg-section react-svg-pack-section" data-svg-pack="${escapeAttr(pack.id)}">
         <div class="react-svg-section-head">
           <div class="react-svg-head-left">
-            <span class="react-svg-section-title">Love Collection</span>
-            <span class="react-svg-tier-pill is-premium">${unlocked ? "✦ Premium Unlocked" : "PRO"}</span>
+            <span class="react-svg-section-title">${escapeAttr(pack.label)} Pack</span>
           </div>
           ${customizeCornerBtn}
         </div>
-        <div class="reaction-svg-icon-grid">
-          ${loveItems.map(buildHandcraftedIconHtml).join("")}
+        <div class="react-svg-pack-cats">
+          ${categoriesHtml}
         </div>
-      </div>
-
-      <div class="react-svg-section">
-        <div class="react-svg-section-head">
-          <div class="react-svg-head-left">
-            <span class="react-svg-section-title">Signature Collection</span>
-            <span class="react-svg-tier-pill ${unlocked ? "is-premium" : "is-free"}">${unlocked ? "✦ All Unlocked" : "Starter + PRO"}</span>
-          </div>
-        </div>
-        <div class="reaction-svg-icon-grid">
-          ${sigItems.map(buildHandcraftedIconHtml).join("")}
-        </div>
-      </div>
-
-      ${packsHtml}`;
+      </div>`;
 
     const hydrateFluentSubcat = (gridEl) => {
       if (!gridEl || gridEl.dataset.hydrated === "1") return;
@@ -1496,7 +1610,7 @@ export function initNiribiliReactions(deps) {
         return `
           <button type="button" class="react-svg-icon-btn${isSelected ? " is-active" : ""}" data-react-key="${escapeAttr(item.key)}" title="${escapeAttr(item.label)}" aria-label="${escapeAttr(item.label)}">
             <span class="react-svg-glyph react-fluent-glyph" aria-hidden="true">
-              <img class="react-pack-img" src="${escapeAttr(item.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(item.char)}" aria-label="${escapeAttr(item.label)}" loading="lazy" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)">
+              <img class="react-pack-img" src="${escapeAttr(item.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(item.char)}" width="30" height="30" loading="lazy" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)">
             </span>
             ${curCustomizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : ""}
           </button>`;
@@ -1537,7 +1651,7 @@ export function initNiribiliReactions(deps) {
             <circle cx="14" cy="34" r="1.8" fill="#38bdf8"/>
           </svg>
         </div>
-        <span class="reaction-stickers-soon-pill">COMING SOON</span>
+        <span class="reaction-stickers-soon-pill">PRO · COMING SOON</span>
         <h3 class="reaction-stickers-soon-title">Sticker Reactions</h3>
         <p class="reaction-stickers-soon-sub">
           React to messages with your favorite Telegram-style animated stickers. Coming in an upcoming Niribili update!
@@ -1583,15 +1697,12 @@ export function initNiribiliReactions(deps) {
 
     if (btnSearchToggle) {
       btnSearchToggle.classList.toggle("hidden", activeTab === "stickers");
-      const searchLbl = activeTab === "svgs" ? "Search Custom SVGs" : "Search emojis";
+      const searchLbl = activeTab === "svgs" ? "Search SVG packs" : "Search emojis";
       btnSearchToggle.setAttribute("aria-label", searchLbl);
       btnSearchToggle.title = searchLbl;
     }
 
-    if (svgBanner) {
-      const showBanner = activeTab === "svgs" && !hasPremiumSvgAccess() && !searchQuery.trim();
-      svgBanner.classList.toggle("hidden", !showBanner);
-    }
+    renderSvgPackBar();
 
     if (activeTab === "emojis") {
       renderEmojisTabBody(myCurrentKey, activeSlots, customizing);
@@ -1776,6 +1887,133 @@ export function initNiribiliReactions(deps) {
         setSearchMode(false);
       }
     });
+  }
+
+  if (svgPackBarEl) {
+    svgPackBarEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-svg-pack-tab]");
+      if (!btn) return;
+      const nextPack = btn.dataset.svgPackTab;
+      if (!nextPack || nextPack === activeSvgPackId) return;
+      activeSvgPackId = nextPack;
+      renderSvgPackBar();
+      renderReactionPickerSheet();
+      if (pickerScrollEl) pickerScrollEl.scrollTop = 0;
+    });
+    svgPackBarEl.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+
+  // Block mobile long-press "Download image" popup on default emojis & SVGs in reaction picker & bar
+  if (els.reactionPickerModal) {
+    els.reactionPickerModal.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+    });
+  }
+  if (els.floatingReactionBar) {
+    els.floatingReactionBar.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+    });
+  }
+
+  // Smooth Swipe-Down to Close on Reaction Sheet + Horizontal Swipe between SVG Packs
+  if (sheetCardEl) {
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchStartTs = 0;
+    let draggingDown = false;
+    let dragOffsetY = 0;
+    let startedOnTopArea = false;
+
+    const resetSheetTransform = () => {
+      sheetCardEl.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+      sheetCardEl.style.transform = "";
+      if (els.reactionPickerModal) els.reactionPickerModal.style.background = "";
+      setTimeout(() => {
+        if (sheetCardEl) sheetCardEl.style.transition = "";
+      }, 190);
+    };
+
+    sheetCardEl.addEventListener("touchstart", (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+      touchStartTs = Date.now();
+      draggingDown = false;
+      dragOffsetY = 0;
+      const inScroll = pickerScrollEl && pickerScrollEl.contains(e.target);
+      startedOnTopArea = !inScroll || (pickerScrollEl.scrollTop <= 1);
+    }, { passive: true });
+
+    sheetCardEl.addEventListener("touchmove", (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - touchStartX;
+      const dy = t.clientY - touchStartY;
+
+      if (!draggingDown) {
+        if (startedOnTopArea && dy > 10 && Math.abs(dy) > Math.abs(dx) * 1.25) {
+          if (!pickerScrollEl || pickerScrollEl.scrollTop <= 1) {
+            draggingDown = true;
+            sheetCardEl.style.transition = "none";
+          }
+        }
+      }
+
+      if (draggingDown) {
+        dragOffsetY = Math.max(0, dy);
+        sheetCardEl.style.transform = `translate3d(0, ${dragOffsetY}px, 0)`;
+        if (e.cancelable) e.preventDefault();
+      }
+    }, { passive: false });
+
+    const finishSheetTouch = (e) => {
+      if (draggingDown) {
+        draggingDown = false;
+        const elapsed = Math.max(1, Date.now() - touchStartTs);
+        const velocity = dragOffsetY / elapsed;
+        if (dragOffsetY > 75 || (dragOffsetY > 36 && velocity > 0.45)) {
+          sheetCardEl.style.transition = "transform 160ms ease-in";
+          sheetCardEl.style.transform = "translate3d(0, 100%, 0)";
+          setTimeout(() => {
+            sheetCardEl.style.transition = "";
+            sheetCardEl.style.transform = "";
+            closeReactionPickerModal();
+          }, 150);
+        } else {
+          resetSheetTransform();
+        }
+        return;
+      }
+
+      // Horizontal swipe between SVG packs when on Custom SVG tab
+      if (activeTab === "svgs" && !searchQuery.trim() && e.changedTouches && e.changedTouches.length === 1) {
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStartX;
+        const dy = t.clientY - touchStartY;
+        if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          const defs = getSvgPackDefs();
+          const curIdx = defs.findIndex((d) => d.id === activeSvgPackId);
+          if (curIdx !== -1) {
+            const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
+            if (nextIdx >= 0 && nextIdx < defs.length) {
+              activeSvgPackId = defs[nextIdx].id;
+              renderSvgPackBar();
+              renderReactionPickerSheet();
+              if (pickerScrollEl) pickerScrollEl.scrollTop = 0;
+            }
+          }
+        }
+      }
+    };
+
+    sheetCardEl.addEventListener("touchend", finishSheetTouch, { passive: true });
+    sheetCardEl.addEventListener("touchcancel", () => {
+      if (draggingDown) {
+        draggingDown = false;
+        resetSheetTransform();
+      }
+    }, { passive: true });
   }
 
   return {
