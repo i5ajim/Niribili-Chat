@@ -535,15 +535,26 @@ export function initNiribiliUiFeatures(deps) {
         const barCol = cfg.barColor || "#0f1523";
         const barOp = Number(cfg.barOpacity ?? 86) / 100;
         const barTxt = contrastText(barCol);
-        const barMuted = barTxt === "#ffffff" ? "rgba(255,255,255,0.65)" : "rgba(17,24,39,0.62)";
-        const barInputBg = barTxt === "#ffffff"
+        const isDarkBar = barTxt === "#ffffff";
+        const barMuted = isDarkBar ? "rgba(255,255,255,0.68)" : "rgba(17,24,39,0.62)";
+        const barInputBg = isDarkBar
           ? `rgba(255, 255, 255, ${Math.max(0.08, Math.min(0.16, barOp * 0.16))})`
           : `rgba(17, 24, 39, ${Math.max(0.07, Math.min(0.14, barOp * 0.14))})`;
+        const barBorder = isDarkBar ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.13)";
+        const barShadow = isDarkBar
+          ? "0 6px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08)"
+          : "0 5px 18px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.65)";
+        const callBorder = isDarkBar ? "rgba(255, 255, 255, 0.18)" : "rgba(15, 23, 42, 0.16)";
+        const callBg = isDarkBar ? "rgba(255, 255, 255, 0.07)" : "rgba(15, 23, 42, 0.05)";
 
         host.style.setProperty("--custom-bar-bg", hexToRgba(barCol, barOp));
         host.style.setProperty("--custom-bar-input-bg", barInputBg);
         host.style.setProperty("--custom-bar-text", barTxt);
         host.style.setProperty("--custom-bar-muted", barMuted);
+        host.style.setProperty("--custom-bar-border", barBorder);
+        host.style.setProperty("--custom-bar-shadow", barShadow);
+        host.style.setProperty("--custom-call-border", callBorder);
+        host.style.setProperty("--custom-call-bg", callBg);
 
         host.style.setProperty("--bubble-out-bg", cfg.outColor || "#3b6ef5");
         host.style.setProperty("--bubble-out-border", "rgba(255,255,255,0.14)");

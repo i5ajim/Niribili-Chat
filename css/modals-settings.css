@@ -312,11 +312,18 @@
     #active-chat.has-custom-theme .chat-pill-surface {
       background: var(--custom-bar-bg, rgba(24, 31, 41, 0.88)) !important;
       color: var(--custom-bar-text, #ffffff) !important;
+      border-color: var(--custom-bar-border, rgba(255, 255, 255, 0.14)) !important;
+      box-shadow: var(--custom-bar-shadow, 0 6px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08)) !important;
     }
     #active-chat.has-custom-theme .chat-pill-surface .me-name,
     #active-chat.has-custom-theme .mobile-back-btn,
     #active-chat.has-custom-theme .chat-info-icon-btn {
       color: var(--custom-bar-text, #ffffff) !important;
+    }
+    #active-chat.has-custom-theme .chat-call-inline-btn:not(.is-expanded) {
+      color: var(--custom-bar-text, #ffffff) !important;
+      border-color: var(--custom-call-border, rgba(255, 255, 255, 0.18)) !important;
+      background: var(--custom-call-bg, rgba(255, 255, 255, 0.07)) !important;
     }
     #active-chat.has-custom-theme .chat-pill-surface .me-handle {
       color: var(--custom-bar-muted, rgba(255, 255, 255, 0.7)) !important;
@@ -2378,8 +2385,8 @@
       min-width: 38px;
       padding: 0;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: rgba(15, 23, 42, 0.045);
       color: var(--text-primary);
       display: inline-flex;
       align-items: center;
@@ -2388,6 +2395,10 @@
       cursor: pointer;
       pointer-events: auto;
       transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    [data-theme="dark"] .chat-call-inline-btn {
+      border-color: rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.06);
     }
     .chat-call-inline-btn:active { transform: scale(0.93); }
     .chat-call-inline-btn.hidden { display: none !important; }

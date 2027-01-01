@@ -491,6 +491,104 @@ export function getReactionSvg(key) {
   return renderReactionVisual(key);
 }
 
+const REACTION_TINT_MAP = new Map([
+  // Custom SVGs
+  ["heart", "#ef4444"],
+  ["svg:love_crystal", "#38bdf8"],
+  ["svg:love_flame", "#f97316"],
+  ["svg:love_wings", "#60a5fa"],
+  ["svg:love_double", "#ec4899"],
+  ["svg:love_crown", "#f59e0b"],
+  ["svg:love_neon", "#a855f7"],
+  ["svg:love_bloom", "#f472b6"],
+  ["svg:love_infinity", "#8b5cf6"],
+  ["svg:love_arrow", "#fb7185"],
+  ["svg:love_sparkle", "#e879f9"],
+  ["svg:nebula_heart", "#7c3aed"],
+  ["laugh", "#f59e0b"],
+  ["like", "#3b82f6"],
+  ["fire", "#f97316"],
+  ["svg:royal_crown", "#f59e0b"],
+  ["svg:diamond_gem", "#38bdf8"],
+  ["svg:neon_bolt", "#eab308"],
+  ["svg:sakura_bloom", "#f472b6"],
+  ["svg:golden_trophy", "#f59e0b"],
+  ["svg:angel_halo", "#eab308"],
+  ["svg:ghost_boo", "#6366f1"],
+  ["love_eyes", "#f43f5e"],
+  ["kiss", "#ec4899"],
+  ["wow", "#f59e0b"],
+  ["sad", "#3b82f6"],
+  ["angry", "#ef4444"],
+  ["cool", "#06b6d4"],
+  ["star", "#eab308"],
+  ["party", "#a855f7"],
+  ["clap", "#f59e0b"],
+  ["hundred", "#ef4444"],
+  ["mindblown", "#f97316"],
+  ["pray", "#6366f1"],
+  // Red / Crimson / Love
+  ["❤️", "#ef4444"], ["❤", "#ef4444"], ["♥️", "#ef4444"], ["❤️‍🔥", "#f97316"],
+  ["💔", "#e11d48"], ["❣️", "#f43f5e"], ["🌹", "#e11d48"], ["💋", "#e11d48"],
+  ["💯", "#ef4444"], ["😡", "#ef4444"], ["🤬", "#dc2626"], ["😠", "#ef4444"],
+  ["😈", "#8b5cf6"], ["👿", "#7c3aed"], ["🍎", "#ef4444"], ["🍓", "#f43f5e"],
+  ["🍒", "#e11d48"], ["🚨", "#ef4444"], ["❗", "#ef4444"], ["❌", "#ef4444"],
+  // Pink / Rose / Cute
+  ["🩷", "#ec4899"], ["💖", "#ec4899"], ["💘", "#f43f5e"], ["💝", "#ec4899"],
+  ["💗", "#f472b6"], ["💓", "#ec4899"], ["💞", "#f472b6"], ["💕", "#ec4899"],
+  ["😍", "#f43f5e"], ["🥰", "#ec4899"], ["😘", "#ec4899"], ["😚", "#f472b6"],
+  ["🌸", "#f472b6"], ["🌺", "#ec4899"], ["🌷", "#f472b6"], ["🎀", "#ec4899"],
+  ["🫶", "#f43f5e"], ["🥹", "#ec4899"],
+  // Orange / Flame / Warm
+  ["🔥", "#f97316"], ["🧡", "#f97316"], ["🤯", "#f97316"], ["🎃", "#f97316"],
+  ["🦊", "#f97316"], ["🐯", "#f97316"], ["🦁", "#f59e0b"], ["☀️", "#f59e0b"],
+  ["🌅", "#f97316"], ["💥", "#f97316"], ["🌶️", "#ef4444"],
+  // Yellow / Gold / Joy / Hands
+  ["😂", "#f59e0b"], ["🤣", "#f59e0b"], ["😊", "#f59e0b"], ["😁", "#f59e0b"],
+  ["😄", "#f59e0b"], ["😃", "#f59e0b"], ["😀", "#f59e0b"], ["😆", "#f59e0b"],
+  ["😅", "#f59e0b"], ["😉", "#f59e0b"], ["😋", "#f59e0b"], ["😎", "#0ea5e9"],
+  ["🤩", "#f59e0b"], ["🥳", "#a855f7"], ["😮", "#f59e0b"], ["😲", "#f59e0b"],
+  ["😱", "#3b82f6"], ["🤔", "#f59e0b"], ["😏", "#f59e0b"], ["🙃", "#f59e0b"],
+  ["💛", "#eab308"], ["⭐", "#eab308"], ["🌟", "#eab308"], ["✨", "#eab308"],
+  ["👑", "#f59e0b"], ["🏆", "#f59e0b"], ["⚡", "#eab308"], ["🎉", "#a855f7"],
+  ["🎊", "#ec4899"], ["👍", "#3b82f6"], ["👎", "#64748b"], ["👏", "#f59e0b"],
+  ["🙌", "#f59e0b"], ["🙏", "#6366f1"], ["🤝", "#f59e0b"], ["👌", "#f59e0b"],
+  ["✌️", "#f59e0b"], ["🫡", "#10b981"], ["💪", "#f59e0b"],
+  // Blue / Cyan / Sad / Ice
+  ["😢", "#3b82f6"], ["😭", "#3b82f6"], ["😔", "#6366f1"], ["😞", "#64748b"],
+  ["🥺", "#60a5fa"], ["💙", "#3b82f6"], ["🩵", "#06b6d4"], ["💎", "#06b6d4"],
+  ["❄️", "#0ea5e9"], ["🥶", "#0ea5e9"], ["💧", "#3b82f6"], ["🌊", "#0284c7"],
+  ["🦋", "#3b82f6"], ["🧢", "#3b82f6"], ["🌍", "#0ea5e9"],
+  // Purple / Violet / Cosmic
+  ["💜", "#8b5cf6"], ["🔮", "#8b5cf6"], ["🦄", "#a855f7"], ["👾", "#8b5cf6"],
+  ["🌌", "#6366f1"], ["🍇", "#8b5cf6"], ["🪻", "#8b5cf6"],
+  // Green / Emerald / Nature
+  ["💚", "#10b981"], ["🍀", "#10b981"], ["🌿", "#10b981"], ["🌱", "#22c55e"],
+  ["🐸", "#22c55e"], ["✅", "#10b981"], ["🤑", "#10b981"], ["🤢", "#22c55e"],
+  ["🤮", "#22c55e"], ["💸", "#10b981"], ["🌵", "#10b981"],
+  // Monochrome (White / Black / Dark) -> Balanced cool indigo-slate tint so both 🤍 & 🖤 stand out cleanly
+  ["🤍", "#6366f1"], ["🖤", "#64748b"], ["🩶", "#64748b"], ["🤎", "#b45309"],
+  ["💀", "#6366f1"], ["☠️", "#6366f1"], ["👻", "#6366f1"], ["🕶️", "#64748b"],
+  ["🕷️", "#64748b"], ["🌑", "#6366f1"], ["🌙", "#6366f1"], ["☁️", "#60a5fa"]
+]);
+
+const REACTION_FALLBACK_TINTS = [
+  "#ef4444", "#f97316", "#f59e0b", "#10b981",
+  "#0ea5e9", "#3b82f6", "#8b5cf6", "#ec4899"
+];
+
+export function getReactionPillTint(key) {
+  const norm = normalizeReactionKey(key);
+  if (REACTION_TINT_MAP.has(norm)) return REACTION_TINT_MAP.get(norm);
+  const stripped = norm.replace(/\uFE0F/g, "");
+  if (REACTION_TINT_MAP.has(stripped)) return REACTION_TINT_MAP.get(stripped);
+  let hash = 0;
+  for (let i = 0; i < norm.length; i++) {
+    hash = ((hash << 5) - hash + norm.charCodeAt(i)) | 0;
+  }
+  return REACTION_FALLBACK_TINTS[Math.abs(hash) % REACTION_FALLBACK_TINTS.length];
+}
+
 export function initNiribiliReactions(deps) {
   const {
     state,
@@ -839,6 +937,93 @@ export function initNiribiliReactions(deps) {
     }
   }
 
+  function buildCustomizeCornerBtnHtml() {
+    return `<button type="button" class="react-corner-customize-btn" data-action="customize" title="Customize default 6 reactions">
+      <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" y1="7" x2="20" y2="7"></line>
+        <line x1="4" y1="17" x2="20" y2="17"></line>
+        <circle cx="9" cy="7" r="2.2" fill="currentColor"></circle>
+        <circle cx="15" cy="17" r="2.2" fill="currentColor"></circle>
+      </svg>
+      <span>Customize</span>
+    </button>`;
+  }
+
+  function buildDefaultReactionsBlockHtml(myCurrentKey) {
+    const quickItems = getActiveQuickReactions();
+    return `
+      <div class="react-sec-block react-default-block" data-sec-cat="recent">
+        <div class="react-sec-head">
+          <span class="react-sec-title">Default reactions</span>
+          ${buildCustomizeCornerBtnHtml()}
+        </div>
+        <div class="react-default-strip">
+          ${quickItems.map((item) => {
+            const isSel = myCurrentKey === item.key;
+            return `<button type="button" class="react-emoji-btn react-default-item${isSel ? " is-active" : ""}" data-react-key="${escapeAttr(item.key)}" title="${escapeAttr(item.label)}" aria-label="${escapeAttr(item.label)}">${renderReactionVisual(item.key, { eager: true })}</button>`;
+          }).join("")}
+        </div>
+      </div>`;
+  }
+
+  function syncCustomizeModeInDom(customizing) {
+    const msg = state.activeActionMsg || lastOpenedMsg;
+    const myCurrentKey = msg && msg.reactions && state.user
+      ? normalizeReactionKey(msg.reactions[state.user.uid])
+      : "";
+
+    if (sheetCardEl) {
+      sheetCardEl.classList.toggle("is-customizing", Boolean(customizing));
+    }
+    if (els.reactionCustomizeFooter) {
+      els.reactionCustomizeFooter.classList.toggle("hidden", !customizing);
+    }
+    if (customizeTray) {
+      customizeTray.classList.toggle("hidden", !customizing);
+      if (customizing) renderCustomizeSlots(false);
+    }
+
+    if (!els.reactionPickerGrid) return;
+
+    if (activeTab === "emojis" && !searchQuery.trim()) {
+      const existingDefault = els.reactionPickerGrid.querySelector(".react-default-block");
+      if (customizing) {
+        if (existingDefault) existingDefault.remove();
+      } else {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = buildDefaultReactionsBlockHtml(myCurrentKey).trim();
+        const newBlock = tmp.firstElementChild;
+        if (existingDefault) {
+          existingDefault.replaceWith(newBlock);
+        } else {
+          els.reactionPickerGrid.insertAdjacentElement("afterbegin", newBlock);
+        }
+      }
+    } else if (activeTab === "svgs") {
+      const head = els.reactionPickerGrid.querySelector(".react-svg-section-head");
+      if (head) {
+        const existingBtn = head.querySelector(".react-corner-customize-btn");
+        if (customizing) {
+          if (existingBtn) existingBtn.remove();
+        } else if (!existingBtn) {
+          head.insertAdjacentHTML("beforeend", buildCustomizeCornerBtnHtml());
+        }
+      }
+    }
+
+    if (customizing) {
+      updateSlotBadgesInDom();
+    } else {
+      els.reactionPickerGrid.querySelectorAll("[data-react-key]").forEach((btn) => {
+        const key = btn.getAttribute("data-react-key");
+        const isSvgCard = btn.classList.contains("reaction-grid-item");
+        btn.classList.toggle(isSvgCard ? "active-slot" : "is-active", Boolean(myCurrentKey) && key === myCurrentKey);
+        const badge = btn.querySelector(".reaction-slot-badge");
+        if (badge) badge.remove();
+      });
+    }
+  }
+
   function toggleCustomizeMode(forceState) {
     const next = typeof forceState === "boolean" ? forceState : !state.customizingReactions;
     state.customizingReactions = next;
@@ -848,7 +1033,7 @@ export function initNiribiliReactions(deps) {
     } else {
       draftQuickReactions = null;
     }
-    renderReactionPickerSheet();
+    syncCustomizeModeInDom(next);
   }
 
   async function handlePickedReaction(key) {
@@ -874,17 +1059,17 @@ export function initNiribiliReactions(deps) {
         draftQuickReactions[selectedSlotIndex] = norm;
       }
       if (typeof gentleHaptic === "function") gentleHaptic();
-      await recordRecentReaction(norm);
       selectedSlotIndex = (selectedSlotIndex + 1) % 6;
       renderCustomizeSlots(true);
       updateSlotBadgesInDom();
+      recordRecentReaction(norm).catch(() => {});
       return;
     }
 
     const targetMsg = state.activeActionMsg || lastOpenedMsg;
     if (typeof gentleHaptic === "function") gentleHaptic();
-    await recordRecentReaction(norm);
     closeReactionPickerModal();
+    recordRecentReaction(norm).catch(() => {});
     if (targetMsg) {
       await toggleReaction(targetMsg, norm);
     }
@@ -1350,31 +1535,30 @@ export function initNiribiliReactions(deps) {
   }
 
   if (els.btnResetReactions) {
-    els.btnResetReactions.addEventListener("click", async () => {
+    els.btnResetReactions.addEventListener("click", () => {
       draftQuickReactions = [...DEFAULT_QUICK_REACTIONS];
       state.quickReactions = [...DEFAULT_QUICK_REACTIONS];
       selectedSlotIndex = 0;
-      try {
-        await db.meta.put({ key: "quickReactions", value: [...state.quickReactions] });
-      } catch (_) {}
-      renderReactionPickerSheet();
+      if (typeof gentleHaptic === "function") gentleHaptic();
+      renderCustomizeSlots(true);
+      updateSlotBadgesInDom();
       showToast("Quick reactions reset to default.");
+      db.meta.put({ key: "quickReactions", value: [...state.quickReactions] }).catch(() => {});
     });
   }
 
   if (els.btnSaveReactions) {
-    els.btnSaveReactions.addEventListener("click", async () => {
+    els.btnSaveReactions.addEventListener("click", () => {
       const toSave = Array.isArray(draftQuickReactions) && draftQuickReactions.length === 6
         ? [...draftQuickReactions]
         : [...DEFAULT_QUICK_REACTIONS];
       state.quickReactions = toSave;
-      try {
-        await db.meta.put({ key: "quickReactions", value: toSave });
-      } catch (_) {}
       state.customizingReactions = false;
       draftQuickReactions = null;
-      renderReactionPickerSheet();
+      if (typeof gentleHaptic === "function") gentleHaptic();
+      syncCustomizeModeInDom(false);
       showToast("Quick reaction bar saved!");
+      db.meta.put({ key: "quickReactions", value: toSave }).catch(() => {});
     });
   }
 
@@ -1434,6 +1618,7 @@ export function initNiribiliReactions(deps) {
     normalizeReactionKey,
     getReactionUnicodeEmoji,
     getReactionSvg,
+    getReactionPillTint,
     renderReactionVisual,
     formatReactionNotifBody,
     formatReactionChatListPreview,

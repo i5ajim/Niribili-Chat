@@ -2286,74 +2286,73 @@
     }
     .tick-failed { color: #fca5a5; }
 
-    /* Reaction Emojis tucked cleanly below bubble (box-free, zero timestamp/date overlap) */
+    /* Reaction Pill Box tucked on opposite side of right-aligned timestamp (zero overlap) */
     .reactions-row {
       display: flex;
       align-items: center;
-      gap: 5px;
+      justify-content: flex-start;
+      align-self: flex-start;
+      gap: 4px;
       flex-wrap: wrap;
       position: relative;
-      margin-top: -3px;
+      margin-top: -9px;
+      margin-left: 8px;
       z-index: 2;
-    }
-    .msg-row.out .reactions-row {
-      justify-content: flex-end;
-      padding-right: 6px;
-    }
-    .msg-row.in .reactions-row {
-      justify-content: flex-start;
-      padding-left: 6px;
     }
 
     .reaction-chip {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
-      padding: 0 1px;
-      min-height: 0;
-      border-radius: 0;
-      background: transparent;
-      border: none;
+      justify-content: center;
+      gap: 3.5px;
+      padding: 2.5px 7.5px;
+      min-height: 24px;
+      border-radius: var(--radius-full);
+      background: color-mix(in srgb, #ffffff 80%, var(--react-tint, var(--accent)) 20%);
+      border: 1.25px solid color-mix(in srgb, var(--react-tint, var(--accent)) 36%, #ffffff);
       font-size: 11px;
       font-weight: 700;
       line-height: 1;
       color: var(--text-primary);
-      box-shadow: none;
-      transition: transform 120ms ease;
+      box-shadow: 0 2px 7px color-mix(in srgb, var(--react-tint, #0f172a) 18%, rgba(15, 23, 42, 0.08)), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+      transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+    }
+    [data-theme="dark"] .reaction-chip {
+      background: color-mix(in srgb, #141a24 72%, var(--react-tint, var(--accent)) 28%);
+      border-color: color-mix(in srgb, var(--react-tint, var(--accent)) 46%, rgba(255, 255, 255, 0.14));
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.09);
     }
     .reaction-chip:hover {
-      transform: scale(1.1);
+      transform: scale(1.06);
     }
     .reaction-chip:active {
-      transform: scale(0.9);
+      transform: scale(0.92);
     }
     .reaction-chip .react-svg-glyph {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 22px;
-      height: 22px;
-      filter: drop-shadow(0 1.5px 3px rgba(0, 0, 0, 0.22));
+      width: 17px;
+      height: 17px;
     }
     .reaction-chip svg {
-      width: 22px;
-      height: 22px;
+      width: 17px;
+      height: 17px;
       display: block;
     }
     .reaction-chip .react-emoji-glyph {
-      font-size: 20px;
+      font-size: 15.5px;
       line-height: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 22px;
-      height: 22px;
+      width: 17px;
+      height: 17px;
       font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-      filter: drop-shadow(0 1.5px 3px rgba(0, 0, 0, 0.22));
     }
     .reaction-chip .react-pack-img {
-      width: 22px;
-      height: 22px;
+      width: 17px;
+      height: 17px;
       object-fit: contain;
       display: block;
       user-select: none;
@@ -2364,15 +2363,17 @@
       font-weight: 700;
       line-height: 1;
       color: var(--text-primary);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
     }
     .reaction-chip.mine {
-      border: none;
-      background: transparent;
-      box-shadow: none;
+      border-color: color-mix(in srgb, var(--react-tint, var(--accent)) 64%, transparent);
+      background: color-mix(in srgb, #ffffff 74%, var(--react-tint, var(--accent)) 26%);
+    }
+    [data-theme="dark"] .reaction-chip.mine {
+      border-color: color-mix(in srgb, var(--react-tint, var(--accent)) 72%, rgba(255, 255, 255, 0.16));
+      background: color-mix(in srgb, #141a24 64%, var(--react-tint, var(--accent)) 36%);
     }
     .reaction-chip.mine .reaction-count {
-      color: var(--accent);
+      color: color-mix(in srgb, var(--react-tint, var(--accent)) 76%, var(--text-primary));
     }
 
     /* Settings Reaction Emoji Pack Pills & Preview */

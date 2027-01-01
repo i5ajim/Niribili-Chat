@@ -545,6 +545,10 @@ function applyChatBubbleTheme(themeKey) {
   els.activeChat.style.removeProperty("--custom-bar-input-bg");
   els.activeChat.style.removeProperty("--custom-bar-text");
   els.activeChat.style.removeProperty("--custom-bar-muted");
+  els.activeChat.style.removeProperty("--custom-bar-border");
+  els.activeChat.style.removeProperty("--custom-bar-shadow");
+  els.activeChat.style.removeProperty("--custom-call-border");
+  els.activeChat.style.removeProperty("--custom-call-bg");
 
   // Automatically load per-chat custom theme if saved locally
   if (state && state.activeChatUid && typeof window.loadAndApplyCustomChatTheme === "function" && themeKey === "custom") {
@@ -2677,6 +2681,7 @@ const {
   normalizeReactionKey,
   getReactionUnicodeEmoji,
   getReactionSvg,
+  getReactionPillTint,
   renderReactionVisual,
   formatReactionNotifBody,
   formatReactionChatListPreview,
@@ -5570,6 +5575,7 @@ function renderMessages(opts = {}) {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "reaction-chip" + (info.mine ? " mine" : "");
+        chip.style.setProperty("--react-tint", getReactionPillTint(key));
         chip.innerHTML = info.count > 1
           ? `${getReactionSvg(key)}<span class="reaction-count">${info.count}</span>`
           : getReactionSvg(key);
