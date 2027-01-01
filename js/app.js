@@ -2683,7 +2683,8 @@ const {
   openFloatingReactionBar,
   closeFloatingReactionBar,
   openReactionPickerModal,
-  closeReactionPickerModal
+  closeReactionPickerModal,
+  refreshReactionUI
 } = initNiribiliReactions({
   state,
   db,
@@ -2692,7 +2693,8 @@ const {
   toggleReaction: (...args) => toggleReaction(...args),
   showToast,
   gentleHaptic,
-  formatSharedContactPreview: (...args) => formatSharedContactPreview(...args)
+  formatSharedContactPreview: (...args) => formatSharedContactPreview(...args),
+  getReactionEmojiPackConfig: () => getReactionEmojiPackConfig()
 });
 
 const {
@@ -4275,6 +4277,26 @@ try {
   else if (savedPack && EMOJI_PACKS[savedPack]) activeEmojiPack = savedPack;
 } catch (_) {}
 
+let activeReactionEmojiPack = "match"; // "match" follows activeEmojiPack (default: facebook / Meta)
+try {
+  const savedReactPack = localStorage.getItem("niribili_reaction_emoji_pack_v1");
+  if (savedReactPack === "match" || (savedReactPack && EMOJI_PACKS[savedReactPack])) {
+    activeReactionEmojiPack = savedReactPack;
+  }
+} catch (_) {}
+
+function getResolvedReactionEmojiPackKey() {
+  if (activeReactionEmojiPack !== "match" && EMOJI_PACKS[activeReactionEmojiPack]) {
+    return activeReactionEmojiPack;
+  }
+  return EMOJI_PACKS[activeEmojiPack] ? activeEmojiPack : "facebook";
+}
+
+function getReactionEmojiPackConfig() {
+  const key = getResolvedReactionEmojiPackKey();
+  return EMOJI_PACKS[key] || EMOJI_PACKS.facebook;
+}
+
 const emojiSegmenter = typeof Intl !== "undefined" && Intl.Segmenter
   ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
   : null;
@@ -4374,6 +4396,40 @@ function renderEmojiPackPreviewStrip() {
   });
 }
 
+function renderReactionEmojiPackPreview() {
+  const strip = $("settings-reaction-pack-preview");
+  if (!strip) return;
+  const resolvedKey = getResolvedReactionEmojiPackKey();
+  const sampleEmojis = DEFAULT_QUICK_REACTIONS;
+  strip.innerHTML = sampleEmojis
+    .map((em) => `<span class="reaction-pack-preview-item">${renderReactionVisual(em, { packKey: resolvedKey, eager: true })}</span>`)
+    .join("");
+}
+
+function updateReactionEmojiPackUI() {
+  const resolvedKey = getResolvedReactionEmojiPackKey();
+  const packMeta = EMOJI_PACKS[resolvedKey] || EMOJI_PACKS.facebook;
+  const lbl = $("settings-reaction-pack-label");
+  if (lbl) {
+    lbl.textContent = activeReactionEmojiPack === "match"
+      ? `Match Chat (${packMeta.label.split(" ")[0]})`
+      : packMeta.label;
+  }
+  document.querySelectorAll("[data-reaction-emoji-pack]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-reaction-emoji-pack") === activeReactionEmojiPack);
+  });
+  renderReactionEmojiPackPreview();
+}
+
+function setActiveReactionEmojiPack(packKey) {
+  if (packKey !== "match" && !EMOJI_PACKS[packKey]) packKey = "match";
+  activeReactionEmojiPack = packKey;
+  try { localStorage.setItem("niribili_reaction_emoji_pack_v1", packKey); } catch (_) {}
+  updateReactionEmojiPackUI();
+  if (typeof refreshReactionUI === "function") refreshReactionUI();
+  if (state.activeChatUid) renderMessages();
+}
+
 let timeFormatHandlersBound = false;
 function setActiveEmojiPack(packKey) {
   if (packKey === "twemoji") packKey = "twitter";
@@ -4399,6 +4455,8 @@ function setActiveEmojiPack(packKey) {
     btn.classList.toggle("active", btn.getAttribute("data-emoji-pack") === packKey);
   });
   renderEmojiPackPreviewStrip();
+  updateReactionEmojiPackUI();
+  if (typeof refreshReactionUI === "function") refreshReactionUI();
   if (typeof renderChatList === "function" && Array.isArray(state.contacts) && state.contacts.length > 0) {
     renderChatList();
   }
@@ -5696,7 +5754,18 @@ document.querySelectorAll("[data-emoji-pack]").forEach((btn) => {
     showToast(`Emoji pack: ${EMOJI_PACKS[packKey].label}`);
   });
 });
+document.querySelectorAll("[data-reaction-emoji-pack]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const packKey = btn.getAttribute("data-reaction-emoji-pack");
+    setActiveReactionEmojiPack(packKey);
+    const label = packKey === "match"
+      ? `Match Chat (${EMOJI_PACKS[getResolvedReactionEmojiPackKey()].label})`
+      : (EMOJI_PACKS[packKey]?.label || "Meta");
+    showToast(`Reaction emojis: ${label}`);
+  });
+});
 setActiveEmojiPack(activeEmojiPack);
+updateReactionEmojiPackUI();
 els.btnOpenAuth.addEventListener("click", openAuthModal);
 els.btnEmptySignin.addEventListener("click", openAuthModal);
 

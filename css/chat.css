@@ -2336,14 +2336,54 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      width: 15px;
+      height: 15px;
       font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    }
+    .reaction-chip .react-pack-img {
+      width: 15px;
+      height: 15px;
+      object-fit: contain;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
     }
     .reaction-chip.mine {
       border-color: var(--accent);
       background: color-mix(in srgb, var(--reaction-bg) 82%, var(--accent) 18%);
     }
 
-    /* Messenger-style Frosted Floating Reaction Bar */
+    /* Settings Reaction Emoji Pack Pills & Preview */
+    .reaction-pack-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .reaction-pack-pills .emoji-pack-btn {
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .reaction-pack-preview-item {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+    }
+    .reaction-pack-preview-item .react-pack-img,
+    .reaction-pack-preview-item svg {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      display: block;
+    }
+    .reaction-pack-preview-item .react-emoji-glyph.is-native {
+      font-size: 21px;
+      line-height: 1;
+    }
+
+    /* Messenger/WhatsApp-style Frosted Floating Reaction Bar */
     .floating-react-backdrop {
       position: fixed;
       inset: 0;
@@ -2361,13 +2401,13 @@
       max-width: calc(100vw - 16px);
       box-sizing: border-box;
       border-radius: var(--radius-full);
-      background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
-      backdrop-filter: blur(18px) saturate(160%);
-      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      background: color-mix(in srgb, var(--bg-surface) 93%, transparent);
+      backdrop-filter: blur(18px) saturate(165%);
+      -webkit-backdrop-filter: blur(18px) saturate(165%);
       border: 1px solid var(--border-strong);
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.16);
       transform-origin: bottom center;
-      animation: reactBarPop 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: reactBarPop 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .floating-react-bar .react-quick-btn,
     .floating-react-bar .react-plus-btn,
@@ -2400,27 +2440,37 @@
       justify-content: center;
       flex-shrink: 0;
       opacity: 0;
-      animation: reactIconPop 230ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: reactIconPop 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
       transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background 120ms ease;
     }
     .floating-react-btn .react-emoji-glyph {
       font-size: 24px;
       line-height: 1;
+      width: 26px;
+      height: 26px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
     }
+    .floating-react-btn .react-pack-img {
+      width: 26px;
+      height: 26px;
+      object-fit: contain;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
     .floating-react-btn .react-svg-glyph {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 25px;
-      height: 25px;
+      width: 26px;
+      height: 26px;
     }
     .floating-react-btn svg {
-      width: 25px;
-      height: 25px;
+      width: 26px;
+      height: 26px;
       display: block;
     }
     .floating-react-btn:hover,
@@ -2457,7 +2507,7 @@
       justify-content: center;
       flex-shrink: 0;
       opacity: 0;
-      animation: reactIconPop 230ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: reactIconPop 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
       transition: background 120ms ease, color 120ms ease, transform 140ms ease;
     }
     .floating-react-plus:hover,
@@ -2467,7 +2517,9 @@
       transform: scale(1.12);
     }
 
-    /* Messenger-Style Reaction Picker Sheet */
+    /* =========================================================================
+       COMPACT WHATSAPP-INSPIRED REACTION PICKER SHEET
+       ========================================================================= */
     .reaction-sheet-overlay {
       align-items: flex-end;
       padding: 0;
@@ -2481,61 +2533,226 @@
     .reaction-sheet-card {
       width: 100%;
       max-width: 430px;
-      max-height: min(82dvh, 610px);
+      height: min(54dvh, 446px);
+      min-height: 332px;
+      max-height: 76dvh;
       display: flex;
       flex-direction: column;
-      padding: 10px 16px 16px;
-      border-radius: 24px 24px 0 0;
+      padding: 8px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+      border-radius: 22px 22px 0 0;
       background: var(--bg-surface);
       border: 1px solid var(--border-strong);
       border-bottom: none;
-      box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.36);
-      animation: reactSheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.42);
+      animation: reactSheetUp 200ms cubic-bezier(0.22, 1, 0.36, 1);
       overflow: hidden;
     }
     @media (min-width: 640px) {
       .reaction-sheet-card {
+        height: min(60dvh, 468px);
         border-radius: 22px;
         border-bottom: 1px solid var(--border-strong);
-        box-shadow: 0 20px 52px rgba(0, 0, 0, 0.44);
+        padding-bottom: 10px;
+        box-shadow: 0 22px 56px rgba(0, 0, 0, 0.48);
       }
     }
     @keyframes reactSheetUp {
-      from { opacity: 0; transform: translateY(28px); }
+      from { opacity: 0; transform: translateY(24px); }
       to { opacity: 1; transform: translateY(0); }
     }
     .reaction-sheet-handle {
-      width: 38px;
+      width: 36px;
       height: 4px;
       border-radius: 999px;
       background: var(--border-strong);
-      margin: 0 auto 10px;
+      margin: 0 auto 8px;
       flex-shrink: 0;
+      opacity: 0.8;
     }
-    .reaction-sheet-header {
+
+    /* Compact Top Control Bar: Search + 3-Tab Segmented Pill + Close */
+    .reaction-sheet-topbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       margin-bottom: 8px;
       flex-shrink: 0;
     }
-    .reaction-customize-toggle {
-      padding: 5px 11px;
-      font-size: 12px;
-      font-weight: 600;
-      border-radius: 999px;
+    .reaction-search-toggle,
+    .reaction-sheet-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--text-secondary);
+      background: var(--bg-input);
+      border: 1px solid transparent;
+      transition: background 130ms ease, color 130ms ease, border-color 130ms ease, transform 120ms ease;
     }
-    .reaction-customize-toggle.is-active {
+    .reaction-search-toggle:hover,
+    .reaction-search-toggle:active,
+    .reaction-sheet-close:hover,
+    .reaction-sheet-close:active {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+    .reaction-search-toggle.is-active {
       background: var(--accent-soft);
       color: var(--accent);
-      border-color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 40%, transparent);
     }
 
-    /* 6-Slot Customize Tray */
+    /* 3-Tab Segmented Pill Bar: Emojis | Custom SVG (PRO) | Stickers */
+    .reaction-tabs {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 1fr 1.38fr 1fr;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+    .reaction-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 30px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--text-secondary);
+      background: transparent;
+      transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+      min-width: 0;
+    }
+    .reaction-tab-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      opacity: 0.88;
+    }
+    .reaction-tab-ico-pro {
+      color: #f59e0b;
+      opacity: 1;
+    }
+    .reaction-tab-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2), inset 0 0 0 1px var(--border);
+    }
+    .reaction-tab-btn.active .reaction-tab-ico {
+      color: var(--accent);
+      opacity: 1;
+    }
+    .reaction-tab-btn.active .reaction-tab-ico-pro {
+      color: #f59e0b;
+    }
+    /* Ultra-Premium Gleaming Metallic Gold PRO Badge */
+    .reaction-tab-pro {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      padding: 2px 5px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fef08a 0%, #f59e0b 52%, #d97706 100%);
+      color: #291502;
+      box-shadow: 0 1px 6px rgba(245, 158, 11, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      flex-shrink: 0;
+      line-height: 1.1;
+    }
+    @media (max-width: 365px) {
+      .reaction-tab-btn {
+        font-size: 10.5px;
+        gap: 3px;
+        padding: 0 4px;
+      }
+      .reaction-tab-ico svg {
+        width: 13px;
+        height: 13px;
+      }
+    }
+
+    /* Inline Search Input (replaces tabs smoothly when active) */
+    .reaction-search-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 6px 0 12px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1.5px solid var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+    }
+    .reaction-search-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 13px;
+      outline: none;
+    }
+    .reaction-search-input::placeholder {
+      color: var(--text-muted);
+    }
+    .reaction-search-clear {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+    .reaction-search-clear:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+
+    /* 6-Slot Customize Tray (only shown in Customize mode) */
     .reaction-customize-tray {
-      margin-bottom: 10px;
-      padding: 8px;
-      border-radius: 18px;
+      margin-bottom: 8px;
+      padding: 7px 8px 8px;
+      border-radius: 16px;
       background: var(--bg-input);
       border: 1px solid var(--border);
       flex-shrink: 0;
+    }
+    .reaction-customize-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .reaction-customize-caption {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .reaction-customize-cancel {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
     }
     .reaction-customize-slots {
       display: grid;
@@ -2544,34 +2761,41 @@
     }
     .react-slot-btn {
       position: relative;
-      height: 48px;
-      border-radius: 14px;
+      height: 44px;
+      border-radius: 12px;
       background: var(--bg-surface);
       border: 1.5px solid transparent;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+      transition: transform 130ms ease, border-color 130ms ease, box-shadow 130ms ease;
     }
     .react-slot-btn .react-emoji-glyph {
-      font-size: 24px;
+      font-size: 23px;
       line-height: 1;
-      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-    }
-    .react-slot-btn .react-svg-glyph,
-    .react-slot-btn svg {
       width: 26px;
       height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    }
+    .react-slot-btn .react-pack-img,
+    .react-slot-btn .react-svg-glyph,
+    .react-slot-btn svg {
+      width: 25px;
+      height: 25px;
+      object-fit: contain;
       display: block;
     }
     .react-slot-btn.is-target {
       border-color: var(--accent);
       background: var(--accent-soft);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
-      transform: translateY(-2px);
+      transform: translateY(-1px);
     }
     .react-slot-btn.just-updated {
-      animation: reactSlotPop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: reactSlotPop 220ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     @keyframes reactSlotPop {
       0% { transform: scale(0.75); }
@@ -2582,7 +2806,7 @@
       position: absolute;
       bottom: 2px;
       right: 4px;
-      font-size: 9px;
+      font-size: 8.5px;
       font-weight: 700;
       color: var(--text-muted);
       line-height: 1;
@@ -2591,217 +2815,194 @@
       color: var(--accent);
     }
 
-    /* Native Device Keyboard Emoji Input */
-    .reaction-kbd-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 0 10px 0 12px;
-      height: 42px;
-      border-radius: 14px;
-      background: var(--bg-input);
-      border: 1.5px solid var(--border);
-      transition: border-color 140ms ease, box-shadow 140ms ease;
-      flex-shrink: 0;
-    }
-    .reaction-kbd-wrap:focus-within {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
-    }
-    .reaction-kbd-icon {
-      color: var(--text-secondary);
-      display: inline-flex;
-      flex-shrink: 0;
-    }
-    .reaction-kbd-input {
-      flex: 1;
-      min-width: 0;
-      border: none;
-      background: transparent;
-      color: var(--text-primary);
-      font-size: 13.5px;
-      outline: none;
-      padding: 6px 0;
-    }
-    .reaction-kbd-input::placeholder {
-      color: var(--text-muted);
-    }
-    .reaction-kbd-badge {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      padding: 3px 7px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      flex-shrink: 0;
-    }
-    .reaction-kbd-hint {
-      min-height: 14px;
-      font-size: 11px;
-      color: var(--accent);
-      margin-top: 3px;
-      padding-left: 4px;
-      flex-shrink: 0;
-    }
-    .reaction-picker-hint {
-      font-size: 11.5px;
-      color: var(--text-secondary);
-      margin: 0 0 8px;
-      flex-shrink: 0;
-    }
-
-    /* Segmented Tabs: Emojis vs Custom SVGs (PRO) */
-    .reaction-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      padding: 4px;
-      border-radius: 14px;
-      background: var(--bg-input);
-      margin-bottom: 8px;
-      flex-shrink: 0;
-    }
-    .reaction-tab-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      height: 34px;
-      border-radius: 10px;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      background: transparent;
-      transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
-    }
-    .reaction-tab-btn.active {
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
-    }
-    .reaction-tab-pro {
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      padding: 2px 5px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #f59e0b, #eab308);
-      color: #1c1917;
-    }
-
-    /* Recent Row */
-    .reaction-recent-section {
-      margin-bottom: 6px;
-      flex-shrink: 0;
-    }
-    .reaction-mini-label {
-      font-size: 10.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-    .reaction-recent-row {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      padding-bottom: 2px;
-    }
-    .reaction-recent-row::-webkit-scrollbar { display: none; }
-
-    /* Emoji Category Pills */
-    .reaction-emoji-cats {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      margin-bottom: 8px;
-      padding-bottom: 2px;
-      flex-shrink: 0;
-    }
-    .reaction-emoji-cats::-webkit-scrollbar { display: none; }
-    .react-cat-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 600;
-      white-space: nowrap;
-      color: var(--text-secondary);
-      background: var(--bg-input);
-      border: 1px solid transparent;
-      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
-    }
-    .react-cat-pill.active {
-      background: var(--accent-soft);
-      color: var(--accent);
-      border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-    }
-
-    /* Scrollable Grid Container */
+    /* Scrollable Picker Body */
     .reaction-picker-scroll {
       flex: 1;
-      min-height: 180px;
+      min-height: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
-      padding-right: 2px;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 2px 6px;
+      scrollbar-width: thin;
+    }
+    .reaction-picker-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    /* Standard Emoji Grid */
+    .react-sec-block {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .react-cat-section {
+      content-visibility: auto;
+      contain-intrinsic-size: 1px 220px;
+    }
+    .react-sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 2px;
+    }
+    .react-sec-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    /* Compact Corner Customize Button (WhatsApp "Edit" position) */
+    .react-corner-customize-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+      transition: transform 120ms ease, background 120ms ease;
+    }
+    .react-corner-customize-btn:hover,
+    .react-corner-customize-btn:active {
+      background: color-mix(in srgb, var(--accent-soft) 75%, var(--accent) 25%);
+      transform: scale(0.97);
+    }
+
+    /* Default 6 Quick Reactions Strip */
+    .react-default-strip {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      padding: 3px 2px;
+    }
+    .react-default-item {
+      height: 40px !important;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--bg-input) 62%, transparent);
+    }
+
+    /* 8-Column Emoji Grid (Frequently used 8–16 & all 8 categories) */
     .reaction-emoji-grid {
       display: grid;
       grid-template-columns: repeat(8, 1fr);
-      gap: 4px;
-      padding-bottom: 6px;
-    }
-    @media (max-width: 360px) {
-      .reaction-emoji-grid {
-        grid-template-columns: repeat(7, 1fr);
-      }
+      gap: 2px;
     }
     .react-emoji-btn {
       position: relative;
       height: 40px;
-      border-radius: 12px;
+      border-radius: 11px;
       background: transparent;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: transform 110ms ease, background 110ms ease;
-      flex-shrink: 0;
-    }
-    .react-recent-btn {
-      width: 38px;
-      height: 38px;
-      background: var(--bg-input);
+      transition: transform 100ms ease, background 100ms ease;
+      padding: 0;
     }
     .react-emoji-btn .react-emoji-glyph {
-      font-size: 24px;
+      font-size: 25px;
       line-height: 1;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    }
+    .react-emoji-btn .react-pack-img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
     }
     .react-emoji-btn .react-svg-glyph,
     .react-emoji-btn svg {
-      width: 24px;
-      height: 24px;
+      width: 26px;
+      height: 26px;
       display: block;
     }
     .react-emoji-btn:hover,
     .react-emoji-btn:active {
       background: var(--bg-surface-hover);
-      transform: scale(1.14);
+      transform: scale(1.15);
     }
     .react-emoji-btn.is-active {
       background: var(--accent-soft);
       box-shadow: inset 0 0 0 1.5px var(--accent);
+    }
+
+    /* WhatsApp-style Sticky Bottom Category Icon Dock */
+    .reaction-cat-dock {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      align-items: center;
+      gap: 2px;
+      padding: 6px 2px 2px;
+      margin-top: 2px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .reaction-dock-btn {
+      height: 32px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      background: transparent;
+      transition: background 120ms ease, color 120ms ease, transform 100ms ease;
+    }
+    .reaction-dock-btn svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+    .reaction-dock-btn:hover,
+    .reaction-dock-btn:active {
+      color: var(--text-primary);
+      background: var(--bg-input);
+    }
+    .reaction-dock-btn.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Empty Search State */
+    .reaction-empty-search {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+      padding: 36px 16px;
+      color: var(--text-secondary);
+    }
+    .reaction-empty-ico {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--bg-input);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+    .reaction-empty-search strong {
+      font-size: 13.5px;
+      color: var(--text-primary);
+    }
+    .reaction-empty-search span {
+      font-size: 11.5px;
+      color: var(--text-muted);
     }
 
     /* Custom SVG Pack Sections & Cards */
@@ -2809,28 +3010,37 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 9px 12px;
+      padding: 8px 11px;
       margin-bottom: 8px;
       border-radius: 14px;
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(234, 179, 8, 0.08));
-      border: 1px solid rgba(245, 158, 11, 0.35);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(234, 179, 8, 0.06));
+      border: 1px solid rgba(245, 158, 11, 0.34);
       flex-shrink: 0;
     }
     .rspb-icon {
-      font-size: 20px;
-      line-height: 1;
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #fef08a, #f59e0b);
+      color: #291502;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.32);
     }
     .rspb-text {
       display: flex;
       flex-direction: column;
       gap: 1px;
+      min-width: 0;
     }
     .rspb-text strong {
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--text-primary);
     }
     .rspb-text span {
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--text-secondary);
     }
 
@@ -2844,17 +3054,24 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 6px;
+      gap: 8px;
+      margin-bottom: 7px;
+      padding: 0 2px;
+    }
+    .react-svg-head-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     .react-svg-section-title {
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 700;
-      color: var(--text-secondary);
+      color: var(--text-primary);
     }
     .react-svg-tier-pill {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 999px;
     }
     .react-svg-tier-pill.is-free {
@@ -2862,7 +3079,7 @@
       color: var(--text-secondary);
     }
     .react-svg-tier-pill.is-premium {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(234, 179, 8, 0.14));
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(234, 179, 8, 0.12));
       color: #f59e0b;
       border: 1px solid rgba(245, 158, 11, 0.35);
     }
@@ -2870,7 +3087,7 @@
     .reaction-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      gap: 7px;
     }
     .reaction-grid-item {
       position: relative;
@@ -2878,18 +3095,18 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      padding: 10px 6px;
+      gap: 4px;
+      padding: 9px 5px 8px;
       border-radius: 14px;
       background: var(--bg-input);
       border: 1.5px solid transparent;
       color: var(--text-secondary);
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 600;
       transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
     }
     .reaction-grid-item.is-premium-card {
-      background: linear-gradient(160deg, var(--bg-input), color-mix(in srgb, var(--bg-input) 88%, #f59e0b 12%));
+      background: linear-gradient(155deg, var(--bg-input), color-mix(in srgb, var(--bg-input) 88%, #f59e0b 12%));
       border-color: rgba(245, 158, 11, 0.18);
     }
     .reaction-grid-item.is-locked {
@@ -2901,15 +3118,15 @@
       transform: scale(0.96);
     }
     .reaction-svg-icon-wrap {
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .reaction-grid-item svg {
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       display: block;
     }
     .reaction-svg-label {
@@ -2925,14 +3142,14 @@
     }
     .reaction-slot-badge {
       position: absolute;
-      top: 4px;
-      right: 4px;
+      top: 3px;
+      right: 3px;
       width: 16px;
       height: 16px;
       border-radius: 50%;
       background: var(--accent);
       color: #ffffff;
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 700;
       display: flex;
       align-items: center;
@@ -2943,10 +3160,10 @@
       position: absolute;
       top: 5px;
       left: 5px;
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       border-radius: 50%;
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(15, 23, 42, 0.76);
       color: #fbbf24;
       display: flex;
       align-items: center;
@@ -2956,17 +3173,85 @@
       position: absolute;
       top: 4px;
       left: 6px;
-      font-size: 10px;
+      font-size: 9.5px;
       color: #f59e0b;
       line-height: 1;
+    }
+    .reaction-free-dot {
+      position: absolute;
+      top: 4px;
+      left: 5px;
+      font-size: 7.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      padding: 1px 4px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      color: var(--accent);
+      line-height: 1.2;
+    }
+
+    /* Stickers Tab — Coming Soon Card */
+    .reaction-stickers-soon-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 220px;
+      padding: 16px 8px;
+    }
+    .reaction-stickers-soon-card {
+      width: 100%;
+      max-width: 300px;
+      padding: 22px 18px;
+      border-radius: 18px;
+      background: linear-gradient(160deg, var(--bg-input), color-mix(in srgb, var(--bg-input) 88%, var(--accent) 12%));
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+    }
+    .reaction-stickers-soon-art {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+    }
+    .reaction-stickers-soon-pill {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .reaction-stickers-soon-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .reaction-stickers-soon-sub {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-secondary);
     }
 
     .reaction-customize-footer {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-top: 10px;
-      padding-top: 10px;
+      margin-top: 6px;
+      padding-top: 8px;
       border-top: 1px solid var(--border);
       gap: 8px;
       flex-shrink: 0;
