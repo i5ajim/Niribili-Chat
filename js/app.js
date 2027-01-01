@@ -549,6 +549,11 @@ function applyChatBubbleTheme(themeKey) {
   els.activeChat.style.removeProperty("--custom-bar-shadow");
   els.activeChat.style.removeProperty("--custom-call-border");
   els.activeChat.style.removeProperty("--custom-call-bg");
+  els.activeChat.style.removeProperty("--reply-bg");
+  els.activeChat.style.removeProperty("--reply-bg-hover");
+  els.activeChat.style.removeProperty("--reply-border");
+  els.activeChat.style.removeProperty("--reply-text");
+  els.activeChat.style.removeProperty("--reply-sender-color");
 
   // Automatically load per-chat custom theme if saved locally
   if (state && state.activeChatUid && typeof window.loadAndApplyCustomChatTheme === "function" && themeKey === "custom") {
@@ -4935,9 +4940,9 @@ function buildReplyThreadElement(msg, isOut, isGroupChat) {
     const replySenderLabel = resolvedReply.label;
     senderTag = document.createElement("span");
     senderTag.className = "msg-reply-sender";
-    senderTag.style.color = isReplyToMe
-      ? "var(--chat-accent, #60a5fa)"
-      : (isGroupChat ? window.NiribiliGroups.pickSenderColor(resolvedReply.uid || replySenderLabel) : "#c4b5fd");
+    if (isGroupChat && !isReplyToMe) {
+      senderTag.style.color = window.NiribiliGroups.pickSenderColor(resolvedReply.uid || replySenderLabel);
+    }
     senderTag.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg><span></span>`;
     senderTag.querySelector("span").textContent = replySenderLabel;
   }

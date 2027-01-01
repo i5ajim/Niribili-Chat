@@ -556,14 +556,26 @@ export function initNiribiliUiFeatures(deps) {
         host.style.setProperty("--custom-call-border", callBorder);
         host.style.setProperty("--custom-call-bg", callBg);
 
-        host.style.setProperty("--bubble-out-bg", cfg.outColor || "#3b6ef5");
+        const outCol = cfg.outColor || "#3b6ef5";
+        const inCol = cfg.inColor || "#1a2130";
+        const inTxt = contrastText(inCol);
+        const isDarkIn = inTxt === "#ffffff";
+
+        host.style.setProperty("--bubble-out-bg", outCol);
         host.style.setProperty("--bubble-out-border", "rgba(255,255,255,0.14)");
-        host.style.setProperty("--bubble-out-text", contrastText(cfg.outColor || "#3b6ef5"));
-        host.style.setProperty("--bubble-in-bg", cfg.inColor || "#1a2130");
-        host.style.setProperty("--bubble-in-border", "rgba(255,255,255,0.1)");
-        host.style.setProperty("--bubble-in-text", contrastText(cfg.inColor || "#1a2130"));
-        host.style.setProperty("--chat-accent", cfg.outColor || "#3b6ef5");
-        host.style.setProperty("--chat-send-bg", cfg.outColor || "#3b6ef5");
+        host.style.setProperty("--bubble-out-text", contrastText(outCol));
+        host.style.setProperty("--bubble-in-bg", inCol);
+        host.style.setProperty("--bubble-in-border", isDarkIn ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.1)");
+        host.style.setProperty("--bubble-in-text", inTxt);
+        host.style.setProperty("--chat-accent", outCol);
+        host.style.setProperty("--chat-send-bg", outCol);
+
+        // Theme-harmonized Reply Quote Pill palette (matches custom theme in both Light & Dark modes)
+        host.style.setProperty("--reply-bg", `color-mix(in srgb, ${inCol} 80%, ${outCol} 20%)`);
+        host.style.setProperty("--reply-bg-hover", `color-mix(in srgb, ${inCol} 72%, ${outCol} 28%)`);
+        host.style.setProperty("--reply-text", inTxt);
+        host.style.setProperty("--reply-border", isDarkIn ? `color-mix(in srgb, ${outCol} 30%, rgba(255,255,255,0.14))` : `color-mix(in srgb, ${outCol} 24%, rgba(15,23,42,0.1))`);
+        host.style.setProperty("--reply-sender-color", isDarkIn ? `color-mix(in srgb, ${outCol} 42%, #ffffff 58%)` : `color-mix(in srgb, ${outCol} 82%, #0f172a 18%)`);
 
         const appliedName = document.getElementById("prof-theme-applied-name");
         const previewPill = document.getElementById("prof-theme-preview-bubble");
