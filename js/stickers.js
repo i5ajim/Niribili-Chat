@@ -624,18 +624,27 @@ export function initNiribiliStickers(deps) {
   let stickersLoadedOnce = false;
   let stickersVersion = 0;
   let lastRenderedGridKey = "";
+  let recentOrderDirty = false;
+  let saveRecentTimer = null;
   const stickerBlobUrlCache = new Map();
 
   function markStickerRecentlyUsed(stickerId) {
     if (!stickerId) return;
-    recentStickerIds = [stickerId, ...recentStickerIds.filter((id) => id !== stickerId)].slice(0, 48);
-    try {
-      localStorage.setItem(RECENT_STICKERS_KEY, JSON.stringify(recentStickerIds));
-    } catch {}
-    stickersVersion += 1;
-    if (drawerOpen && activeTab === "recent") {
+    const prevFirst = recentStickerIds[0];
+    if (prevFirst !== stickerId) {
+      recentStickerIds = [stickerId, ...recentStickerIds.filter((id) => id !== stickerId)].slice(0, 48);
+      recentOrderDirty = true;
+    }
+    if (saveRecentTimer) clearTimeout(saveRecentTimer);
+    saveRecentTimer = setTimeout(() => {
+      saveRecentTimer = null;
+      try {
+        localStorage.setItem(RECENT_STICKERS_KEY, JSON.stringify(recentStickerIds));
+      } catch {}
+    }, 450);
+    // Do NOT rebuild the visible grid mid-tap — keeps rapid-fire sticker tapping 0ms and prevents tiles jumping under finger.
+    if (drawerOpen && activeTab !== "recent") {
       syncTabButtons();
-      renderDrawerGrid(true);
     }
   }
 
@@ -871,7 +880,7 @@ export function initNiribiliStickers(deps) {
     if (drawerEl) return;
     drawerEl = document.createElement("div");
     drawerEl.id = "nb-sticker-drawer";
-    drawerEl.className = "nb-sticker-drawer hidden";
+    drawerEl.className = "nb-sticker-drawer is-closed";
     drawerEl.setAttribute("role", "region");
     drawerEl.setAttribute("aria-label", "Sticker drawer");
     drawerEl.innerHTML = `
@@ -941,6 +950,10 @@ export function initNiribiliStickers(deps) {
 
     tabRecentBtn.addEventListener("click", () => {
       activeTab = "recent";
+      if (recentOrderDirty) {
+        stickersVersion += 1;
+        recentOrderDirty = false;
+      }
       selectedDeleteIds.clear();
       syncTabButtons();
       syncManageUi();
@@ -2470,36 +2483,186 @@ export function initNiribiliStickers(deps) {
     gridEl.appendChild(frag);
   }
 
+  const stickerBtnDefaultIconHtml = btnOpenStickers ? btnOpenStickers.innerHTML : SVG_ICONS.sticker;
+  let switchingToKeyboard = false;
+  let handoffFallbackTimer = null;
+
+  function clearHandoffTimer() {
+    if (handoffFallbackTimer) {
+      clearTimeout(handoffFallbackTimer);
+      handoffFallbackTimer = null;
+    }
+  }
+
+  function setStickerToggleButtonMode(showingStickers) {
+    if (!btnOpenStickers) return;
+    btnOpenStickers.classList.toggle("is-active", showingStickers);
+    if (showingStickers) {
+      if (btnOpenStickers.dataset.mode !== "keyboard") {
+        btnOpenStickers.innerHTML = SVG_ICONS.keyboard;
+        btnOpenStickers.dataset.mode = "keyboard";
+        btnOpenStickers.title = "Keyboard";
+        btnOpenStickers.setAttribute("aria-label", "Show keyboard");
+      }
+    } else {
+      if (btnOpenStickers.dataset.mode !== "stickers") {
+        btnOpenStickers.innerHTML = stickerBtnDefaultIconHtml;
+        btnOpenStickers.dataset.mode = "stickers";
+        btnOpenStickers.title = "Stickers";
+        btnOpenStickers.setAttribute("aria-label", "Stickers");
+      }
+    }
+  }
+
+  function getViewportMetrics() {
+    const vp = window.__nbViewportState;
+    if (vp && typeof vp.kbHeight === "number") return vp;
+    const vv = window.visualViewport;
+    const fullH = window.innerHeight || 800;
+    const vvh = vv ? Math.round(vv.height) : fullH;
+    const rawKbH = vv ? Math.max(0, Math.round(fullH - vvh)) : 0;
+    return {
+      vvh,
+      baseHeight: fullH,
+      kbOpen: rawKbH > 110,
+      kbCurrentH: rawKbH > 12 ? rawKbH : 0,
+      kbHeight: 296
+    };
+  }
+
+  function setDrawerHeightPx(px) {
+    if (!drawerEl) return;
+    const clamped = Math.max(0, Math.round(px));
+    drawerEl.style.setProperty("--sticker-drawer-h", `${clamped}px`);
+  }
+
+  function syncDrawerWithViewport(vp) {
+    if (!drawerEl || !drawerOpen) return;
+    const kbHeight = Math.max(220, vp.kbHeight || 296);
+    const kbCurrentH = Math.max(0, vp.kbCurrentH || 0);
+    const remaining = Math.max(0, kbHeight - kbCurrentH);
+
+    if (switchingToKeyboard) {
+      setDrawerHeightPx(remaining);
+      if (vp.kbOpen && remaining <= 24) {
+        closeStickerDrawer();
+      }
+      return;
+    }
+
+    // Opening or open: occupy exact space left behind as keyboard retracts (zero jump, zero gap)
+    setDrawerHeightPx(remaining);
+    if (kbCurrentH === 0) {
+      clearHandoffTimer();
+    }
+  }
+
+  window.__nbOnViewportSync = syncDrawerWithViewport;
+
   async function openStickerDrawer() {
     if (!window.canCurrentUserSendStickers()) {
       showToast("Limited User — Sticker sending is disabled. You can still view received stickers.");
       return;
     }
     ensureDrawerDom();
+    clearHandoffTimer();
+    switchingToKeyboard = false;
+
+    if (recentOrderDirty) {
+      stickersVersion += 1;
+      recentOrderDirty = false;
+    }
     activeTab = "recent"; // Always open on Recent tab
     drawerOpen = true;
-    drawerEl.classList.remove("hidden");
-    if (btnOpenStickers) btnOpenStickers.classList.add("is-active");
-    if (els.composerInput) els.composerInput.blur();
-    if (!stickersLoadedOnce) {
-      await loadAllStickersFromDb(false);
+    document.documentElement.classList.add("sticker-drawer-open");
+    drawerEl.classList.remove("is-closed", "hidden");
+    setStickerToggleButtonMode(true);
+
+    const vp = getViewportMetrics();
+    const kbHeight = Math.max(220, vp.kbHeight || 296);
+    const kbClosing = vp.kbOpen || vp.kbCurrentH > 20 || document.activeElement === els.composerInput;
+
+    if (kbClosing) {
+      // Lock drawer height to (kbHeight - kbCurrentH) so composer stays pixel-locked as keyboard closes
+      setDrawerHeightPx(Math.max(0, kbHeight - (vp.kbCurrentH || 0)));
+      if (els.composerInput && document.activeElement === els.composerInput) {
+        els.composerInput.blur();
+      }
+      handoffFallbackTimer = setTimeout(() => {
+        handoffFallbackTimer = null;
+        if (drawerOpen && !switchingToKeyboard) {
+          const latest = getViewportMetrics();
+          if (!latest.kbOpen) {
+            setDrawerHeightPx(Math.max(220, latest.kbHeight || kbHeight));
+          }
+        }
+      }, 360);
+    } else {
+      setDrawerHeightPx(kbHeight);
     }
+
     syncTabButtons();
     syncManageUi();
-    renderDrawerGrid(true);
+    // Only rebuild grid when data/tab actually changed — 0ms instant open when warm!
+    renderDrawerGrid(false);
+
+    if (!stickersLoadedOnce) {
+      await loadAllStickersFromDb(false);
+      syncTabButtons();
+      syncManageUi();
+      renderDrawerGrid(false);
+    }
+  }
+
+  function switchDrawerToKeyboard(options = {}) {
+    const alreadyFocused = Boolean(options.alreadyFocused);
+    if (!drawerOpen) {
+      if (!alreadyFocused && els.composerInput) {
+        try { els.composerInput.focus({ preventScroll: true }); } catch { els.composerInput.focus(); }
+      }
+      return;
+    }
+    clearHandoffTimer();
+    switchingToKeyboard = true;
+    setStickerToggleButtonMode(false);
+
+    if (!alreadyFocused && els.composerInput) {
+      try { els.composerInput.focus({ preventScroll: true }); } catch { els.composerInput.focus(); }
+    }
+
+    // Keep drawer docked at (kbHeight - kbCurrentH) while soft keyboard rises -> ZERO black gap!
+    const vp = getViewportMetrics();
+    syncDrawerWithViewport(vp);
+
+    // Safety fallback for desktop / hardware keyboards where visualViewport doesn't shrink
+    handoffFallbackTimer = setTimeout(() => {
+      handoffFallbackTimer = null;
+      if (switchingToKeyboard) {
+        closeStickerDrawer();
+      }
+    }, 380);
   }
 
   function closeStickerDrawer() {
+    clearHandoffTimer();
     drawerOpen = false;
+    switchingToKeyboard = false;
     manageMode = false;
     selectedDeleteIds.clear();
-    if (drawerEl) drawerEl.classList.add("hidden");
-    if (btnOpenStickers) btnOpenStickers.classList.remove("is-active");
+    document.documentElement.classList.remove("sticker-drawer-open");
+    if (drawerEl) {
+      setDrawerHeightPx(0);
+      drawerEl.classList.add("is-closed");
+    }
+    setStickerToggleButtonMode(false);
   }
 
   function toggleStickerDrawer() {
-    if (drawerOpen) closeStickerDrawer();
-    else openStickerDrawer();
+    if (drawerOpen && !switchingToKeyboard) {
+      switchDrawerToKeyboard({ alreadyFocused: false });
+    } else {
+      openStickerDrawer();
+    }
   }
 
   // =========================================================================
@@ -2776,15 +2939,22 @@ export function initNiribiliStickers(deps) {
 
   // Event wiring
   if (btnOpenStickers) {
+    btnOpenStickers.addEventListener("pointerdown", (e) => {
+      // Prevent button mousedown/pointerdown from prematurely blurring composer before click decides handoff
+      if (document.activeElement === els.composerInput) {
+        e.preventDefault();
+      }
+    });
     btnOpenStickers.addEventListener("click", (e) => {
       e.preventDefault();
-      try { btnOpenStickers.blur(); } catch {}
       toggleStickerDrawer();
     });
   }
   if (els.composerInput) {
     els.composerInput.addEventListener("focus", () => {
-      if (drawerOpen) closeStickerDrawer();
+      if (drawerOpen && !switchingToKeyboard) {
+        switchDrawerToKeyboard({ alreadyFocused: true });
+      }
     });
   }
 
@@ -2844,8 +3014,21 @@ export function initNiribiliStickers(deps) {
     isFav: (id) => cachedFavIds.has(id)
   };
 
-  // Preload sticker cache quietly
-  loadAllStickersFromDb(true);
+  // Preload sticker cache & pre-warm drawer DOM quietly so very first open is 0ms
+  loadAllStickersFromDb(true).then(() => {
+    const prewarm = () => {
+      try {
+        ensureDrawerDom();
+        syncTabButtons();
+        renderDrawerGrid(false);
+      } catch {}
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(prewarm, { timeout: 1200 });
+    } else {
+      setTimeout(prewarm, 180);
+    }
+  }).catch(() => {});
 
   return {
     openStickerDrawer,

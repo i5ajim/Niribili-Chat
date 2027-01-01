@@ -3550,7 +3550,8 @@
       gap: 6px;
       flex-shrink: 0;
     }
-    html.keyboard-open .composer {
+    html.keyboard-open .composer,
+    html.sticker-drawer-open .composer {
       padding: 6px 8px 6px;
     }
 

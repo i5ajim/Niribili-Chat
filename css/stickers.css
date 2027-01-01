@@ -25,6 +25,7 @@
   flex-shrink: 0;
   align-self: flex-end;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   transition: color var(--transition-fast), border-color 0.16s ease, transform 0.14s ease, opacity 0.14s ease;
@@ -79,7 +80,7 @@
 }
 
 /* =========================================================================
-   STICKER DRAWER
+   STICKER DRAWER (Zero-Gap Keyboard-Synced Warm Panel)
    ========================================================================= */
 .nb-sticker-drawer {
   position: relative;
@@ -90,10 +91,11 @@
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  height: 296px;
-  max-height: 46vh;
+  height: var(--sticker-drawer-h, var(--kb-height, 296px));
+  max-height: 55vh;
+  overflow: hidden;
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  animation: nbStickerSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  contain: layout style paint;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -101,18 +103,16 @@
   background: var(--bg-surface, #ffffff);
   border-top: 1px solid var(--border, rgba(15, 23, 42, 0.1));
 }
+.nb-sticker-drawer.is-closed {
+  height: 0 !important;
+  min-height: 0 !important;
+  border-top-width: 0;
+  padding-bottom: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 .nb-sticker-drawer.hidden {
   display: none !important;
-}
-@keyframes nbStickerSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .nb-sticker-drawer-head {
@@ -315,6 +315,8 @@
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
+  contain: layout style;
   padding: 10px 12px 66px;
   -webkit-overflow-scrolling: touch;
 }
@@ -341,8 +343,10 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  touch-action: manipulation;
+  contain: layout style paint;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.1s ease, border-color 0.12s ease;
   overflow: hidden;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -352,7 +356,7 @@
   }
 }
 .nb-sticker-tile:active {
-  transform: scale(0.94);
+  transform: scale(0.91);
 }
 .nb-sticker-tile img {
   width: 100%;

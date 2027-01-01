@@ -15,7 +15,7 @@ import { initNiribiliReactions, DEFAULT_QUICK_REACTIONS } from "/js/reactions.js
 /* =========================================================================
    0. SELF-HEALING STALE HTML SHELL GUARD (Prevents old index.html + new CSS/JS desync)
    ========================================================================= */
-const EXPECTED_APP_SHELL_VERSION = "v47";
+const EXPECTED_APP_SHELL_VERSION = "v48";
 (function guardAppShellVersion() {
   try {
     const url = new URL(window.location.href);
@@ -7102,12 +7102,23 @@ els.composerInput.addEventListener("keydown", (e) => {
 // Live VisualViewport lock: 0px gap above mobile keyboard & fixed header/pinned bar at all times
 (function setupVisualViewportLock() {
   const root = document.documentElement;
+  const KB_HEIGHT_STORAGE_KEY = "niribili_kb_height_v1";
   let baseHeight = window.innerHeight;
   let wasKeyboardOpen = false;
+  let savedKbHeight = 296;
+  try {
+    const stored = Number(localStorage.getItem(KB_HEIGHT_STORAGE_KEY));
+    if (Number.isFinite(stored) && stored >= 210 && stored <= 460) {
+      savedKbHeight = Math.round(stored);
+    }
+  } catch {}
+  root.style.setProperty("--kb-height", `${savedKbHeight}px`);
 
   let lastVvh = -1;
   let lastVvt = -1;
   let lastKbOpen = null;
+  let lastKbCurrentH = -1;
+  let saveKbTimer = null;
 
   function syncViewport() {
     const vv = window.visualViewport;
@@ -7116,7 +7127,23 @@ els.composerInput.addEventListener("keydown", (e) => {
     if (!wasKeyboardOpen && vvh > baseHeight) {
       baseHeight = vvh;
     }
-    const kbOpen = vv ? (vvh < Math.max(baseHeight, window.innerHeight) - 110) : false;
+    const fullH = Math.max(baseHeight, window.innerHeight);
+    const rawKbH = vv ? Math.max(0, Math.round(fullH - vvh)) : 0;
+    const kbOpen = vv ? (rawKbH > 110) : false;
+    const kbCurrentH = rawKbH > 12 ? rawKbH : 0;
+
+    if (kbOpen && rawKbH >= 200 && rawKbH <= 480) {
+      const clamped = Math.max(220, Math.min(440, rawKbH));
+      if (Math.abs(clamped - savedKbHeight) >= 4) {
+        savedKbHeight = clamped;
+        root.style.setProperty("--kb-height", `${savedKbHeight}px`);
+        if (saveKbTimer) clearTimeout(saveKbTimer);
+        saveKbTimer = setTimeout(() => {
+          try { localStorage.setItem(KB_HEIGHT_STORAGE_KEY, String(savedKbHeight)); } catch {}
+        }, 300);
+      }
+    }
+
     if (!kbOpen) {
       const lockedH = Math.max(baseHeight, window.innerHeight, vvh);
       if (lockedH > 0) root.style.setProperty("--chat-wallpaper-h", `${lockedH}px`);
@@ -7130,9 +7157,26 @@ els.composerInput.addEventListener("keydown", (e) => {
       root.style.setProperty("--vvt", `${vvt}px`);
       lastVvt = vvt;
     }
+    if (kbCurrentH !== lastKbCurrentH) {
+      root.style.setProperty("--kb-current-h", `${kbCurrentH}px`);
+      lastKbCurrentH = kbCurrentH;
+    }
     if (kbOpen !== lastKbOpen) {
       root.classList.toggle("keyboard-open", kbOpen);
       lastKbOpen = kbOpen;
+    }
+
+    const vpState = {
+      vvh,
+      vvt,
+      baseHeight: fullH,
+      kbOpen,
+      kbCurrentH,
+      kbHeight: savedKbHeight
+    };
+    window.__nbViewportState = vpState;
+    if (typeof window.__nbOnViewportSync === "function") {
+      try { window.__nbOnViewportSync(vpState); } catch {}
     }
 
     if (window.scrollY !== 0 || window.scrollX !== 0) {
@@ -7154,7 +7198,7 @@ els.composerInput.addEventListener("keydown", (e) => {
   };
   syncViewport();
   if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", scheduleSyncViewport, { passive: true });
+    window.visualViewport.addEventListener("resize", syncViewport, { passive: true });
     window.visualViewport.addEventListener("scroll", scheduleSyncViewport, { passive: true });
   }
   window.addEventListener("resize", scheduleSyncViewport, { passive: true });
