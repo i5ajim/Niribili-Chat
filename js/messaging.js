@@ -50,13 +50,33 @@ export function initNiribiliMessaging(deps) {
     const STATUS_RANK = { failed: -1, sending: 0, sent: 1, delivered: 2, seen: 3 };
 
     // Monotonic status upgrade: prevents race conditions where 'sent' overwrites 'delivered'/'seen'
-    async function upgradeMessageStatus(clientMsgId, nextStatus) {
+    async function upgradeMessageStatus(clientMsgId, nextStatus, receiptTimestamp = 0) {
       const msg = await db.messages.where("clientMsgId").equals(clientMsgId).first();
       if (!msg) return false;
       const curRank = STATUS_RANK[msg.status] ?? 0;
       const nextRank = STATUS_RANK[nextStatus] ?? 0;
       if (nextStatus === "failed" || nextRank > curRank) {
-        await db.messages.where("clientMsgId").equals(clientMsgId).modify({ status: nextStatus });
+        const nowTs = Number(receiptTimestamp) || getAccurateNow();
+        const patch = { status: nextStatus };
+        if (nextStatus === "seen") {
+          patch.seenAt = msg.seenAt || nowTs;
+          if (!msg.deliveredAt) patch.deliveredAt = nowTs;
+        } else if (nextStatus === "delivered") {
+          patch.deliveredAt = msg.deliveredAt || nowTs;
+        }
+        await db.messages.where("clientMsgId").equals(clientMsgId).modify(patch);
+        if (Array.isArray(state.messages)) {
+          const mem = state.messages.find((m) => m && m.clientMsgId === clientMsgId);
+          if (mem) Object.assign(mem, patch);
+        }
+        try {
+          const rowEl = document.querySelector(`.msg-row[data-client-msg-id="${CSS.escape(clientMsgId)}"]`);
+          if (rowEl) {
+            rowEl.dataset.msgStatus = nextStatus;
+            if (patch.seenAt) rowEl.dataset.seenAt = String(patch.seenAt);
+            if (patch.deliveredAt) rowEl.dataset.deliveredAt = String(patch.deliveredAt);
+          }
+        } catch {}
         if (msg.chatUid && state.user && msg.senderUid === state.user.uid && typeof window.updateChatListOutStatus === "function") {
           window.updateChatListOutStatus(msg.chatUid, clientMsgId, nextStatus, msg.timestamp || 0);
         }
@@ -82,8 +102,9 @@ export function initNiribiliMessaging(deps) {
         : (env.targetMsgId ? [env.targetMsgId] : []);
       if (rawIds.length === 0) return;
 
+      const receiptTs = Number(env.timestamp) || getAccurateNow();
       for (const id of rawIds) {
-        const updated = await upgradeMessageStatus(id, env.receiptType);
+        const updated = await upgradeMessageStatus(id, env.receiptType, receiptTs);
         if (updated && state.activeChatUid === env.senderUid) {
           patchMessageStatusInDom(id, env.receiptType);
         }
@@ -840,6 +861,18 @@ export function initNiribiliMessaging(deps) {
       }
 
       if (!exists) {
+        try {
+          const isIncSticker = Boolean(envelope.type === "sticker" || envelope.mediaType === "sticker" || envelope.stickerData);
+          const isIncImage = Boolean(envelope.type === "image" || envelope.mediaType === "image" || envelope.imageUrl);
+          const isIncVoice = Boolean(envelope.type === "voice" || envelope.mediaType === "voice" || envelope.voiceData);
+          const envBytes = new Blob([JSON.stringify(envelope)]).size;
+          if (isIncSticker && typeof window.recordUserStickerUsage === "function") {
+            window.recordUserStickerUsage({ bytes: envBytes, count: 1 });
+          } else if (!isIncImage && !isIncVoice && typeof window.recordUserFirebaseTextUsage === "function") {
+            window.recordUserFirebaseTextUsage({ bytes: envBytes, count: 1 });
+          }
+        } catch {}
+
         const msgRecord = {
           clientMsgId,
           chatUid: senderUid,
@@ -1066,6 +1099,11 @@ export function initNiribiliMessaging(deps) {
             const ok = await window.NiribiliGroups.fanoutGroupMessage(receiverUid, grpPayload);
             await persistPromise;
             if (ok) {
+              try {
+                if (typeof window.recordUserFirebaseTextUsage === "function") {
+                  window.recordUserFirebaseTextUsage({ bytes: new Blob([JSON.stringify(grpPayload)]).size, count: 1 });
+                }
+              } catch {}
               const upgraded = await upgradeMessageStatus(clientMsgId, "sent");
               if (upgraded && state.activeChatUid === receiverUid) {
                 patchMessageStatusInDom(clientMsgId, "sent");
@@ -1107,6 +1145,7 @@ export function initNiribiliMessaging(deps) {
             Object.assign(payload, enc);
           }
           const pushPreviewText = outgoingPreview;
+          const payloadBytes = new Blob([JSON.stringify(payload)]).size;
 
           if (window.NiribiliTurboNet && typeof window.NiribiliTurboNet.enqueueAndSend === "function") {
             const sentOk = await window.NiribiliTurboNet.enqueueAndSend({
@@ -1118,6 +1157,11 @@ export function initNiribiliMessaging(deps) {
             });
             await persistPromise;
             if (sentOk) {
+              try {
+                if (typeof window.recordUserFirebaseTextUsage === "function") {
+                  window.recordUserFirebaseTextUsage({ bytes: payloadBytes, count: 1 });
+                }
+              } catch {}
               const upgraded = await upgradeMessageStatus(clientMsgId, "sent");
               if (upgraded && state.activeChatUid === receiverUid) {
                 patchMessageStatusInDom(clientMsgId, "sent");
@@ -1131,6 +1175,11 @@ export function initNiribiliMessaging(deps) {
           } else {
             const { rtdb, ref, push } = state.firebase;
             await push(ref(rtdb, `inbox/${receiverUid}`), payload);
+            try {
+              if (typeof window.recordUserFirebaseTextUsage === "function") {
+                window.recordUserFirebaseTextUsage({ bytes: payloadBytes, count: 1 });
+              }
+            } catch {}
             if (typeof triggerBackgroundPush === "function") {
               const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
               Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, pushPreviewText, `chat-${state.user.uid}`, state.user.uid, { timestamp })).catch(() => {});

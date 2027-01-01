@@ -594,19 +594,20 @@
         <form id="composer-form" class="composer">
           <input type="file" id="chat-photo-input" accept="image/*" multiple style="display:none;" />
           <button id="btn-attach-photo" type="button" tabindex="-1" class="composer-attach-btn" aria-label="Send HD photo" title="Send HD photo">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3.5" width="18" height="17" rx="4"></rect>
-              <circle cx="8.75" cy="9.25" r="1.65"></circle>
-              <path d="M21 15.2l-4.65-4.65a1.5 1.5 0 0 0-2.12 0L6.5 18.28"></path>
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="4.5"></rect>
+              <circle cx="8.5" cy="9.5" r="1.5" fill="currentColor" stroke="none"></circle>
+              <path d="M21 15.2l-4.2-4.2a1.6 1.6 0 0 0-2.26 0L8.2 17.3"></path>
+              <path d="M18.6 2.2l.45 1.15 1.15.45-1.15.45-.45 1.15-.45-1.15-1.15-.45 1.15-.45z" fill="currentColor" stroke="none"></path>
             </svg>
           </button>
           <button id="btn-open-stickers" type="button" tabindex="-1" class="composer-sticker-btn" aria-label="Stickers" title="Stickers">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M15.5 3H8.2A5.2 5.2 0 0 0 3 8.2v7.6A5.2 5.2 0 0 0 8.2 21h5.3a2 2 0 0 0 1.41-.59l5.5-5.5A2 2 0 0 0 21 13.5V8.2A5.2 5.2 0 0 0 15.8 3h-.3Z"></path>
-              <path d="M14 20.8V16a2 2 0 0 1 2-2h4.8"></path>
-              <circle cx="9.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"></circle>
-              <circle cx="14.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"></circle>
-              <path d="M9.2 13.4c.8 1 2.2 1.3 3.4.8"></path>
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15.4 3H8.6A5.6 5.6 0 0 0 3 8.6v6.8A5.6 5.6 0 0 0 8.6 21h4.9a2.2 2.2 0 0 0 1.56-.65l5.29-5.29A2.2 2.2 0 0 0 21 13.5V8.6A5.6 5.6 0 0 0 15.4 3Z"></path>
+              <path d="M14.2 20.8v-4.2a2.4 2.4 0 0 1 2.4-2.4h4.2"></path>
+              <circle cx="9.1" cy="10" r="1.05" fill="currentColor" stroke="none"></circle>
+              <circle cx="14.3" cy="10" r="1.05" fill="currentColor" stroke="none"></circle>
+              <path d="M8.9 13.2c1 1.25 2.65 1.55 4.1.75"></path>
             </svg>
           </button>
           <textarea
@@ -2889,97 +2890,125 @@
         <button id="btn-admin-unlock" type="submit" class="btn btn-primary" style="justify-content:center;">Unlock Admin Panel</button>
       </form>
 
-      <!-- Live Dashboard View (Clean & Simple) -->
+      <!-- Live Dashboard View -->
       <div id="admin-dash-view" class="admin-panel-inner hidden">
-        <!-- 1. Storage Overview Card -->
-        <section class="admin-card">
-          <div class="admin-card-head">
-            <div class="admin-card-title">📊 Server Free Space</div>
-            <span id="admin-cld-plan" class="admin-card-pill">Live</span>
-          </div>
-          <div id="admin-cld-error" class="admin-error-msg hidden"></div>
+        <!-- Main Overview Sub-View -->
+        <div id="admin-main-view" class="admin-subview">
+          <!-- 1. Hosting & Bandwidth Overview Card -->
+          <section class="admin-card">
+            <div class="admin-card-head">
+              <div class="admin-card-title">📊 Hosting &amp; Bandwidth</div>
+              <span id="admin-cld-plan" class="admin-card-pill">Live</span>
+            </div>
+            <div id="admin-cld-error" class="admin-error-msg hidden"></div>
 
-          <!-- Cloudinary Simple Meter -->
-          <div class="admin-meter-wrap">
-            <div class="admin-meter-labels">
-              <span>Cloudinary (Photos): <strong id="admin-cld-storage">—</strong></span>
-              <span>Free: <strong id="admin-cld-free-credits">—</strong></span>
+            <!-- Cloudinary (Images) Meter -->
+            <div class="admin-meter-wrap">
+              <div class="admin-meter-labels">
+                <span>Cloudinary (Images): <strong id="admin-cld-storage">—</strong></span>
+                <span>Free: <strong id="admin-cld-free-credits">—</strong></span>
+              </div>
+              <div class="admin-meter-track">
+                <div id="admin-cld-bar" class="admin-meter-fill"></div>
+              </div>
+              <div class="admin-meter-sub">
+                <span>Active: <strong id="admin-cld-resources">—</strong></span>
+                <span>Image BW: <strong id="admin-cld-bandwidth">—</strong></span>
+              </div>
             </div>
-            <div class="admin-meter-track">
-              <div id="admin-cld-bar" class="admin-meter-fill"></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted,#9aa0a6);margin-top:2px;">
-              <span>Active: <strong id="admin-cld-resources" style="color:var(--text,#fff);">—</strong></span>
-              <span>Bandwidth: <strong id="admin-cld-bandwidth" style="color:var(--text,#fff);">—</strong></span>
-            </div>
-          </div>
 
-          <!-- Firebase Simple Meter -->
-          <div class="admin-meter-wrap" style="padding-top:10px;border-top:1px solid var(--border,rgba(255,255,255,0.08));">
-            <div class="admin-meter-labels">
-              <span>Firebase (Chats): <strong id="admin-fb-used">—</strong></span>
-              <span>Free: <strong id="admin-fb-free">—</strong></span>
+            <!-- Stickers Bandwidth Meter -->
+            <div class="admin-meter-wrap admin-meter-sep">
+              <div class="admin-meter-labels">
+                <span>Stickers Bandwidth: <strong id="admin-stk-bw">—</strong></span>
+                <span>Sent/Recv: <strong id="admin-stk-count">—</strong></span>
+              </div>
+              <div class="admin-meter-track">
+                <div id="admin-stk-bar" class="admin-meter-fill admin-meter-fill-sticker"></div>
+              </div>
+              <div class="admin-meter-sub">
+                <span>Tracked across active users</span>
+                <span>Share of FB: <strong id="admin-stk-share">—</strong></span>
+              </div>
             </div>
-            <div class="admin-meter-track">
-              <div id="admin-fb-bar" class="admin-meter-fill"></div>
-            </div>
-          </div>
 
-          <!-- Vercel Bandwidth Meter (100 GB/mo Free) -->
-          <div class="admin-meter-wrap" style="padding-top:10px;border-top:1px solid var(--border,rgba(255,255,255,0.08));">
-            <div class="admin-meter-labels">
-              <span>Vercel (Bandwidth): <strong id="admin-vc-used">—</strong></span>
-              <span>Free: <strong id="admin-vc-free">—</strong></span>
+            <!-- Firebase (RTDB & Text) Meter -->
+            <div class="admin-meter-wrap admin-meter-sep">
+              <div class="admin-meter-labels">
+                <span>Firebase (RTDB): <strong id="admin-fb-used">—</strong></span>
+                <span>Free: <strong id="admin-fb-free">—</strong></span>
+              </div>
+              <div class="admin-meter-track">
+                <div id="admin-fb-bar" class="admin-meter-fill"></div>
+              </div>
+              <div class="admin-meter-sub">
+                <span>Text BW: <strong id="admin-fb-text-bw">—</strong></span>
+                <span>Total FB BW: <strong id="admin-fb-total-bw">—</strong></span>
+              </div>
             </div>
-            <div class="admin-meter-track">
-              <div id="admin-vc-bar" class="admin-meter-fill"></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--text-muted,#9aa0a6);margin-top:2px;">
-              <span>This month: <strong id="admin-vc-loads" style="color:var(--text,#fff);">—</strong> · 100 GB/mo</span>
-              <a href="https://vercel.com/dashboard/usage" target="_blank" rel="noopener noreferrer" style="color:var(--accent,#60a5fa);text-decoration:none;font-weight:600;">Vercel Usage ↗</a>
-            </div>
-          </div>
 
-          <!-- 4 Clean Key Numbers -->
-          <div class="admin-stat-grid">
-            <div class="admin-stat-box">
-              <span class="admin-stat-label">Total Users</span>
-              <span id="admin-fb-users" class="admin-stat-val">—</span>
+            <!-- Vercel Hosting Bandwidth Meter (100 GB/mo Free) -->
+            <div class="admin-meter-wrap admin-meter-sep">
+              <div class="admin-meter-labels">
+                <span>Vercel Hosting: <strong id="admin-vc-used">—</strong></span>
+                <span>Left: <strong id="admin-vc-free">—</strong></span>
+              </div>
+              <div class="admin-meter-track">
+                <div id="admin-vc-bar" class="admin-meter-fill admin-meter-fill-vercel"></div>
+              </div>
+              <div class="admin-meter-sub">
+                <span>This month: <strong id="admin-vc-loads">—</strong> · 100 GB/mo</span>
+                <a href="https://vercel.com/dashboard/usage" target="_blank" rel="noopener noreferrer" style="color:var(--accent,#60a5fa);text-decoration:none;font-weight:600;">Vercel Usage ↗</a>
+              </div>
             </div>
-            <div class="admin-stat-box">
-              <span class="admin-stat-label">Online Now</span>
-              <span id="admin-fb-online" class="admin-stat-val">—</span>
-            </div>
-            <div class="admin-stat-box">
-              <span class="admin-stat-label">Drive Backed</span>
-              <span id="admin-loc-drive" class="admin-stat-val">—</span>
-            </div>
-            <div class="admin-stat-box">
-              <span class="admin-stat-label">Auto-Cleaned</span>
-              <span id="admin-loc-cleaned" class="admin-stat-val">—</span>
-            </div>
-          </div>
 
-          <div id="admin-fb-rules-hint" class="admin-rules-hint hidden">
-            <div>Firebase Rules আপডেট করে Publish না করলে সব ইউজার দেখাবে না।</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button id="btn-copy-admin-uid" type="button" class="btn btn-secondary btn-sm">Copy My UID</button>
-              <button id="btn-copy-admin-rules" type="button" class="btn btn-primary btn-sm">Copy Firebase Rules</button>
+            <!-- 4 Key Summary Numbers -->
+            <div class="admin-stat-grid">
+              <div class="admin-stat-box">
+                <span class="admin-stat-label">Active Users</span>
+                <span id="admin-fb-users" class="admin-stat-val">—</span>
+              </div>
+              <div class="admin-stat-box">
+                <span class="admin-stat-label">Online Now</span>
+                <span id="admin-fb-online" class="admin-stat-val">—</span>
+              </div>
+              <div class="admin-stat-box">
+                <span class="admin-stat-label">Drive Backed</span>
+                <span id="admin-loc-drive" class="admin-stat-val">—</span>
+              </div>
+              <div class="admin-stat-box">
+                <span class="admin-stat-label">Auto-Cleaned</span>
+                <span id="admin-loc-cleaned" class="admin-stat-val">—</span>
+              </div>
             </div>
-          </div>
-          <button id="btn-admin-cleanup-now" type="button" class="btn btn-primary btn-sm" style="justify-content:center;">Sync Drive Backup &amp; Clean Now</button>
-        </section>
 
-        <!-- 2. All Users Simple List -->
-        <section class="admin-card">
-          <div class="admin-card-head">
-            <div class="admin-card-title">👥 Users Usage</div>
-            <span id="admin-users-count-pill" class="admin-card-pill">0 users</span>
-          </div>
-          <div id="admin-users-list" class="admin-user-list">
-            <div style="font-size:12.5px;color:var(--text-muted,#9aa0a6);">Loading…</div>
-          </div>
-        </section>
+            <div id="admin-fb-rules-hint" class="admin-rules-hint hidden">
+              <div>Firebase Rules আপডেট করে Publish না করলে সব ইউজার দেখাবে না।</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="btn-copy-admin-uid" type="button" class="btn btn-secondary btn-sm">Copy My UID</button>
+                <button id="btn-copy-admin-rules" type="button" class="btn btn-primary btn-sm">Copy Firebase Rules</button>
+              </div>
+            </div>
+            <button id="btn-admin-cleanup-now" type="button" class="btn btn-primary btn-sm" style="justify-content:center;">Sync Drive Backup &amp; Clean Now</button>
+          </section>
+
+          <!-- 2. Compact Active Users List -->
+          <section class="admin-card">
+            <div class="admin-card-head">
+              <div class="admin-card-title">👥 Active Users</div>
+              <span id="admin-users-count-pill" class="admin-card-pill">0 active</span>
+            </div>
+            <div class="admin-user-search-wrap">
+              <input id="admin-user-search" type="search" class="input admin-user-search" placeholder="Search active user by name or @username..." autocomplete="off" />
+            </div>
+            <div id="admin-users-list" class="admin-user-list">
+              <div style="font-size:12.5px;color:var(--text-muted,#9aa0a6);">Loading…</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Per-User Personal Admin Panel Sub-View -->
+        <div id="admin-user-detail-view" class="admin-subview hidden"></div>
       </div>
     </div>
   </div>

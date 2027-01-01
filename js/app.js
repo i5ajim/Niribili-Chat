@@ -4356,13 +4356,185 @@ function attachBubbleInteractions(bubbleEl, wrapEl, hintEl, msg, isOut) {
     }
     if (!isOut && !msg.unsent) {
       openFloatingReactionBar(msg, bubbleEl, false, false);
+      return;
+    }
+    if (isOut && !msg.unsent) {
+      if (e.target && e.target.closest && e.target.closest("a, button, audio, video, .chat-img-wrap, .msg-reply-thread")) {
+        return;
+      }
+      openMessageSeenPopup(msg, bubbleEl);
     }
   });
 
   bubbleEl.addEventListener("contextmenu", (e) => {
     e.preventDefault();
+    closeMessageSeenPopup();
     openFloatingReactionBar(msg, bubbleEl, true, isOut);
   });
+}
+
+/* =========================================================================
+   SINGLE-TAP MESSAGE SEEN TIMESTAMP POPUP
+   ========================================================================= */
+let _nbSeenPopupEl = null;
+let _nbSeenPopupAnchorId = null;
+
+function formatSeenPopupDateTime(ts) {
+  const n = Number(ts || 0);
+  if (!n || !Number.isFinite(n)) return "";
+  const d = new Date(n);
+  const now = new Date();
+  const timeStr = typeof formatTime === "function"
+    ? formatTime(n)
+    : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  if (sameDay) return `Today, ${timeStr}`;
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  const isYest = d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate();
+  if (isYest) return `Yesterday, ${timeStr}`;
+  const dateStr = d.toLocaleDateString([], { month: "short", day: "numeric" });
+  return `${dateStr}, ${timeStr}`;
+}
+
+function closeMessageSeenPopup() {
+  _nbSeenPopupAnchorId = null;
+  if (_nbSeenPopupEl) {
+    _nbSeenPopupEl.classList.add("hidden");
+  }
+}
+
+async function openMessageSeenPopup(msg, bubbleEl) {
+  if (!msg || !bubbleEl) return;
+  const msgKey = msg.clientMsgId || String(msg.id || msg.timestamp || "");
+  if (_nbSeenPopupEl && !_nbSeenPopupEl.classList.contains("hidden") && _nbSeenPopupAnchorId === msgKey) {
+    closeMessageSeenPopup();
+    return;
+  }
+
+  closeFloatingReactionBar();
+
+  // Pull freshest message data from memory or DB so live receipts always reflect immediately
+  let latest = msg;
+  if (msg.clientMsgId && Array.isArray(state.messages)) {
+    const mem = state.messages.find((m) => m && m.clientMsgId === msg.clientMsgId);
+    if (mem) latest = mem;
+  }
+  if (msg.clientMsgId && db && db.messages && !latest.seenAt) {
+    try {
+      const dbRec = await db.messages.where("clientMsgId").equals(msg.clientMsgId).first();
+      if (dbRec) latest = dbRec;
+    } catch {}
+  }
+
+  const rowEl = bubbleEl.closest ? bubbleEl.closest(".msg-row") : null;
+  const status = (rowEl && rowEl.dataset && rowEl.dataset.msgStatus) || latest.status || "sent";
+  const seenAt = Number((rowEl && rowEl.dataset && rowEl.dataset.seenAt) || latest.seenAt || 0);
+  const deliveredAt = Number((rowEl && rowEl.dataset && rowEl.dataset.deliveredAt) || latest.deliveredAt || 0);
+  const sentAt = Number(latest.timestamp || 0);
+  const chatUid = latest.chatUid || state.activeChatUid || "";
+  const isGrp = String(chatUid).startsWith("grp_");
+  const isSaved = chatUid === SAVED_CHAT_UID;
+
+  if (!_nbSeenPopupEl) {
+    _nbSeenPopupEl = document.createElement("div");
+    _nbSeenPopupEl.id = "nb-seen-popup";
+    _nbSeenPopupEl.className = "nb-seen-popup hidden";
+    _nbSeenPopupEl.setAttribute("role", "status");
+    document.body.appendChild(_nbSeenPopupEl);
+
+    document.addEventListener("click", (ev) => {
+      if (!_nbSeenPopupEl || _nbSeenPopupEl.classList.contains("hidden")) return;
+      if (_nbSeenPopupEl.contains(ev.target)) return;
+      closeMessageSeenPopup();
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") closeMessageSeenPopup();
+    });
+    if (els.messagesContainer) {
+      els.messagesContainer.addEventListener("scroll", () => closeMessageSeenPopup(), { passive: true });
+    }
+  }
+
+  const tickDoubleSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12.5l5 5L17 7"></path><path d="M8.5 12.5l5 5L23 7"></path></svg>`;
+  const tickSingleSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+  const clockSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>`;
+
+  let primaryHtml = "";
+  let secondaryHtml = "";
+
+  if (isSaved) {
+    primaryHtml = `<span class="nb-seen-pop-ico is-seen">${tickSingleSvg}</span><span class="nb-seen-pop-main">Saved · ${formatSeenPopupDateTime(sentAt) || "Just now"}</span>`;
+  } else if (isGrp) {
+    const seenList = Array.isArray(latest.seenBy) ? latest.seenBy : [];
+    const seenCount = seenList.length;
+    let latestGrpSeenTs = 0;
+    for (const s of seenList) {
+      const ts = typeof s === "object" && s ? Number(s.seenAt || 0) : 0;
+      if (ts > latestGrpSeenTs) latestGrpSeenTs = ts;
+    }
+    const label = seenCount > 0
+      ? `Seen by ${seenCount}${latestGrpSeenTs ? " · " + formatSeenPopupDateTime(latestGrpSeenTs) : ""}`
+      : (status === "delivered" ? "Delivered · Not seen yet" : "Sent · Not seen yet");
+    primaryHtml = `
+      <span class="nb-seen-pop-ico ${seenCount > 0 ? "is-seen" : ""}">${seenCount > 0 ? tickDoubleSvg : tickSingleSvg}</span>
+      <span class="nb-seen-pop-main">${label}</span>
+      <button type="button" class="nb-seen-pop-grp-btn" id="btn-nb-seen-grp-info">Details ›</button>
+    `;
+    if (sentAt) {
+      secondaryHtml = `<div class="nb-seen-pop-sub">Sent · ${formatSeenPopupDateTime(sentAt)}</div>`;
+    }
+  } else if (status === "seen") {
+    const seenText = seenAt ? `Seen · ${formatSeenPopupDateTime(seenAt)}` : "Seen";
+    primaryHtml = `<span class="nb-seen-pop-ico is-seen">${tickDoubleSvg}</span><span class="nb-seen-pop-main">${seenText}</span>`;
+    if (sentAt) {
+      secondaryHtml = `<div class="nb-seen-pop-sub">Sent · ${formatSeenPopupDateTime(sentAt)}</div>`;
+    }
+  } else if (status === "delivered") {
+    const delText = deliveredAt ? `Delivered · ${formatSeenPopupDateTime(deliveredAt)}` : "Delivered · Not seen yet";
+    primaryHtml = `<span class="nb-seen-pop-ico is-delivered">${tickDoubleSvg}</span><span class="nb-seen-pop-main">${delText}</span>`;
+    if (sentAt) {
+      secondaryHtml = `<div class="nb-seen-pop-sub">Sent · ${formatSeenPopupDateTime(sentAt)} · Not seen yet</div>`;
+    }
+  } else if (status === "sending") {
+    primaryHtml = `<span class="nb-seen-pop-ico">${clockSvg}</span><span class="nb-seen-pop-main">Sending…</span>`;
+  } else if (status === "failed") {
+    primaryHtml = `<span class="nb-seen-pop-ico is-failed">!</span><span class="nb-seen-pop-main">Failed to send</span>`;
+  } else {
+    primaryHtml = `<span class="nb-seen-pop-ico">${tickSingleSvg}</span><span class="nb-seen-pop-main">Sent · ${formatSeenPopupDateTime(sentAt) || "Just now"}</span>`;
+    secondaryHtml = `<div class="nb-seen-pop-sub">Not seen yet</div>`;
+  }
+
+  _nbSeenPopupEl.innerHTML = `<div class="nb-seen-pop-row">${primaryHtml}</div>${secondaryHtml}`;
+  _nbSeenPopupEl.classList.remove("hidden");
+  _nbSeenPopupAnchorId = msgKey;
+
+  const grpInfoBtn = _nbSeenPopupEl.querySelector("#btn-nb-seen-grp-info");
+  if (grpInfoBtn) {
+    grpInfoBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      closeMessageSeenPopup();
+      if (window.NiribiliGroups && typeof window.NiribiliGroups.openSeenInfoModal === "function") {
+        window.NiribiliGroups.openSeenInfoModal(chatUid, latest);
+      }
+    });
+  }
+
+  // Position cleanly above the tapped bubble (or below if near the top edge)
+  const rect = bubbleEl.getBoundingClientRect();
+  const popRect = _nbSeenPopupEl.getBoundingClientRect();
+  const margin = 10;
+  let top = rect.top - popRect.height - 8;
+  if (top < 64) {
+    top = rect.bottom + 8;
+  }
+  let left = rect.right - popRect.width;
+  if (left < margin) left = margin;
+  if (left + popRect.width > window.innerWidth - margin) {
+    left = Math.max(margin, window.innerWidth - popRect.width - margin);
+  }
+  _nbSeenPopupEl.style.top = `${Math.round(top)}px`;
+  _nbSeenPopupEl.style.left = `${Math.round(left)}px`;
 }
 
 const EMOJI_PACKS = {

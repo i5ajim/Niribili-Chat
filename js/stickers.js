@@ -20,6 +20,7 @@ const MAX_ANIMATED_STICKER_BYTES = 240 * 1024;     // 240KB HD delta-compressed 
 const STICKER_CANVAS_SIZE = 320;                   // 2x Retina for 148px chat display
 
 const SVG_ICONS = {
+  clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>`,
   starOutline: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`,
   starFilled: `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`,
   sticker: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H8.2A5.2 5.2 0 0 0 3 8.2v7.6A5.2 5.2 0 0 0 8.2 21h5.3a2 2 0 0 0 1.41-.59l5.5-5.5A2 2 0 0 0 21 13.5V8.2A5.2 5.2 0 0 0 15.8 3h-.3Z"></path><path d="M14 20.8V16a2 2 0 0 1 2-2h4.8"></path><circle cx="9.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"></circle><circle cx="14.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"></circle><path d="M9.2 13.4c.8 1 2.2 1.3 3.4.8"></path></svg>`,
@@ -608,16 +609,35 @@ export function initNiribiliStickers(deps) {
     }
   } catch {}
 
+  const RECENT_STICKERS_KEY = "niribili_recent_stickers_v1";
   let drawerOpen = false;
-  let activeTab = "favs"; // "favs" | "mine"
+  let activeTab = "recent"; // "recent" | "mine" | "favs"
   let manageMode = false;
   let selectedDeleteIds = new Set();
   let cachedStickers = [];
   let cachedFavIds = new Set();
+  let recentStickerIds = [];
+  try {
+    const rawRec = JSON.parse(localStorage.getItem(RECENT_STICKERS_KEY) || "[]");
+    if (Array.isArray(rawRec)) recentStickerIds = rawRec.filter((x) => typeof x === "string" && x);
+  } catch {}
   let stickersLoadedOnce = false;
   let stickersVersion = 0;
   let lastRenderedGridKey = "";
   const stickerBlobUrlCache = new Map();
+
+  function markStickerRecentlyUsed(stickerId) {
+    if (!stickerId) return;
+    recentStickerIds = [stickerId, ...recentStickerIds.filter((id) => id !== stickerId)].slice(0, 48);
+    try {
+      localStorage.setItem(RECENT_STICKERS_KEY, JSON.stringify(recentStickerIds));
+    } catch {}
+    stickersVersion += 1;
+    if (drawerOpen && activeTab === "recent") {
+      syncTabButtons();
+      renderDrawerGrid(true);
+    }
+  }
 
   function getStickerDisplayUrl(dataUrl, cacheKey = "") {
     if (!dataUrl || typeof dataUrl !== "string") return "";
@@ -693,6 +713,7 @@ export function initNiribiliStickers(deps) {
   const btnAttachPhoto = $("btn-attach-photo");
   let drawerEl = null;
   let gridEl = null;
+  let tabRecentBtn = null;
   let tabFavsBtn = null;
   let tabMineBtn = null;
   let manageToggleBtn = null;
@@ -856,15 +877,20 @@ export function initNiribiliStickers(deps) {
     drawerEl.innerHTML = `
       <div class="nb-sticker-drawer-head">
         <div class="nb-sticker-tabs" role="tablist">
-          <button type="button" class="nb-sticker-tab is-active" data-tab="favs" role="tab" aria-selected="true">
-            ${SVG_ICONS.starFilled}
-            <span>Favorites</span>
-            <span class="nb-sticker-tab-count" id="nb-stk-count-favs"></span>
+          <button type="button" class="nb-sticker-tab is-active" data-tab="recent" role="tab" aria-selected="true">
+            ${SVG_ICONS.clock}
+            <span>Recent</span>
+            <span class="nb-sticker-tab-count" id="nb-stk-count-recent"></span>
           </button>
           <button type="button" class="nb-sticker-tab" data-tab="mine" role="tab" aria-selected="false">
             ${SVG_ICONS.sticker}
             <span>My Stickers</span>
             <span class="nb-sticker-tab-count" id="nb-stk-count-mine"></span>
+          </button>
+          <button type="button" class="nb-sticker-tab nb-sticker-tab-fav-corner" data-tab="favs" role="tab" aria-selected="false" title="Favorites">
+            ${SVG_ICONS.starFilled}
+            <span>Fav</span>
+            <span class="nb-sticker-tab-count" id="nb-stk-count-favs"></span>
           </button>
         </div>
         <div class="nb-sticker-head-actions">
@@ -904,16 +930,17 @@ export function initNiribiliStickers(deps) {
     }
 
     gridEl = drawerEl.querySelector("#nb-sticker-grid");
-    tabFavsBtn = drawerEl.querySelector('[data-tab="favs"]');
+    tabRecentBtn = drawerEl.querySelector('[data-tab="recent"]');
     tabMineBtn = drawerEl.querySelector('[data-tab="mine"]');
+    tabFavsBtn = drawerEl.querySelector('[data-tab="favs"]');
     manageToggleBtn = drawerEl.querySelector("#btn-sticker-manage");
     manageBarEl = drawerEl.querySelector("#nb-sticker-manage-bar");
     manageCountEl = drawerEl.querySelector("#nb-sticker-manage-count");
     manageDelSelectedBtn = drawerEl.querySelector("#btn-sticker-del-selected");
     drawerFabBtn = drawerEl.querySelector("#btn-sticker-create");
 
-    tabFavsBtn.addEventListener("click", () => {
-      activeTab = "favs";
+    tabRecentBtn.addEventListener("click", () => {
+      activeTab = "recent";
       selectedDeleteIds.clear();
       syncTabButtons();
       syncManageUi();
@@ -921,6 +948,13 @@ export function initNiribiliStickers(deps) {
     });
     tabMineBtn.addEventListener("click", () => {
       activeTab = "mine";
+      selectedDeleteIds.clear();
+      syncTabButtons();
+      syncManageUi();
+      renderDrawerGrid();
+    });
+    tabFavsBtn.addEventListener("click", () => {
+      activeTab = "favs";
       selectedDeleteIds.clear();
       syncTabButtons();
       syncManageUi();
@@ -1891,7 +1925,7 @@ export function initNiribiliStickers(deps) {
             mime: makerEncoded.mime,
             byteSize: makerEncoded.byteSize,
             isAnimated: Boolean(makerEncoded.isAnimated),
-            isFav: 1,
+            isFav: 0,
             createdAt: Date.now(),
             source: makerEncoded.isAnimated ? "animated" : "custom"
           };
@@ -1991,13 +2025,6 @@ export function initNiribiliStickers(deps) {
     imgEl.alt = "Sticker preview";
     imgEl.draggable = false;
     makerPreviewStage.appendChild(imgEl);
-
-    if (makerEncoded.isAnimated) {
-      const badge = document.createElement("span");
-      badge.className = "nb-sticker-anim-badge";
-      badge.textContent = "GIF";
-      makerPreviewStage.appendChild(badge);
-    }
 
     const kb = (makerEncoded.byteSize / 1024).toFixed(1);
     const fmt = makerEncoded.mime === "image/gif"
@@ -2177,15 +2204,16 @@ export function initNiribiliStickers(deps) {
 
     if (context === "chat") {
       const exists = db && db.stickers && sticker.id ? await db.stickers.get(sticker.id) : null;
-      const isFav = Boolean(exists && exists.isFav);
       popoverSendBtn.classList.add("hidden");
       popoverDeleteBtn.classList.add("hidden");
-      popoverFavBtn.innerHTML = isFav
-        ? `${SVG_ICONS.starFilled}<span>Remove from Favorites</span>`
-        : `${SVG_ICONS.starOutline}<span>Save to Favorites</span>`;
+      popoverFavBtn.disabled = Boolean(exists);
+      popoverFavBtn.innerHTML = exists
+        ? `${SVG_ICONS.check}<span>Added</span>`
+        : `${SVG_ICONS.plus}<span>Add</span>`;
     } else {
       popoverSendBtn.classList.remove("hidden");
       popoverDeleteBtn.classList.remove("hidden");
+      popoverFavBtn.disabled = false;
       popoverFavBtn.innerHTML = sticker.isFav
         ? `${SVG_ICONS.starFilled}<span>Remove from Favorites</span>`
         : `${SVG_ICONS.starOutline}<span>Add to Favorites</span>`;
@@ -2210,12 +2238,7 @@ export function initNiribiliStickers(deps) {
     const hash = stickerObj.id || (await computeSha256Hex(stickerObj.dataUrl));
     const existing = await db.stickers.get(hash);
     if (existing) {
-      const nextFav = existing.isFav ? 0 : 1;
-      await db.stickers.update(hash, { isFav: nextFav });
-      await loadAllStickersFromDb();
-      syncTabButtons();
-      if (drawerOpen) renderDrawerGrid();
-      showToast(nextFav ? "Saved to Favorites" : "Removed from Favorites");
+      showToast("Sticker already in your collection");
       return;
     }
     await db.stickers.put({
@@ -2224,14 +2247,14 @@ export function initNiribiliStickers(deps) {
       dataUrl: stickerObj.dataUrl,
       mime: stickerObj.mime || "image/webp",
       byteSize: dataUrlByteSize(stickerObj.dataUrl),
-      isFav: 1,
+      isFav: 0,
       createdAt: Date.now(),
       source: "saved"
     });
     await loadAllStickersFromDb();
     syncTabButtons();
     if (drawerOpen) renderDrawerGrid();
-    showToast("Saved sticker to Favorites");
+    showToast("Sticker added!");
   }
 
   async function deleteStickerById(stickerId) {
@@ -2239,6 +2262,8 @@ export function initNiribiliStickers(deps) {
     await db.stickers.delete(stickerId);
     revokeStickerDisplayUrl(stickerId);
     selectedDeleteIds.delete(stickerId);
+    recentStickerIds = recentStickerIds.filter((id) => id !== stickerId);
+    try { localStorage.setItem(RECENT_STICKERS_KEY, JSON.stringify(recentStickerIds)); } catch {}
     await loadAllStickersFromDb(true);
     if (cachedStickers.length === 0 && manageMode) {
       manageMode = false;
@@ -2255,6 +2280,9 @@ export function initNiribiliStickers(deps) {
       revokeStickerDisplayUrl(id);
       return db.stickers.delete(id).catch(() => {});
     }));
+    const idSet = new Set(ids);
+    recentStickerIds = recentStickerIds.filter((id) => !idSet.has(id));
+    try { localStorage.setItem(RECENT_STICKERS_KEY, JSON.stringify(recentStickerIds)); } catch {}
     selectedDeleteIds.clear();
     await loadAllStickersFromDb(true);
     if (cachedStickers.length === 0) {
@@ -2266,20 +2294,39 @@ export function initNiribiliStickers(deps) {
     showToast(ids.length === 1 ? "1 sticker deleted." : `${ids.length} stickers deleted.`);
   }
 
+  function getRecentStickersList() {
+    if (!recentStickerIds.length || !cachedStickers.length) return [];
+    const byId = new Map(cachedStickers.map((s) => [s.id, s]));
+    const result = [];
+    for (const id of recentStickerIds) {
+      const s = byId.get(id);
+      if (s) result.push(s);
+    }
+    return result;
+  }
+
   function syncTabButtons() {
-    if (!tabFavsBtn || !tabMineBtn) return;
+    if (!tabRecentBtn || !tabFavsBtn || !tabMineBtn) return;
+    const isRecentTab = activeTab === "recent";
+    const isMineTab = activeTab === "mine";
     const isFavTab = activeTab === "favs";
+
+    tabRecentBtn.classList.toggle("is-active", isRecentTab);
+    tabRecentBtn.setAttribute("aria-selected", String(isRecentTab));
+    tabMineBtn.classList.toggle("is-active", isMineTab);
+    tabMineBtn.setAttribute("aria-selected", String(isMineTab));
     tabFavsBtn.classList.toggle("is-active", isFavTab);
     tabFavsBtn.setAttribute("aria-selected", String(isFavTab));
-    tabMineBtn.classList.toggle("is-active", !isFavTab);
-    tabMineBtn.setAttribute("aria-selected", String(!isFavTab));
 
+    const recentCount = getRecentStickersList().length;
     const favCount = cachedStickers.filter((s) => s && s.isFav).length;
     const allCount = cachedStickers.length;
-    const favCountEl = drawerEl && drawerEl.querySelector("#nb-stk-count-favs");
+    const recentCountEl = drawerEl && drawerEl.querySelector("#nb-stk-count-recent");
     const mineCountEl = drawerEl && drawerEl.querySelector("#nb-stk-count-mine");
-    if (favCountEl) favCountEl.textContent = favCount > 0 ? String(favCount) : "";
+    const favCountEl = drawerEl && drawerEl.querySelector("#nb-stk-count-favs");
+    if (recentCountEl) recentCountEl.textContent = recentCount > 0 ? String(recentCount) : "";
     if (mineCountEl) mineCountEl.textContent = allCount > 0 ? String(allCount) : "";
+    if (favCountEl) favCountEl.textContent = favCount > 0 ? String(favCount) : "";
   }
 
   function renderDrawerGrid(force = false) {
@@ -2290,26 +2337,34 @@ export function initNiribiliStickers(deps) {
     }
     lastRenderedGridKey = gridKey;
 
-    const items = activeTab === "favs"
-      ? cachedStickers.filter((s) => s && s.isFav)
-      : cachedStickers;
+    const items = activeTab === "recent"
+      ? getRecentStickersList()
+      : (activeTab === "favs"
+        ? cachedStickers.filter((s) => s && s.isFav)
+        : cachedStickers);
 
     gridEl.innerHTML = "";
     if (items.length === 0) {
       const empty = document.createElement("div");
       empty.className = "nb-sticker-empty";
       empty.style.gridColumn = "1 / -1";
-      empty.innerHTML = activeTab === "favs"
+      empty.innerHTML = activeTab === "recent"
         ? `
-          <div class="nb-sticker-empty-icon">${SVG_ICONS.starOutline}</div>
-          <div class="nb-sticker-empty-title">No favorite stickers yet</div>
-          <div class="nb-sticker-empty-sub">Tap <strong>+</strong> to import a photo, GIF or Telegram sticker, or tap any sticker in chat to save it.</div>
+          <div class="nb-sticker-empty-icon">${SVG_ICONS.clock}</div>
+          <div class="nb-sticker-empty-title">No recent stickers yet</div>
+          <div class="nb-sticker-empty-sub">Stickers you send will show up here for quick access.</div>
         `
-        : `
-          <div class="nb-sticker-empty-icon">${SVG_ICONS.sticker}</div>
-          <div class="nb-sticker-empty-title">No stickers yet</div>
-          <div class="nb-sticker-empty-sub">Tap the floating <strong>+</strong> button to make static or animated GIF stickers.</div>
-        `;
+        : (activeTab === "favs"
+          ? `
+            <div class="nb-sticker-empty-icon">${SVG_ICONS.starOutline}</div>
+            <div class="nb-sticker-empty-title">No favorite stickers yet</div>
+            <div class="nb-sticker-empty-sub">Tap the star icon on any sticker in <strong>My Stickers</strong> to favorite it.</div>
+          `
+          : `
+            <div class="nb-sticker-empty-icon">${SVG_ICONS.sticker}</div>
+            <div class="nb-sticker-empty-title">No stickers yet</div>
+            <div class="nb-sticker-empty-sub">Tap the floating <strong>+</strong> button to make static or animated stickers.</div>
+          `);
       gridEl.appendChild(empty);
       return;
     }
@@ -2332,13 +2387,6 @@ export function initNiribiliStickers(deps) {
       img.alt = isAnim ? "Animated Sticker" : "Sticker";
       img.loading = "lazy";
       img.decoding = "async";
-
-      let gifBadge = null;
-      if (isAnim) {
-        gifBadge = document.createElement("span");
-        gifBadge.className = "nb-sticker-tile-gif";
-        gifBadge.textContent = "GIF";
-      }
 
       if (manageMode) {
         const delBtn = document.createElement("button");
@@ -2369,7 +2417,6 @@ export function initNiribiliStickers(deps) {
         });
 
         tile.append(img, delBtn, checkBadge);
-        if (gifBadge) tile.appendChild(gifBadge);
       } else {
         const starBtn = document.createElement("button");
         starBtn.type = "button";
@@ -2416,7 +2463,6 @@ export function initNiribiliStickers(deps) {
         });
 
         tile.append(img, starBtn);
-        if (gifBadge) tile.appendChild(gifBadge);
       }
 
       frag.appendChild(tile);
@@ -2430,6 +2476,7 @@ export function initNiribiliStickers(deps) {
       return;
     }
     ensureDrawerDom();
+    activeTab = "recent"; // Always open on Recent tab
     drawerOpen = true;
     drawerEl.classList.remove("hidden");
     if (btnOpenStickers) btnOpenStickers.classList.add("is-active");
@@ -2439,7 +2486,7 @@ export function initNiribiliStickers(deps) {
     }
     syncTabButtons();
     syncManageUi();
-    renderDrawerGrid(false);
+    renderDrawerGrid(true);
   }
 
   function closeStickerDrawer() {
@@ -2497,6 +2544,11 @@ export function initNiribiliStickers(deps) {
     const stickerMime = sticker.mime || "image/webp";
     const previewLabel = "Sticker";
     const pushPreviewLabel = "Sent a sticker";
+
+    // Track in Recent stickers tab immediately
+    if (sticker.id || sticker.hash) {
+      markStickerRecentlyUsed(sticker.id || sticker.hash);
+    }
 
     const msgObj = {
       clientMsgId,
@@ -2563,6 +2615,11 @@ export function initNiribiliStickers(deps) {
           const ok = await window.NiribiliGroups.fanoutGroupMessage(receiverUid, grpPayload);
           await persistPromise;
           if (ok) {
+            try {
+              if (typeof window.recordUserStickerUsage === "function") {
+                window.recordUserStickerUsage({ bytes: new Blob([JSON.stringify(grpPayload)]).size, count: 1 });
+              }
+            } catch {}
             const upgraded = await upgradeMessageStatus(clientMsgId, "sent");
             if (upgraded && state.activeChatUid === receiverUid) {
               patchMessageStatusInDom(clientMsgId, "sent");
@@ -2621,6 +2678,8 @@ export function initNiribiliStickers(deps) {
           }
         }
 
+        const stickerPayloadBytes = new Blob([JSON.stringify(payload)]).size;
+
         if (window.NiribiliTurboNet && typeof window.NiribiliTurboNet.enqueueAndSend === "function") {
           const sentOk = await window.NiribiliTurboNet.enqueueAndSend({
             clientMsgId,
@@ -2631,6 +2690,11 @@ export function initNiribiliStickers(deps) {
           });
           await persistPromise;
           if (sentOk) {
+            try {
+              if (typeof window.recordUserStickerUsage === "function") {
+                window.recordUserStickerUsage({ bytes: stickerPayloadBytes, count: 1 });
+              }
+            } catch {}
             const upgraded = await upgradeMessageStatus(clientMsgId, "sent");
             if (upgraded && state.activeChatUid === receiverUid) {
               patchMessageStatusInDom(clientMsgId, "sent");
@@ -2644,6 +2708,11 @@ export function initNiribiliStickers(deps) {
         } else {
           const { rtdb, ref, push } = state.firebase;
           await push(ref(rtdb, `inbox/${receiverUid}`), payload);
+          try {
+            if (typeof window.recordUserStickerUsage === "function") {
+              window.recordUserStickerUsage({ bytes: stickerPayloadBytes, count: 1 });
+            }
+          } catch {}
           if (typeof triggerBackgroundPush === "function") {
             const senderLabel = state.user.displayName || ("@" + (state.user.username || "User"));
             Promise.resolve(triggerBackgroundPush(receiverUid, senderLabel, pushPreviewLabel, `chat-${state.user.uid}`, state.user.uid, { timestamp })).catch(() => {});
@@ -2688,15 +2757,18 @@ export function initNiribiliStickers(deps) {
     img.loading = "lazy";
     img.decoding = "async";
 
-    wrap.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (!msg.stickerData) return;
-      openStickerPopover({
-        id: msg.stickerId || "",
-        dataUrl: msg.stickerData,
-        mime: msg.stickerMime || "image/webp"
-      }, "chat");
-    });
+    const isOwnSticker = Boolean(state.user && msg.senderUid === state.user.uid);
+    if (!isOwnSticker) {
+      wrap.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!msg.stickerData) return;
+        openStickerPopover({
+          id: msg.stickerId || "",
+          dataUrl: msg.stickerData,
+          mime: msg.stickerMime || "image/webp"
+        }, "chat");
+      });
+    }
 
     wrap.appendChild(img);
     container.appendChild(wrap);
