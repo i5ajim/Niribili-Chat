@@ -1,4 +1,4 @@
-const CACHE_NAME = "niribili-pwa-v36";
+const CACHE_NAME = "niribili-pwa-v37";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -24,6 +24,7 @@ const APP_SHELL = [
   "/js/crypto.js",
   "/js/messaging.js",
   "/js/firebase-core.js",
+  "/js/gif-codec.js",
   "/js/stickers.js",
   "/js/vendor/mp4-muxer.mjs",
   "/js/vendor/lame.min.js"
