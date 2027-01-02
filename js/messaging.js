@@ -183,7 +183,7 @@ export function initNiribiliMessaging(deps) {
       if (isNewReaction && isMyMessage && isFromOther && !isChatCurrentlyViewed(targetChatUid)) {
         const isMuted = Boolean(chatContact && chatContact.muted);
         if (!isMuted && !isMuteAllEnabled()) {
-          const bodyText = formatReactionNotifBody(env.emoji, msg);
+          const bodyText = formatReactionNotifBody(env.emoji, msg, { rich: true });
           playNotificationPing();
           if (typeof window.showInChatIncomingBanner === "function") {
             window.showInChatIncomingBanner({
@@ -914,6 +914,9 @@ export function initNiribiliMessaging(deps) {
           msgRecord.stickerId = envelope.stickerId || "";
           msgRecord.stickerData = envelope.stickerData || "";
           msgRecord.stickerMime = envelope.stickerMime || "image/webp";
+          if (envelope.stickerCreatorUsername) msgRecord.stickerCreatorUsername = String(envelope.stickerCreatorUsername);
+          if (envelope.stickerCreatorUid) msgRecord.stickerCreatorUid = String(envelope.stickerCreatorUid);
+          if (envelope.stickerCreatorName) msgRecord.stickerCreatorName = String(envelope.stickerCreatorName);
           if (!msgRecord.text || msgRecord.text === "🔒 Encrypted message") {
             msgRecord.text = "Sticker";
           }
@@ -996,7 +999,10 @@ export function initNiribiliMessaging(deps) {
     }
 
     async function sendMessage(text) {
-      const cleanText = text.trim();
+      const expandedText = (typeof window.expandComposerCustomEmojis === "function")
+        ? window.expandComposerCustomEmojis(String(text || ""))
+        : String(text || "");
+      const cleanText = expandedText.trim();
       if (!cleanText || !state.activeChatUid || !state.user) return;
 
       // If currently editing an existing message, save edit instead of sending new

@@ -16,7 +16,11 @@ import {
   searchSvgEmojiPackItems,
   getCustomEmojiEntry,
   getAllCustomEmojiEntries,
-  requestCustomEmojiDataUrl
+  requestCustomEmojiDataUrl,
+  encodeSvgEmojiChar,
+  encodeCustomEmojiToken,
+  getCachedSvgEmojiUrl,
+  hydrateSvgEmojiImgUrls
 } from "/js/svg-emoji-packs.js";
 
 export const DEFAULT_QUICK_REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
@@ -484,7 +488,8 @@ export function renderReactionVisual(key, opts = {}) {
     const cls = opts.extraClass ? `react-svg-glyph react-fluent-glyph ${opts.extraClass}` : "react-svg-glyph react-fluent-glyph";
     const loadingAttr = opts.eager ? "eager" : "lazy";
     const altUrl = `https://api.unisvg.com/${svgPackItem.prefix}/${svgPackItem.name}.svg`;
-    return `<span class="${cls}" aria-hidden="true"><img class="react-pack-img" src="${escapeAttr(svgPackItem.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(svgPackItem.char)}" aria-label="${escapeAttr(svgPackItem.label)}" loading="${loadingAttr}" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)"></span>`;
+    const cachedUrl = getCachedSvgEmojiUrl(svgPackItem.url);
+    return `<span class="${cls}" aria-hidden="true"><img class="react-pack-img" src="${escapeAttr(cachedUrl)}" data-svg-url="${escapeAttr(svgPackItem.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(svgPackItem.char)}" aria-label="${escapeAttr(svgPackItem.label)}" loading="${loadingAttr}" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)"></span>`;
   }
 
   if (norm.startsWith("cemoji:")) {
@@ -651,10 +656,28 @@ export function initNiribiliReactions(deps) {
 
   const PREMIUM_BADGES = new Set(["founder", "queen", "founders_queen", "premium", "og"]);
   const MAX_RECENT_REACTIONS = 24;
+  const LAST_REACT_TAB_KEY = "niribili_react_last_tab_v1";
+  const LAST_REACT_SVG_PACK_KEY = "niribili_react_last_svg_pack_v1";
+
+  function loadSavedReactTab() {
+    try {
+      const v = localStorage.getItem(LAST_REACT_TAB_KEY);
+      if (v === "emojis" || v === "svgs" || v === "stickers") return v;
+    } catch {}
+    return "emojis";
+  }
+
+  function loadSavedReactSvgPack() {
+    try {
+      const v = localStorage.getItem(LAST_REACT_SVG_PACK_KEY);
+      if (v) return v;
+    } catch {}
+    return (SVG_EMOJI_PACKS[0] && SVG_EMOJI_PACKS[0].id) || "fluent";
+  }
 
   // Picker state
-  let activeTab = "emojis"; // "emojis" | "svgs" | "stickers"
-  let activeSvgPackId = (SVG_EMOJI_PACKS[0] && SVG_EMOJI_PACKS[0].id) || "fluent";
+  let activeTab = loadSavedReactTab(); // "emojis" | "svgs" | "stickers"
+  let activeSvgPackId = loadSavedReactSvgPack();
   let activeDockCat = "recent";
   let searchMode = false;
   let searchQuery = "";
@@ -694,8 +717,20 @@ export function initNiribiliReactions(deps) {
     return false;
   }
 
+  function hasCustomEmojiProAccess() {
+    if (typeof window.hasCustomEmojiPro === "function") {
+      return Boolean(window.hasCustomEmojiPro());
+    }
+    if (state.mode === "demo" || state.isOwner) return true;
+    return Boolean(state.customEmojiPro);
+  }
+
   function isReactionLocked(key) {
-    const custom = CUSTOM_SVG_MAP.get(key);
+    const norm = normalizeReactionKey(key);
+    if (norm.startsWith("cemoji:")) {
+      return !hasCustomEmojiProAccess();
+    }
+    const custom = CUSTOM_SVG_MAP.get(norm);
     if (!custom) return false;
     if (custom.tier !== "premium") return false;
     return !hasPremiumSvgAccess();
@@ -780,9 +815,28 @@ export function initNiribiliReactions(deps) {
     });
   }
 
-  function formatReactionNotifBody(emojiVal, msg) {
-    const em = getReactionUnicodeEmoji(emojiVal) || "❤️";
+  function formatReactionRichToken(emojiVal) {
+    const norm = normalizeReactionKey(emojiVal);
+    if (!norm) return "❤️";
+    if (norm.startsWith("cemoji:")) {
+      const cId = norm.slice(7).trim().toLowerCase();
+      return cId ? encodeCustomEmojiToken(cId) : "⭐";
+    }
+    const svgItem = getSvgEmojiItemByKey(norm);
+    if (svgItem && svgItem.char) {
+      return encodeSvgEmojiChar(svgItem.char);
+    }
+    return getReactionUnicodeEmoji(norm) || "❤️";
+  }
+
+  function formatReactionNotifBody(emojiVal, msg, opts = {}) {
+    const em = (opts && opts.rich)
+      ? formatReactionRichToken(emojiVal)
+      : (getReactionUnicodeEmoji(emojiVal) || "❤️");
     if (!msg) return `Reacted ${em} to your message`;
+    if (msg.type === "sticker" || msg.stickerData) {
+      return `Reacted ${em} to your sticker`;
+    }
     if (msg.type === "voice" || msg.mediaType === "voice") {
       return `Reacted ${em} to your voice note`;
     }
@@ -798,10 +852,12 @@ export function initNiribiliReactions(deps) {
   }
 
   function formatReactionChatListPreview(emojiVal, msg, opts = {}) {
-    const em = getReactionUnicodeEmoji(emojiVal) || "❤️";
-    const targetNoun = (msg && (msg.type === "voice" || msg.mediaType === "voice"))
-      ? "voice note"
-      : ((msg && (msg.type === "image" || msg.mediaType === "image" || msg.imageUrl)) ? "photo" : "message");
+    const em = formatReactionRichToken(emojiVal);
+    const targetNoun = (msg && (msg.type === "sticker" || msg.stickerData))
+      ? "sticker"
+      : ((msg && (msg.type === "voice" || msg.mediaType === "voice"))
+        ? "voice note"
+        : ((msg && (msg.type === "image" || msg.mediaType === "image" || msg.imageUrl)) ? "photo" : "message"));
     if (opts.byMe) {
       return `You reacted ${em} to a ${targetNoun}`;
     }
@@ -1100,7 +1156,11 @@ export function initNiribiliReactions(deps) {
 
     if (isReactionLocked(norm)) {
       if (typeof gentleHaptic === "function") gentleHaptic();
-      showToast("Premium Custom SVG — Request Premium access to unlock ✦");
+      if (norm.startsWith("cemoji:")) {
+        showToast("Custom Emoji Reactions is a PRO feature — ask Admin to unlock ✦");
+      } else {
+        showToast("Premium Custom SVG — Request Premium access to unlock ✦");
+      }
       return;
     }
 
@@ -1290,12 +1350,13 @@ export function initNiribiliReactions(deps) {
       return;
     }
 
-    // 1. Default Reactions + Corner Customize Button (WhatsApp Screenshot 4 style)
-    const quickItems = getActiveQuickReactions();
-    const defaultRowHtml = !customizing ? `
-      <div class="react-sec-block react-default-block" data-sec-cat="recent">
+    // 1. Recently Used Section at the very top (includes Unicode, Fluent SVG & Custom Emoji reactions)
+    const recentList = (recentReactions.length > 0 ? recentReactions : INITIAL_FREQUENT_EMOJIS).slice(0, MAX_RECENT_REACTIONS);
+    const recentHtml = `
+      <div class="react-sec-block" data-sec-cat="recent">
         <div class="react-sec-head">
-          <span class="react-sec-title">Default reactions</span>
+          <span class="react-sec-title">Recently used</span>
+          ${!customizing ? `
           <button type="button" class="react-corner-customize-btn" data-action="customize" title="Customize default 6 reactions">
             <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="4" y1="7" x2="20" y2="7"></line>
@@ -1304,7 +1365,28 @@ export function initNiribiliReactions(deps) {
               <circle cx="15" cy="17" r="2.2" fill="currentColor"></circle>
             </svg>
             <span>Customize</span>
-          </button>
+          </button>` : ""}
+        </div>
+        <div class="reaction-emoji-grid">
+          ${recentList.map((key) => {
+            const locked = isReactionLocked(key);
+            const slotIdx = customizing ? activeSlots.indexOf(key) : -1;
+            const isSel = customizing ? slotIdx !== -1 : myCurrentKey === key;
+            const badgeHtml = customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : "";
+            const lockHtml = locked
+              ? `<span class="reaction-lock-badge" title="PRO Feature" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M18 10h-1V7a5 5 0 0 0-10 0v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-8-3a3 3 0 0 1 6 0v3h-6V7z"/></svg></span>`
+              : "";
+            return `<button type="button" class="react-emoji-btn${isSel ? " is-active" : ""}${locked ? " is-locked" : ""}" data-react-key="${escapeAttr(key)}" title="${escapeAttr(getReactionLabel(key))}" aria-label="${escapeAttr(getReactionLabel(key))}">${renderReactionVisual(key, { eager: true })}${badgeHtml}${lockHtml}</button>`;
+          }).join("")}
+        </div>
+      </div>`;
+
+    // 2. Default Quick Bar Reactions
+    const quickItems = getActiveQuickReactions();
+    const defaultRowHtml = !customizing ? `
+      <div class="react-sec-block react-default-block" data-sec-cat="recent">
+        <div class="react-sec-head">
+          <span class="react-sec-title">Default reactions</span>
         </div>
         <div class="react-default-strip">
           ${quickItems.map((item) => {
@@ -1314,38 +1396,26 @@ export function initNiribiliReactions(deps) {
         </div>
       </div>` : "";
 
-    // 2. Frequently Used / Recent Section (8 per row, up to 16 = 2 crisp rows)
-    const recentList = (recentReactions.length > 0 ? recentReactions : INITIAL_FREQUENT_EMOJIS).slice(0, MAX_RECENT_REACTIONS);
-    const recentHtml = `
-      <div class="react-sec-block" data-sec-cat="recent">
-        <div class="react-sec-head">
-          <span class="react-sec-title">Frequently used</span>
-        </div>
-        <div class="reaction-emoji-grid">
-          ${recentList.map((key) => {
-            const locked = isReactionLocked(key);
-            const slotIdx = customizing ? activeSlots.indexOf(key) : -1;
-            const isSel = customizing ? slotIdx !== -1 : myCurrentKey === key;
-            const badgeHtml = customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : "";
-            return `<button type="button" class="react-emoji-btn${isSel ? " is-active" : ""}${locked ? " is-locked" : ""}" data-react-key="${escapeAttr(key)}" title="${escapeAttr(getReactionLabel(key))}" aria-label="${escapeAttr(getReactionLabel(key))}">${renderReactionVisual(key, { eager: true })}${badgeHtml}</button>`;
-          }).join("")}
-        </div>
-      </div>`;
-
-    // 2.5 My Custom Emojis (Sticker-converted emojis usable as reactions)
+    // 2.5 My Custom Emojis (Sticker-converted emojis usable as reactions — PRO)
     const myCustomEmojis = getAllCustomEmojiEntries();
+    const ceProUnlocked = hasCustomEmojiProAccess();
     const customEmojiBlockHtml = myCustomEmojis.length > 0 ? `
       <div class="react-sec-block" data-sec-cat="recent">
         <div class="react-sec-head">
-          <span class="react-sec-title">My Custom Emojis</span>
+          <span class="react-sec-title">Custom Emojis <span class="nb-pro-badge">PRO</span></span>
+          ${ceProUnlocked ? `<span class="react-svg-tier-pill is-premium">✦ Unlocked</span>` : `<span class="react-svg-tier-pill">Locked</span>`}
         </div>
         <div class="reaction-emoji-grid">
           ${myCustomEmojis.map((ce) => {
             const key = `cemoji:${ce.id}`;
+            const locked = !ceProUnlocked;
             const slotIdx = customizing ? activeSlots.indexOf(key) : -1;
             const isSel = customizing ? slotIdx !== -1 : myCurrentKey === key;
             const badgeHtml = customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : "";
-            return `<button type="button" class="react-emoji-btn${isSel ? " is-active" : ""}" data-react-key="${escapeAttr(key)}" title="${escapeAttr(ce.label || "Custom Emoji")}" aria-label="${escapeAttr(ce.label || "Custom Emoji")}">${renderReactionVisual(key, { eager: true })}${badgeHtml}</button>`;
+            const lockHtml = locked
+              ? `<span class="reaction-lock-badge" title="PRO Feature" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M18 10h-1V7a5 5 0 0 0-10 0v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-8-3a3 3 0 0 1 6 0v3h-6V7z"/></svg></span>`
+              : "";
+            return `<button type="button" class="react-emoji-btn${isSel ? " is-active" : ""}${locked ? " is-locked" : ""}" data-react-key="${escapeAttr(key)}" title="${escapeAttr(ce.label || "Custom Emoji")}" aria-label="${escapeAttr(ce.label || "Custom Emoji")}">${renderReactionVisual(key, { eager: true })}${badgeHtml}${lockHtml}</button>`;
           }).join("")}
         </div>
       </div>` : "";
@@ -1363,7 +1433,8 @@ export function initNiribiliReactions(deps) {
         </div>`;
     }).join("");
 
-    container.innerHTML = defaultRowHtml + recentHtml + customEmojiBlockHtml + catSectionsHtml;
+    container.innerHTML = recentHtml + defaultRowHtml + customEmojiBlockHtml + catSectionsHtml;
+    hydrateSvgEmojiImgUrls(container);
 
     // Immediately hydrate the first visible category ("smileys") so there's zero blank flash
     const firstGrid = container.querySelector('.react-lazy-grid[data-cat-id="smileys"]');
@@ -1417,16 +1488,29 @@ export function initNiribiliReactions(deps) {
     const defs = [];
     for (const pack of SVG_EMOJI_PACKS) {
       const icoName = pack.iconName || (pack.categories[0] && pack.categories[0].iconName) || "face-with-tears-of-joy";
-      const icoUrl = `${pack.cdnBase}/${icoName}.svg`;
+      const rawUrl = `${pack.cdnBase}/${icoName}.svg`;
+      const icoUrl = getCachedSvgEmojiUrl(rawUrl);
       defs.push({
         id: pack.id,
         kind: "external",
         label: pack.label,
         fullLabel: `${pack.label} Pack`,
-        iconHtml: `<img src="${escapeAttr(icoUrl)}" alt="" width="15" height="15" loading="lazy" decoding="async" draggable="false">`,
+        iconHtml: `<img src="${escapeAttr(icoUrl)}" data-svg-url="${escapeAttr(rawUrl)}" alt="" width="15" height="15" loading="lazy" decoding="async" draggable="false">`,
         pack
       });
     }
+    const myCustom = getAllCustomEmojiEntries();
+    const firstCe = myCustom[0];
+    defs.push({
+      id: "custom",
+      kind: "custom",
+      label: "Custom",
+      badgeHtml: `<span class="nb-pro-badge nb-pro-badge-xs">PRO</span>`,
+      fullLabel: "Custom Emojis",
+      iconHtml: firstCe && firstCe.dataUrl
+        ? `<img src="${escapeAttr(firstCe.dataUrl)}" alt="" width="15" height="15" loading="lazy" decoding="async" draggable="false" style="border-radius:4px;object-fit:contain;">`
+        : `<span style="font-size:13px;line-height:1;">⭐</span>`
+    });
     const sigFirst = CUSTOM_SVG_REACTIONS.find((r) => r.group !== "love");
     const loveFirst = CUSTOM_SVG_REACTIONS.find((r) => r.group === "love");
     defs.push({
@@ -1455,23 +1539,17 @@ export function initNiribiliReactions(deps) {
     if (!defs.some((d) => d.id === activeSvgPackId)) {
       activeSvgPackId = defs[0] ? defs[0].id : "fluent";
     }
-    if (!svgPackBarEl.dataset.built) {
-      svgPackBarEl.dataset.built = "1";
-      svgPackBarEl.innerHTML = defs.map((d) => `
-        <button type="button" class="reaction-svg-pack-pill${d.id === activeSvgPackId ? " active" : ""}" data-svg-pack-tab="${escapeAttr(d.id)}" role="tab" aria-selected="${d.id === activeSvgPackId ? "true" : "false"}">
-          <span class="reaction-svg-pack-pill-ico" aria-hidden="true">${d.iconHtml}</span>
-          <span>${escapeAttr(d.label)}</span>
-        </button>
-      `).join("");
-    } else {
-      svgPackBarEl.querySelectorAll(".reaction-svg-pack-pill").forEach((btn) => {
-        const isAct = btn.dataset.svgPackTab === activeSvgPackId;
-        btn.classList.toggle("active", isAct);
-        btn.setAttribute("aria-selected", String(isAct));
-        if (isAct && typeof btn.scrollIntoView === "function") {
-          try { btn.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch {}
-        }
-      });
+    svgPackBarEl.innerHTML = defs.map((d) => `
+      <button type="button" class="reaction-svg-pack-pill${d.id === activeSvgPackId ? " active" : ""}" data-svg-pack-tab="${escapeAttr(d.id)}" role="tab" aria-selected="${d.id === activeSvgPackId ? "true" : "false"}">
+        <span class="reaction-svg-pack-pill-ico" aria-hidden="true">${d.iconHtml}</span>
+        <span>${escapeAttr(d.label)}</span>
+        ${d.badgeHtml || ""}
+      </button>
+    `).join("");
+    hydrateSvgEmojiImgUrls(svgPackBarEl);
+    const activeBtn = svgPackBarEl.querySelector(".reaction-svg-pack-pill.active");
+    if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+      try { activeBtn.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch {}
     }
   }
 
@@ -1481,6 +1559,7 @@ export function initNiribiliReactions(deps) {
     container.className = "reaction-svg-sections";
 
     const unlocked = hasPremiumSvgAccess();
+    const ceProUnlocked = hasCustomEmojiProAccess();
     const loveItems = CUSTOM_SVG_REACTIONS.filter((r) => r.group === "love");
     const sigItems = CUSTOM_SVG_REACTIONS.filter((r) => r.group !== "love");
 
@@ -1505,15 +1584,54 @@ export function initNiribiliReactions(deps) {
       const isSelected = customizing ? slotIdx !== -1 : myCurrentKey === item.key;
       const loadingAttr = eager ? "eager" : "lazy";
       const altUrl = `https://api.unisvg.com/${item.prefix}/${item.name}.svg`;
+      const cachedUrl = getCachedSvgEmojiUrl(item.url);
 
       return `
         <button type="button" class="react-svg-icon-btn${isSelected ? " is-active" : ""}" data-react-key="${escapeAttr(item.key)}" title="${escapeAttr(item.label)}" aria-label="${escapeAttr(item.label)}">
           <span class="react-svg-glyph react-fluent-glyph" aria-hidden="true">
-            <img class="react-pack-img" src="${escapeAttr(item.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(item.char)}" width="30" height="30" loading="${loadingAttr}" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)">
+            <img class="react-pack-img" src="${escapeAttr(cachedUrl)}" data-svg-url="${escapeAttr(item.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(item.char)}" width="30" height="30" loading="${loadingAttr}" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)">
           </span>
           ${customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : ""}
         </button>`;
     };
+
+    const buildCustomEmojiReactHtml = (ce) => {
+      const key = `cemoji:${ce.id}`;
+      const locked = !ceProUnlocked;
+      const slotIdx = customizing ? activeSlots.indexOf(key) : -1;
+      const isSelected = customizing ? slotIdx !== -1 : myCurrentKey === key;
+      return `
+        <button type="button" class="react-svg-icon-btn${isSelected ? " is-active" : ""}${locked ? " is-locked" : ""}" data-react-key="${escapeAttr(key)}" title="${escapeAttr(ce.label || "Custom Emoji")}" aria-label="${escapeAttr(ce.label || "Custom Emoji")}">
+          ${renderReactionVisual(key, { eager: true })}
+          ${customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : ""}
+          ${locked
+            ? `<span class="reaction-lock-badge" title="PRO Feature" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M18 10h-1V7a5 5 0 0 0-10 0v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-8-3a3 3 0 0 1 6 0v3h-6V7z"/></svg></span>`
+            : ""}
+        </button>`;
+    };
+
+    const recentRichKeys = recentReactions
+      .filter((k) => k && (k.startsWith("cemoji:") || isSvgEmojiPackKey(k) || CUSTOM_SVG_MAP.has(k)))
+      .slice(0, 14);
+    const recentSvgStripHtml = recentRichKeys.length > 0 ? `
+      <div class="react-svg-section react-svg-recent-strip">
+        <div class="react-svg-section-head">
+          <div class="react-svg-head-left">
+            <span class="react-svg-section-title">Recently used</span>
+          </div>
+        </div>
+        <div class="reaction-svg-icon-grid">
+          ${recentRichKeys.map((key) => {
+            const locked = isReactionLocked(key);
+            const slotIdx = customizing ? activeSlots.indexOf(key) : -1;
+            const isSel = customizing ? slotIdx !== -1 : myCurrentKey === key;
+            const lockHtml = locked
+              ? `<span class="reaction-lock-badge" title="PRO Feature" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M18 10h-1V7a5 5 0 0 0-10 0v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-8-3a3 3 0 0 1 6 0v3h-6V7z"/></svg></span>`
+              : "";
+            return `<button type="button" class="react-svg-icon-btn${isSel ? " is-active" : ""}${locked ? " is-locked" : ""}" data-react-key="${escapeAttr(key)}" title="${escapeAttr(getReactionLabel(key))}" aria-label="${escapeAttr(getReactionLabel(key))}">${renderReactionVisual(key, { eager: true })}${customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : ""}${lockHtml}</button>`;
+          }).join("")}
+        </div>
+      </div>` : "";
 
     const trimmedQuery = searchQuery.trim();
     if (trimmedQuery) {
@@ -1545,6 +1663,7 @@ export function initNiribiliReactions(deps) {
           </div>
           <div class="reaction-svg-icon-grid">${itemsHtml}</div>
         </div>`;
+      hydrateSvgEmojiImgUrls(container);
       return;
     }
 
@@ -1552,8 +1671,30 @@ export function initNiribiliReactions(deps) {
     const defs = getSvgPackDefs();
     const activeDef = defs.find((d) => d.id === activeSvgPackId) || defs[0];
 
+    if (activeDef && activeDef.kind === "custom") {
+      const myCustomEmojis = getAllCustomEmojiEntries();
+      container.innerHTML = recentSvgStripHtml + `
+        <div class="react-svg-section">
+          <div class="react-svg-section-head">
+            <div class="react-svg-head-left">
+              <span class="react-svg-section-title">Custom Emojis <span class="nb-pro-badge">PRO</span></span>
+              <span class="react-svg-tier-pill ${ceProUnlocked ? "is-premium" : ""}">${ceProUnlocked ? "✦ Unlocked" : "Locked"}</span>
+            </div>
+            ${customizeCornerBtn}
+          </div>
+          ${myCustomEmojis.length > 0
+            ? `<div class="reaction-svg-icon-grid">${myCustomEmojis.map(buildCustomEmojiReactHtml).join("")}</div>`
+            : `<div class="reaction-empty-search" style="padding:26px 14px;">
+                <strong>No custom emojis yet</strong>
+                <span>Tap any sticker &amp; choose "Use as Emoji" to add custom emojis here.</span>
+              </div>`}
+        </div>`;
+      hydrateSvgEmojiImgUrls(container);
+      return;
+    }
+
     if (activeDef && activeDef.kind === "love") {
-      container.innerHTML = `
+      container.innerHTML = recentSvgStripHtml + `
         <div class="react-svg-section">
           <div class="react-svg-section-head">
             <div class="react-svg-head-left">
@@ -1570,7 +1711,7 @@ export function initNiribiliReactions(deps) {
     }
 
     if (activeDef && activeDef.kind === "signature") {
-      container.innerHTML = `
+      container.innerHTML = recentSvgStripHtml + `
         <div class="react-svg-section">
           <div class="react-svg-section-head">
             <div class="react-svg-head-left">
@@ -1618,7 +1759,7 @@ export function initNiribiliReactions(deps) {
         </div>`;
     }).join("");
 
-    container.innerHTML = `
+    container.innerHTML = recentSvgStripHtml + `
       <div class="react-svg-section react-svg-pack-section" data-svg-pack="${escapeAttr(pack.id)}">
         <div class="react-svg-section-head">
           <div class="react-svg-head-left">
@@ -1630,6 +1771,7 @@ export function initNiribiliReactions(deps) {
           ${categoriesHtml}
         </div>
       </div>`;
+    hydrateSvgEmojiImgUrls(container);
 
     const hydrateFluentSubcat = (gridEl) => {
       if (!gridEl || gridEl.dataset.hydrated === "1") return;
@@ -1885,6 +2027,7 @@ export function initNiribiliReactions(deps) {
     tabEmojisBtn.addEventListener("click", () => {
       if (activeTab === "emojis") return;
       activeTab = "emojis";
+      try { localStorage.setItem(LAST_REACT_TAB_KEY, activeTab); } catch {}
       renderReactionPickerSheet();
       if (pickerScrollEl) pickerScrollEl.scrollTop = 0;
     });
@@ -1894,6 +2037,7 @@ export function initNiribiliReactions(deps) {
       if (activeTab === "svgs") return;
       if (searchMode) setSearchMode(false);
       activeTab = "svgs";
+      try { localStorage.setItem(LAST_REACT_TAB_KEY, activeTab); } catch {}
       renderReactionPickerSheet();
       if (pickerScrollEl) pickerScrollEl.scrollTop = 0;
     });
@@ -1903,6 +2047,7 @@ export function initNiribiliReactions(deps) {
       if (activeTab === "stickers") return;
       if (searchMode) setSearchMode(false);
       activeTab = "stickers";
+      try { localStorage.setItem(LAST_REACT_TAB_KEY, activeTab); } catch {}
       renderReactionPickerSheet();
       if (pickerScrollEl) pickerScrollEl.scrollTop = 0;
     });
@@ -1936,6 +2081,7 @@ export function initNiribiliReactions(deps) {
       const nextPack = btn.dataset.svgPackTab;
       if (!nextPack || nextPack === activeSvgPackId) return;
       activeSvgPackId = nextPack;
+      try { localStorage.setItem(LAST_REACT_SVG_PACK_KEY, activeSvgPackId); } catch {}
       renderSvgPackBar();
       renderReactionPickerSheet();
       if (pickerScrollEl) pickerScrollEl.scrollTop = 0;

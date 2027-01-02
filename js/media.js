@@ -778,6 +778,25 @@ export function initNiribiliCloudinaryHDMedia(deps) {
       window.openPhotoLightbox = openPhotoLightbox;
       const btnLightboxSaveDrive = document.getElementById("btn-lightbox-save-drive");
       const btnLightboxSaveDriveLabel = document.getElementById("btn-lightbox-save-drive-label");
+      const lightboxQualityPill = document.getElementById("photo-lightbox-title");
+      const lightboxQualityText = document.getElementById("photo-lightbox-quality-text");
+      const lightboxFloatConfirm = document.getElementById("photo-lightbox-float-confirm");
+      const lightboxFloatConfirmText = document.getElementById("photo-lightbox-float-confirm-text");
+      let lightboxConfirmTimer = null;
+
+      function showLightboxFloatConfirm(message) {
+        if (!lightboxFloatConfirm || !lightboxFloatConfirmText) {
+          showToast(message);
+          return;
+        }
+        lightboxFloatConfirmText.textContent = message;
+        lightboxFloatConfirm.classList.remove("hidden");
+        if (lightboxConfirmTimer) clearTimeout(lightboxConfirmTimer);
+        lightboxConfirmTimer = setTimeout(() => {
+          lightboxConfirmTimer = null;
+          lightboxFloatConfirm.classList.add("hidden");
+        }, 3200);
+      }
 
       async function syncLightboxDriveButton(clientMsgId) {
         if (!btnLightboxSaveDrive || !btnLightboxSaveDriveLabel) return;
@@ -789,7 +808,7 @@ export function initNiribiliCloudinaryHDMedia(deps) {
         try {
           const rec = await db.mediaBlobs.get(clientMsgId);
           if (rec && rec.driveFileId) {
-            btnLightboxSaveDriveLabel.textContent = "Synced to Drive ✓";
+            btnLightboxSaveDriveLabel.textContent = "Synced ✓";
             btnLightboxSaveDrive.style.borderColor = "rgba(52, 211, 153, 0.55)";
             btnLightboxSaveDrive.style.color = "#34d399";
           }
@@ -811,11 +830,11 @@ export function initNiribiliCloudinaryHDMedia(deps) {
             if (activeLightboxMsgId && db && db.mediaBlobs) {
               const rec = await db.mediaBlobs.get(activeLightboxMsgId).catch(() => null);
               if (rec && rec.driveFileId) {
-                if (btnLightboxSaveDriveLabel) btnLightboxSaveDriveLabel.textContent = "Synced to Drive ✓";
+                if (btnLightboxSaveDriveLabel) btnLightboxSaveDriveLabel.textContent = "Synced ✓";
                 btnLightboxSaveDrive.style.borderColor = "rgba(52, 211, 153, 0.55)";
                 btnLightboxSaveDrive.style.color = "#34d399";
                 btnLightboxSaveDrive.disabled = false;
-                showToast("Already synced to Google Drive!");
+                showLightboxFloatConfirm("Already synced to Google Drive ✓");
                 return;
               }
               if (rec && rec.blob && rec.blob.size > 0) imgBlob = rec.blob;
@@ -834,10 +853,10 @@ export function initNiribiliCloudinaryHDMedia(deps) {
             if (!driveId) {
               throw new Error("Could not upload to Google Drive. Check Drive connection in Settings.");
             }
-            if (btnLightboxSaveDriveLabel) btnLightboxSaveDriveLabel.textContent = "Synced to Drive ✓";
+            if (btnLightboxSaveDriveLabel) btnLightboxSaveDriveLabel.textContent = "Synced ✓";
             btnLightboxSaveDrive.style.borderColor = "rgba(52, 211, 153, 0.55)";
             btnLightboxSaveDrive.style.color = "#34d399";
-            showToast("Photo synced to Google Drive!");
+            showLightboxFloatConfirm("Photo synced to Google Drive!");
           } catch (err) {
             if (btnLightboxSaveDriveLabel) btnLightboxSaveDriveLabel.textContent = "Sync to Drive";
             showToast((err && err.message) || "Failed to save photo to Google Drive.");
@@ -847,16 +866,23 @@ export function initNiribiliCloudinaryHDMedia(deps) {
         });
       }
 
-      function openPhotoLightbox(srcUrl, caption, fileName, clientMsgId = "") {
+      function openPhotoLightbox(srcUrl, caption, fileName, clientMsgId = "", isHd = true) {
         if (!lightbox || !lightboxImg || !srcUrl) return;
         activeLightboxUrl = srcUrl;
-        activeLightboxName = fileName || "niribili-hd-photo.jpg";
+        activeLightboxName = fileName || "niribili-photo.jpg";
         activeLightboxMsgId = clientMsgId || "";
         lightboxImg.src = srcUrl;
+        if (lightboxQualityPill && lightboxQualityText) {
+          const hdMode = isHd !== false;
+          lightboxQualityText.textContent = hdMode ? "HD" : "SD";
+          lightboxQualityPill.classList.toggle("is-hd", hdMode);
+          lightboxQualityPill.classList.toggle("is-sd", !hdMode);
+        }
         if (lightboxCaption) {
           lightboxCaption.textContent = caption || "";
           lightboxCaption.style.display = caption ? "block" : "none";
         }
+        if (lightboxFloatConfirm) lightboxFloatConfirm.classList.add("hidden");
         syncLightboxDriveButton(activeLightboxMsgId);
         lightbox.classList.remove("hidden");
       }
@@ -864,6 +890,7 @@ export function initNiribiliCloudinaryHDMedia(deps) {
       function closePhotoLightbox() {
         if (!lightbox) return;
         lightbox.classList.add("hidden");
+        if (lightboxFloatConfirm) lightboxFloatConfirm.classList.add("hidden");
         if (lightboxImg) lightboxImg.removeAttribute("src");
         activeLightboxUrl = "";
         activeLightboxMsgId = "";
@@ -985,17 +1012,18 @@ export function initNiribiliCloudinaryHDMedia(deps) {
         img.decoding = "async";
 
         wrap.appendChild(img);
-        if (msg.isHd !== false) {
-          const hdBadge = document.createElement("span");
-          hdBadge.className = "msg-photo-hd-badge";
-          hdBadge.textContent = "HD";
-          wrap.appendChild(hdBadge);
-        }
+        const isHdPhoto = msg.isHd !== false;
+        const hdBadge = document.createElement("span");
+        hdBadge.className = "msg-photo-hd-badge " + (isHdPhoto ? "is-hd" : "is-sd");
+        hdBadge.innerHTML = isHdPhoto
+          ? `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.2L20 10l-4.5 3.6L16.9 19 12 16l-4.9 3 1.4-5.4L4 10l5.8-1.8L12 3z"></path></svg><span>HD</span>`
+          : `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="8.5" cy="10.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg><span>SD</span>`;
+        wrap.appendChild(hdBadge);
 
         const statusOverlay = document.createElement("div");
         statusOverlay.className = "msg-photo-status-overlay";
         statusOverlay.textContent = msg.status === "sending"
-          ? (msg.isHd !== false ? "Uploading HD…" : "Sending…")
+          ? (isHdPhoto ? "Uploading HD…" : "Sending…")
           : "Loading…";
         wrap.appendChild(statusOverlay);
 
@@ -1067,7 +1095,7 @@ export function initNiribiliCloudinaryHDMedia(deps) {
           }
           const finalSrc = img.currentSrc || img.src || universalUrl;
           if (finalSrc) {
-            openPhotoLightbox(finalSrc, msg.imageCaption || "", `niribili-hd-${msg.timestamp || Date.now()}.jpg`, msg.clientMsgId || "");
+            openPhotoLightbox(finalSrc, msg.imageCaption || "", `niribili-${isHdPhoto ? "hd" : "sd"}-${msg.timestamp || Date.now()}.jpg`, msg.clientMsgId || "", isHdPhoto);
             if (msg.imageUrl && typeof window.cacheIncomingHdPhoto === "function") {
               window.cacheIncomingHdPhoto(msg).catch(() => {});
             }

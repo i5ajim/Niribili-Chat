@@ -1273,17 +1273,31 @@
     }
     .msg-photo-hd-badge {
       position: absolute;
-      top: 7px;
-      left: 7px;
-      padding: 2px 6px;
-      border-radius: 6px;
-      background: rgba(0, 0, 0, 0.62);
-      color: #fff;
+      top: 8px;
+      left: 8px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(12, 17, 28, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
       font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       pointer-events: none;
-      backdrop-filter: blur(4px);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+    .msg-photo-hd-badge.is-hd {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.85), rgba(124, 58, 237, 0.85));
+      border-color: rgba(196, 181, 253, 0.45);
+    }
+    .msg-photo-hd-badge.is-sd {
+      background: rgba(15, 23, 42, 0.68);
+      color: rgba(241, 245, 249, 0.9);
     }
     .msg-photo-status-overlay {
       position: absolute;
@@ -1304,13 +1318,14 @@
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: rgba(0, 0, 0, 0.94);
+      background: rgba(6, 9, 16, 0.92);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      backdrop-filter: blur(6px);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
     }
     .photo-lightbox.hidden {
       display: none !important;
@@ -1320,19 +1335,38 @@
       top: 0;
       left: 0;
       right: 0;
-      height: 58px;
+      height: 64px;
       padding: 0 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
+      gap: 10px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.72), transparent);
       z-index: 2;
     }
-    .photo-lightbox-title {
-      color: #fff;
-      font-size: 13px;
-      font-weight: 600;
-      opacity: 0.9;
+    .photo-lightbox-quality-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+    .photo-lightbox-quality-pill.is-hd {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.86) 0%, rgba(139, 92, 246, 0.86) 100%);
+      border-color: rgba(196, 181, 253, 0.45);
+    }
+    .photo-lightbox-quality-pill.is-sd {
+      background: rgba(30, 41, 59, 0.78);
+      border-color: rgba(148, 163, 184, 0.32);
+      color: #e2e8f0;
     }
     .photo-lightbox-actions {
       display: flex;
@@ -1340,26 +1374,63 @@
       gap: 8px;
     }
     .photo-lightbox-btn {
-      border: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 999px;
       padding: 7px 13px;
-      background: rgba(255,255,255,0.14);
-      color: #fff;
-      font-size: 13px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px) saturate(160%);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+      color: #ffffff;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
+      transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
     }
     .photo-lightbox-btn:hover {
-      background: rgba(255,255,255,0.24);
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+    .photo-lightbox-btn:active {
+      transform: scale(0.94);
+    }
+    .photo-lightbox-btn.is-drive {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.26) 0%, rgba(59, 130, 246, 0.28) 100%);
+      border-color: rgba(52, 211, 153, 0.4);
+    }
+    .photo-lightbox-btn.is-drive:hover {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.38) 0%, rgba(59, 130, 246, 0.4) 100%);
+    }
+    .photo-lightbox-btn.is-download {
+      background: rgba(59, 130, 246, 0.24);
+      border-color: rgba(96, 165, 250, 0.42);
+    }
+    .photo-lightbox-btn.is-download:hover {
+      background: rgba(59, 130, 246, 0.38);
+    }
+    .photo-lightbox-btn.is-close {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(248, 113, 113, 0.38);
+      color: #fecaca;
+    }
+    .photo-lightbox-btn.is-close:hover {
+      background: rgba(239, 68, 68, 0.38);
+      color: #ffffff;
     }
     .photo-lightbox-img {
       max-width: 96vw;
-      max-height: 82vh;
+      max-height: 80vh;
       object-fit: contain;
-      border-radius: 10px;
+      border-radius: 12px;
       box-shadow: 0 14px 42px rgba(0,0,0,0.65);
     }
     .photo-lightbox-caption {
@@ -1369,6 +1440,116 @@
       max-width: 90vw;
       text-align: center;
       word-break: break-word;
+    }
+    .photo-lightbox-float-confirm {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(0);
+      z-index: 10002;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.22);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #ecfdf5;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 20px rgba(16, 185, 129, 0.25);
+      animation: nbLbFloatIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .photo-lightbox-float-confirm.hidden {
+      display: none !important;
+    }
+    @keyframes nbLbFloatIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.94); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    }
+
+    /* === Circular Profile Picture Viewer (Item 17) === */
+    .profile-avatar-lg {
+      cursor: pointer;
+    }
+    .profile-pic-viewer {
+      position: fixed;
+      inset: 0;
+      z-index: 10010;
+      background: rgba(6, 10, 18, 0.84);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 24px;
+      animation: nbFadeIn 180ms ease;
+    }
+    .profile-pic-viewer.hidden {
+      display: none !important;
+    }
+    .profile-pic-viewer-close {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.16s ease;
+    }
+    .profile-pic-viewer-close:active {
+      transform: scale(0.92);
+    }
+    .profile-pic-viewer-ring {
+      width: min(76vw, 310px);
+      height: min(76vw, 310px);
+      padding: 5px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8 0%, #6366f1 48%, #ec4899 100%);
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.6), 0 0 36px rgba(99, 102, 241, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .profile-pic-viewer-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #111827;
+      border: 3px solid rgba(10, 14, 24, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 86px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .profile-pic-viewer-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .profile-pic-viewer-name {
+      color: #f8fafc;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
     }
 
     /* === Interactive Profile Picture Cropper Modal === */

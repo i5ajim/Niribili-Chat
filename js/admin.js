@@ -589,6 +589,17 @@ export function initNiribiliAdminPanel(deps) {
 
               <div class="admin-user-perm-row">
                 <div class="admin-user-perm-label">
+                  <span>Custom Emoji &amp; Reactions <span class="nb-pro-badge">PRO</span></span>
+                  <span class="admin-perm-badge ${u.customEmojiPro ? "allowed" : "limited"}">${u.customEmojiPro ? "Unlocked" : "Locked"}</span>
+                </div>
+                <label class="admin-switch" aria-label="Toggle Custom Emoji Pro for ${escapeAdminHtml(u.displayName)}">
+                  <input type="checkbox" class="admin-custom-emoji-pro-toggle-input" data-uid="${escapeAdminHtml(u.uid)}" data-name="${escapeAdminHtml(u.displayName)}" ${u.customEmojiPro ? "checked" : ""} />
+                  <span class="admin-switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="admin-user-perm-row">
+                <div class="admin-user-perm-label">
                   <span>Blue Tick (Verified)</span>
                   <span class="admin-perm-badge ${u.isVerified ? "allowed" : "limited"}">${u.isVerified ? "Verified ✓" : "Off"}</span>
                 </div>
@@ -689,6 +700,36 @@ export function initNiribiliAdminPanel(deps) {
               showToast("Permission denied — update Firebase Rules with mediaPermissions first.");
             } finally {
               stkInput.disabled = false;
+            }
+            return;
+          }
+
+          const proInput = ev.target && ev.target.closest ? ev.target.closest(".admin-custom-emoji-pro-toggle-input") : null;
+          if (proInput) {
+            const targetUid = proInput.dataset.uid;
+            const targetName = proInput.dataset.name || "User";
+            const nextAllowed = Boolean(proInput.checked);
+            const row = proInput.closest(".admin-user-perm-row");
+            const badge = row ? row.querySelector(".admin-perm-badge") : null;
+            proInput.disabled = true;
+            try {
+              await state.firebase.set(
+                state.firebase.ref(state.firebase.rtdb, `mediaPermissions/_customEmojiPro/${targetUid}`),
+                nextAllowed
+              );
+              const entry = _cachedUserEntries.find((x) => x.uid === targetUid);
+              if (entry) entry.customEmojiPro = nextAllowed;
+              if (badge) {
+                badge.textContent = nextAllowed ? "Unlocked" : "Locked";
+                badge.classList.toggle("allowed", nextAllowed);
+                badge.classList.toggle("limited", !nextAllowed);
+              }
+              showToast(nextAllowed ? `Custom Emoji PRO unlocked for ${targetName}` : `Custom Emoji PRO revoked for ${targetName}`);
+            } catch {
+              proInput.checked = !nextAllowed;
+              showToast("Permission denied — update Firebase Rules with mediaPermissions first.");
+            } finally {
+              proInput.disabled = false;
             }
             return;
           }
@@ -908,6 +949,10 @@ export function initNiribiliAdminPanel(deps) {
           const stickerAllowed = Object.prototype.hasOwnProperty.call(stickersRoot, uKey)
             ? stickersRoot[uKey] === true
             : false;
+          const proRoot = (mediaPermsMap && typeof mediaPermsMap._customEmojiPro === "object" && mediaPermsMap._customEmojiPro) ? mediaPermsMap._customEmojiPro : {};
+          const customEmojiPro = Object.prototype.hasOwnProperty.call(proRoot, uKey)
+            ? proRoot[uKey] === true
+            : isOwnerAcct;
           const badgesRoot = (mediaPermsMap && typeof mediaPermsMap._badges === "object" && mediaPermsMap._badges) ? mediaPermsMap._badges : {};
           const uBadgeObj = (badgesRoot && typeof badgesRoot[uKey] === "object" && badgesRoot[uKey]) ? badgesRoot[uKey] : {};
           const isVerified = Boolean(uBadgeObj.verified);
@@ -939,6 +984,7 @@ export function initNiribiliAdminPanel(deps) {
             driveConnected,
             mediaAllowed,
             stickerAllowed,
+            customEmojiPro,
             isVerified,
             roleBadge,
             sortScore: fbTotalBw + cldImageTotalBw + vcBytes

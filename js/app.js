@@ -18,6 +18,9 @@ import {
   isRegisteredSvgEmojiChar,
   stripSvgEmojiMarkers,
   stripCustomEmojiMarkersForPlain,
+  expandComposerCustomEmojis,
+  collapseCustomEmojisForComposer,
+  hasComposerCustomEmojiToken,
   SVG_EMOJI_MARKER,
   CUSTOM_EMOJI_MARKER
 } from "/js/svg-emoji-packs.js";
@@ -25,7 +28,7 @@ import {
 /* =========================================================================
    0. SELF-HEALING STALE HTML SHELL GUARD (Prevents old index.html + new CSS/JS desync)
    ========================================================================= */
-const EXPECTED_APP_SHELL_VERSION = "v52";
+const EXPECTED_APP_SHELL_VERSION = "v53";
 (function guardAppShellVersion() {
   try {
     const url = new URL(window.location.href);
@@ -1773,7 +1776,7 @@ function renderProfileMediaContent(links) {
       tile.addEventListener("click", () => {
         const bestSrc = (img.complete && img.naturalWidth > 0 && img.src) ? img.src : pm.imageUrl;
         if (typeof window.openPhotoLightbox === "function") {
-          window.openPhotoLightbox(bestSrc, pm.imageCaption || "", "niribili-photo.jpg", pm.clientMsgId || "");
+          window.openPhotoLightbox(bestSrc, pm.imageCaption || "", "niribili-photo.jpg", pm.clientMsgId || "", pm.isHd !== false);
         } else if (bestSrc) {
           window.open(bestSrc, "_blank", "noopener,noreferrer");
         }
@@ -1916,11 +1919,55 @@ function closePeerProfilePage() {
   els.peerProfilePage.classList.add("hidden");
 }
 
+const profilePicViewerEl = $("profile-pic-viewer");
+const profilePicViewerInnerEl = $("profile-pic-viewer-inner");
+const profilePicViewerNameEl = $("profile-pic-viewer-name");
+const btnCloseProfilePicViewer = $("btn-close-profile-pic-viewer");
+
+function openProfilePicViewer(contact) {
+  if (!profilePicViewerEl || !profilePicViewerInnerEl || !contact) return;
+  profilePicViewerInnerEl.innerHTML = "";
+  const photo = contact.photoURL || contact.avatarUrl || "";
+  if (photo && !contact.deletedAccount) {
+    const img = document.createElement("img");
+    img.src = photo;
+    img.alt = contact.displayName || contact.username || "Profile picture";
+    profilePicViewerInnerEl.appendChild(img);
+  } else {
+    const name = contact.displayName || contact.username || "?";
+    profilePicViewerInnerEl.textContent = String(name).trim().charAt(0).toUpperCase() || "?";
+  }
+  if (profilePicViewerNameEl) {
+    profilePicViewerNameEl.textContent = contact.displayName || (contact.username ? `@${contact.username}` : "");
+  }
+  profilePicViewerEl.classList.remove("hidden");
+}
+
+function closeProfilePicViewer() {
+  if (profilePicViewerEl) profilePicViewerEl.classList.add("hidden");
+}
+
+if (btnCloseProfilePicViewer) {
+  btnCloseProfilePicViewer.addEventListener("click", closeProfilePicViewer);
+}
+if (profilePicViewerEl) {
+  profilePicViewerEl.addEventListener("click", (e) => {
+    if (e.target === profilePicViewerEl) closeProfilePicViewer();
+  });
+}
+if (els.profilePeerAvatar) {
+  els.profilePeerAvatar.addEventListener("click", async () => {
+    if (!state.activeChatUid) return;
+    const contact = await db.contacts.get(state.activeChatUid).catch(() => null);
+    if (contact) openProfilePicViewer(contact);
+  });
+}
+
 function startEditingMessage(msg) {
   state.editingMsg = msg;
-  els.editBannerPreview.textContent = msg.text;
+  els.editBannerPreview.textContent = stripCustomEmojiMarkersForPlain(stripSvgEmojiMarkers(msg.text || ""));
   els.editBanner.classList.remove("hidden");
-  els.composerInput.value = msg.text;
+  els.composerInput.value = collapseCustomEmojisForComposer(msg.text || "");
   els.composerInput.style.height = "auto";
   els.composerInput.style.height = Math.min(els.composerInput.scrollHeight, 130) + "px";
   els.composerInput.focus();
@@ -4443,10 +4490,13 @@ function appendPlainOrPackEmojis(container, text) {
   if (buf) container.appendChild(document.createTextNode(buf));
 }
 
+window.expandComposerCustomEmojis = expandComposerCustomEmojis;
+window.collapseCustomEmojisForComposer = collapseCustomEmojisForComposer;
+
 function appendTextWithCustomEmojis(container, text, opts = null) {
   if (!text) return;
   const allowRichEmoji = !(opts && opts.disableSvgPacks === true);
-  if (allowRichEmoji && (text.includes(SVG_EMOJI_MARKER) || text.includes(CUSTOM_EMOJI_MARKER))) {
+  if (allowRichEmoji && (text.includes(SVG_EMOJI_MARKER) || text.includes(CUSTOM_EMOJI_MARKER) || hasComposerCustomEmojiToken(text))) {
     const tokens = tokenizeTextWithSvgEmojiPacks(text);
     for (const tok of tokens) {
       if (tok.type === "svg-emoji") {
@@ -5355,8 +5405,15 @@ function appendSingleMessageToDom(msg, opts = {}) {
   if (shouldScroll) {
     chatStickToBottom = true;
     els.messagesContainer.scrollTop = els.messagesContainer.scrollHeight;
-  } else if (typeof updateScrollBottomBtn === "function") {
-    updateScrollBottomBtn();
+    if (typeof resetScrolledUpUnread === "function") resetScrolledUpUnread();
+  } else {
+    const isIncomingFromOther = Boolean(state.user && msg.senderUid && msg.senderUid !== state.user.uid);
+    if (isIncomingFromOther && typeof notifyScrolledUpIncomingMessage === "function") {
+      notifyScrolledUpIncomingMessage(msg);
+    }
+    if (typeof updateScrollBottomBtn === "function") {
+      updateScrollBottomBtn();
+    }
   }
 }
 
@@ -6646,33 +6703,94 @@ els.btnConfirmDeleteChat.addEventListener("click", async () => {
 // Dismiss floating reaction bar & slim bottom action bar on outside tap or scroll
 els.floatingReactBackdrop.addEventListener("click", closeFloatingReactionBar);
 const btnScrollBottom = $("btn-scroll-bottom");
+const scrollBottomBadge = $("scroll-bottom-badge");
+const scrolledNewMsgPill = $("scrolled-new-msg-pill");
+const scrolledNewMsgText = $("scrolled-new-msg-text");
 let scrollFabRaf = 0;
+let scrolledUpUnreadCount = 0;
+let scrolledNewMsgHideTimer = null;
 
 let lastScrollBtnHidden = true;
+
+function resetScrolledUpUnread() {
+  scrolledUpUnreadCount = 0;
+  if (scrollBottomBadge) {
+    scrollBottomBadge.textContent = "0";
+    scrollBottomBadge.classList.add("hidden");
+  }
+  if (scrolledNewMsgPill) {
+    scrolledNewMsgPill.classList.add("is-hidden");
+  }
+  if (scrolledNewMsgHideTimer) {
+    clearTimeout(scrolledNewMsgHideTimer);
+    scrolledNewMsgHideTimer = null;
+  }
+}
+
+function notifyScrolledUpIncomingMessage(msg) {
+  scrolledUpUnreadCount += 1;
+  if (scrollBottomBadge) {
+    scrollBottomBadge.textContent = scrolledUpUnreadCount > 99 ? "99+" : String(scrolledUpUnreadCount);
+    scrollBottomBadge.classList.remove("hidden");
+  }
+  if (scrolledNewMsgPill && scrolledNewMsgText) {
+    let preview = "New message";
+    if (msg) {
+      if (msg.type === "sticker" || msg.mediaType === "sticker" || msg.stickerData) {
+        preview = "Sticker";
+      } else if (msg.type === "voice" || msg.mediaType === "voice") {
+        preview = "Voice note";
+      } else if (msg.type === "image" || msg.mediaType === "image" || msg.imageUrl) {
+        preview = msg.imageCaption ? `Photo: ${msg.imageCaption}` : "Photo";
+      } else if (msg.text) {
+        const clean = formatSharedContactPreview(msg.text);
+        preview = clean.length > 42 ? (clean.slice(0, 42).trim() + "…") : clean;
+      }
+    }
+    scrolledNewMsgText.innerHTML = "";
+    appendTextWithCustomEmojis(scrolledNewMsgText, preview);
+    scrolledNewMsgPill.classList.remove("is-hidden");
+    if (scrolledNewMsgHideTimer) clearTimeout(scrolledNewMsgHideTimer);
+    scrolledNewMsgHideTimer = setTimeout(() => {
+      scrolledNewMsgHideTimer = null;
+      if (scrolledNewMsgPill) scrolledNewMsgPill.classList.add("is-hidden");
+    }, 5500);
+  }
+}
 
 function updateScrollBottomBtn() {
   if (!btnScrollBottom || !els.messagesContainer) return;
   const el = els.messagesContainer;
   const shouldHide = (el.scrollHeight - el.scrollTop - el.clientHeight) <= 160;
+  if (shouldHide && scrolledUpUnreadCount > 0) {
+    resetScrolledUpUnread();
+  }
   if (shouldHide !== lastScrollBtnHidden) {
     lastScrollBtnHidden = shouldHide;
     btnScrollBottom.classList.toggle("is-hidden", shouldHide);
   }
 }
 
+function jumpToChatBottomSmooth() {
+  chatStickToBottom = true;
+  resetScrolledUpUnread();
+  if (btnScrollBottom) btnScrollBottom.classList.add("is-hidden");
+  lastScrollBtnHidden = true;
+  smoothScrollContainerTo(
+    els.messagesContainer,
+    () => els.messagesContainer.scrollHeight - els.messagesContainer.clientHeight,
+    320,
+    () => {
+      pinMessagesToBottom(true);
+    }
+  );
+}
+
 if (btnScrollBottom) {
-  btnScrollBottom.addEventListener("click", () => {
-    chatStickToBottom = true;
-    btnScrollBottom.classList.add("is-hidden");
-    smoothScrollContainerTo(
-      els.messagesContainer,
-      () => els.messagesContainer.scrollHeight - els.messagesContainer.clientHeight,
-      320,
-      () => {
-        pinMessagesToBottom(true);
-      }
-    );
-  });
+  btnScrollBottom.addEventListener("click", jumpToChatBottomSmooth);
+}
+if (scrolledNewMsgPill) {
+  scrolledNewMsgPill.addEventListener("click", jumpToChatBottomSmooth);
 }
 
 const cancelPendingAutoPin = () => {
@@ -7263,7 +7381,7 @@ if (els.btnSend) {
 els.composerForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const wasFocused = document.activeElement === els.composerInput || (Date.now() - lastComposerBlurAt < 450);
-  const val = els.composerInput.value;
+  const val = expandComposerCustomEmojis(els.composerInput.value);
   if (typeof window.hasPendingChatPhoto === "function" && window.hasPendingChatPhoto()) {
     els.composerInput.value = "";
     els.composerInput.style.height = "auto";
