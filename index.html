@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-app-shell-version="v51">
+<html lang="en" data-theme="dark" data-app-shell-version="v52">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -2356,6 +2356,46 @@
                   <button id="btn-drive-restore-now" type="button" class="btn btn-secondary btn-sm">Restore from Drive</button>
                 </div>
                 <div id="drive-backup-history" class="drive-history-wrap hidden"></div>
+              </div>
+
+              <!-- Card 1.5: Stickers + Emoji Google Drive Auto-Backup & One-Click Import -->
+              <div class="backup-card" id="drive-stickers-backup-card">
+                <div class="backup-card-head">
+                  <div class="backup-card-title-wrap">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M15.5 3H8.2A5.2 5.2 0 0 0 3 8.2v7.6A5.2 5.2 0 0 0 8.2 21h5.3a2 2 0 0 0 1.41-.59l5.5-5.5A2 2 0 0 0 21 13.5V8.2A5.2 5.2 0 0 0 15.8 3h-.3Z"></path>
+                      <path d="M14 20.8V16a2 2 0 0 1 2-2h4.8"></path>
+                    </svg>
+                    <span class="backup-card-title">Stickers + Emoji Backup</span>
+                  </div>
+                  <span class="backup-e2e-pill">Instant · Drive</span>
+                </div>
+
+                <label class="backup-account-row" for="toggle-drive-stickers-backup" style="cursor:pointer;">
+                  <div class="backup-account-meta">
+                    <span class="backup-account-email">Auto-backup Stickers &amp; Custom Emojis</span>
+                    <span class="backup-account-label">Backs up instantly to Drive whenever you add or edit</span>
+                  </div>
+                  <span class="settings-switch">
+                    <input id="toggle-drive-stickers-backup" type="checkbox" checked />
+                    <span class="settings-switch-slider"></span>
+                  </span>
+                </label>
+
+                <div class="backup-meta-line">
+                  <span id="drive-stickers-qty-label">0 stickers · 0 custom emojis</span>
+                  <span id="drive-stickers-size-label"></span>
+                </div>
+                <div class="backup-meta-line">
+                  <span id="drive-stickers-last-label">Cloud backup: Not synced yet</span>
+                </div>
+                <div id="drive-stickers-status-msg" class="backup-status-msg hidden"></div>
+
+                <div class="backup-actions-row">
+                  <button id="btn-drive-stickers-import" type="button" class="btn btn-primary btn-sm">One-Click Import</button>
+                  <button id="btn-drive-stickers-sync" type="button" class="btn btn-secondary btn-sm">Sync Now</button>
+                  <button id="btn-drive-stickers-delete" type="button" class="btn btn-secondary btn-sm" style="color:var(--danger,#ef4444);">Delete</button>
+                </div>
               </div>
 
               <!-- Card 2: Niribili Instant Cloud Sync (Firebase RTDB, Text-Only Instant Sync) -->

@@ -430,6 +430,7 @@ export function initNiribiliBackup(deps) {
         sizeEl.textContent = lastSize > 0 ? formatBytesCompact(lastSize) : "";
       }
       renderDriveBackupHistory();
+      if (typeof syncDriveStickersBackupUI === "function") syncDriveStickersBackupUI();
     }
 
     function getSavedDriveHistory() {
@@ -1022,6 +1023,9 @@ export function initNiribiliBackup(deps) {
         if (msgCount > 0 && Date.now() - lastTs >= DRIVE_AUTO_INTERVAL_MS) {
           await uploadBackupToGoogleDrive(true, "auto");
         }
+        if (typeof refreshDriveStickersBackupMeta === "function") {
+          refreshDriveStickersBackupMeta(token).catch(() => {});
+        }
       } catch (err) {
         setDriveStatus(err.message || "Connected, but could not check Drive backups.", "err");
       }
@@ -1209,6 +1213,365 @@ export function initNiribiliBackup(deps) {
           showToast(err.message || "Could not read backup file.");
         } finally {
           inputImportBackup.value = "";
+        }
+      });
+    }
+
+    // =========================================================================
+    // STICKERS + CUSTOM EMOJI GOOGLE DRIVE AUTO-BACKUP & ONE-CLICK IMPORT
+    // =========================================================================
+    const DRIVE_STICKERS_FILENAME = "niribili-stickers-emoji-backup.json";
+    const DRIVE_STICKERS_META_KEY = "niribili_drive_stickers_meta_v1";
+    const DRIVE_STICKERS_AUTO_KEY = "niribili_drive_stickers_auto";
+    let driveStickersAutoTimer = null;
+    let driveStickersUploadInFlight = false;
+
+    function isDriveStickersAutoEnabled() {
+      return getSettingsPref(DRIVE_STICKERS_AUTO_KEY, "1") !== "0";
+    }
+
+    function getSavedDriveStickersMeta() {
+      try {
+        const raw = localStorage.getItem(DRIVE_STICKERS_META_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveDriveStickersMeta(meta) {
+      try {
+        if (!meta) localStorage.removeItem(DRIVE_STICKERS_META_KEY);
+        else localStorage.setItem(DRIVE_STICKERS_META_KEY, JSON.stringify(meta));
+      } catch {}
+    }
+
+    function setDriveStickersStatus(msg, tone = "") {
+      const el = $("drive-stickers-status-msg");
+      if (!el) return;
+      if (!msg) {
+        el.textContent = "";
+        el.className = "backup-status-msg hidden";
+        return;
+      }
+      el.textContent = msg;
+      el.className = "backup-status-msg" + (tone ? " " + tone : "");
+    }
+
+    async function syncDriveStickersBackupUI() {
+      const toggleEl = $("toggle-drive-stickers-backup");
+      const qtyEl = $("drive-stickers-qty-label");
+      const sizeEl = $("drive-stickers-size-label");
+      const lastEl = $("drive-stickers-last-label");
+      if (toggleEl) toggleEl.checked = isDriveStickersAutoEnabled();
+
+      const cloudMeta = getSavedDriveStickersMeta();
+      let localStats = null;
+      try {
+        if (window.NiribiliStickersBackup && typeof window.NiribiliStickersBackup.getLocalStats === "function") {
+          localStats = await window.NiribiliStickersBackup.getLocalStats();
+        }
+      } catch {}
+
+      if (cloudMeta && cloudMeta.ts) {
+        const stkCnt = Number(cloudMeta.stickers || 0);
+        const packCnt = Number(cloudMeta.packs || 0);
+        const ceCnt = Number(cloudMeta.customEmojis || 0);
+        const parts = [`${stkCnt} sticker${stkCnt === 1 ? "" : "s"}`];
+        if (packCnt > 0) parts.push(`${packCnt} pack${packCnt === 1 ? "" : "s"}`);
+        parts.push(`${ceCnt} custom emoji${ceCnt === 1 ? "" : "s"}`);
+        if (qtyEl) qtyEl.textContent = parts.join(" · ");
+        if (sizeEl) sizeEl.textContent = cloudMeta.size ? formatBytesCompact(cloudMeta.size) : "";
+        if (lastEl) {
+          const dt = new Date(cloudMeta.ts).toLocaleString([], {
+            month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+            hour12: getActiveTimeFormat() !== "24h"
+          });
+          lastEl.textContent = `Cloud backup: ${dt}`;
+        }
+      } else {
+        const stkCnt = localStats ? localStats.stickers : 0;
+        const packCnt = localStats ? localStats.packs : 0;
+        const ceCnt = localStats ? localStats.customEmojis : 0;
+        const parts = [`Local: ${stkCnt} sticker${stkCnt === 1 ? "" : "s"}`];
+        if (packCnt > 0) parts.push(`${packCnt} pack${packCnt === 1 ? "" : "s"}`);
+        parts.push(`${ceCnt} custom emoji${ceCnt === 1 ? "" : "s"}`);
+        if (qtyEl) qtyEl.textContent = parts.join(" · ");
+        if (sizeEl) sizeEl.textContent = localStats && localStats.bytes ? formatBytesCompact(localStats.bytes) : "";
+        if (lastEl) lastEl.textContent = "Cloud backup: Not synced yet";
+      }
+    }
+
+    async function findDriveStickersFile(token) {
+      const q = encodeURIComponent(`name='${DRIVE_STICKERS_FILENAME}' and trashed=false`);
+      const url = `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&pageSize=5&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime,size)`;
+      const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!resp.ok) return null;
+      const json = await resp.json();
+      const files = Array.isArray(json.files) ? json.files : [];
+      return files[0] || null;
+    }
+
+    async function encryptStickersEnvelope(payload, ownerEmail) {
+      const normEmail = normalizeBackupEmail(ownerEmail);
+      const stats = {
+        stickers: Array.isArray(payload.stickers) ? payload.stickers.length : 0,
+        packs: Array.isArray(payload.packs) ? payload.packs.length : 0,
+        customEmojis: Array.isArray(payload.customEmojis) ? payload.customEmojis.length : 0
+      };
+      if (window.crypto && window.crypto.subtle) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const v4Iterations = 210000;
+        const key = await deriveAesKey(getBackupV4SecretSeed(normEmail), salt, v4Iterations);
+        const plainBytes = new TextEncoder().encode(JSON.stringify(payload));
+        const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plainBytes);
+        return {
+          app: "NiribiliStickers",
+          version: 4,
+          encrypted: true,
+          alg: "AES-256-GCM",
+          kdf: "PBKDF2-SHA256",
+          iterations: v4Iterations,
+          salt: uint8ToBase64(salt),
+          iv: uint8ToBase64(iv),
+          ciphertext: uint8ToBase64(new Uint8Array(cipherBuf)),
+          stats,
+          exportedAt: new Date().toISOString()
+        };
+      }
+      return { app: "NiribiliStickers", version: 4, encrypted: false, payload, stats, exportedAt: new Date().toISOString() };
+    }
+
+    async function decryptStickersEnvelope(parsed, emailOverride) {
+      if (!parsed || parsed.app !== "NiribiliStickers") {
+        throw new Error("Invalid Stickers + Emoji backup file.");
+      }
+      if (!parsed.encrypted) return parsed.payload || parsed;
+      const salt = base64ToUint8(parsed.salt);
+      const iv = base64ToUint8(parsed.iv);
+      const cipher = base64ToUint8(parsed.ciphertext);
+      const v4Iter = Number(parsed.iterations) || 210000;
+      const uid = (state.user && state.user.uid) ? String(state.user.uid) : "";
+      const emails = [
+        emailOverride ? normalizeBackupEmail(emailOverride) : "",
+        state.user && state.user.email ? normalizeBackupEmail(state.user.email) : "",
+        getSettingsPref("niribili_drive_email", "") ? normalizeBackupEmail(getSettingsPref("niribili_drive_email", "")) : "",
+        ""
+      ];
+      for (const em of [...new Set(emails)]) {
+        try {
+          const key = await deriveAesKey(`niribili-e2ee-v4::${uid}::${em}`, salt, v4Iter);
+          const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+          return JSON.parse(new TextDecoder().decode(plainBuf));
+        } catch {}
+      }
+      throw new Error("Could not decrypt Stickers + Emoji backup. Sign in with the same account.");
+    }
+
+    async function uploadStickersBackupToGoogleDrive(silent = false) {
+      if (driveStickersUploadInFlight) return;
+      if (!window.NiribiliStickersBackup || typeof window.NiribiliStickersBackup.exportPayload !== "function") return;
+      driveStickersUploadInFlight = true;
+      try {
+        const { token, email } = await ensureDriveAccessToken(false);
+        const payload = await window.NiribiliStickersBackup.exportPayload();
+        const envelope = await encryptStickersEnvelope(payload, email);
+        const jsonBody = JSON.stringify(envelope);
+
+        const existing = await findDriveStickersFile(token);
+        let fileId = existing ? existing.id : "";
+        if (!fileId) {
+          const createResp = await fetch("https://www.googleapis.com/drive/v3/files?fields=id", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: DRIVE_STICKERS_FILENAME,
+              parents: ["appDataFolder"],
+              mimeType: "application/json"
+            })
+          });
+          if (!createResp.ok) throw new Error(`Could not create stickers backup (${createResp.status})`);
+          const created = await createResp.json();
+          fileId = created.id;
+        }
+
+        const upResp = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,modifiedTime,size`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: jsonBody
+        });
+        if (!upResp.ok) throw new Error(`Stickers backup upload failed (${upResp.status})`);
+        const savedMeta = await upResp.json();
+        const sizeBytes = Number(savedMeta.size) || new Blob([jsonBody]).size;
+        const savedTs = savedMeta.modifiedTime ? new Date(savedMeta.modifiedTime).getTime() : Date.now();
+        saveDriveStickersMeta({
+          fileId,
+          ts: savedTs,
+          size: sizeBytes,
+          stickers: envelope.stats.stickers,
+          packs: envelope.stats.packs,
+          customEmojis: envelope.stats.customEmojis
+        });
+        await syncDriveStickersBackupUI();
+        const summary = `Backed up ${envelope.stats.stickers} stickers & ${envelope.stats.customEmojis} emojis (${formatBytesCompact(sizeBytes)})`;
+        setDriveStickersStatus(summary, "ok");
+        if (!silent) showToast(summary);
+      } catch (err) {
+        if (!silent) {
+          const msg = (err && err.message) || "Stickers backup failed.";
+          setDriveStickersStatus(msg, "err");
+          showToast(msg);
+        }
+      } finally {
+        driveStickersUploadInFlight = false;
+      }
+    }
+
+    async function importStickersBackupFromGoogleDrive() {
+      if (!window.NiribiliStickersBackup || typeof window.NiribiliStickersBackup.importPayload !== "function") return;
+      const { token, email } = await ensureDriveAccessToken(false);
+      const file = await findDriveStickersFile(token);
+      if (!file) {
+        setDriveStickersStatus("No Stickers + Emoji backup found on Google Drive.", "err");
+        showToast("No Stickers + Emoji backup found on Drive.");
+        return;
+      }
+      const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!resp.ok) throw new Error(`Could not download stickers backup (${resp.status})`);
+      const parsed = await resp.json();
+      const payload = await decryptStickersEnvelope(parsed, email);
+      const res = await window.NiribiliStickersBackup.importPayload(payload);
+      const savedTs = file.modifiedTime ? new Date(file.modifiedTime).getTime() : Date.now();
+      saveDriveStickersMeta({
+        fileId: file.id,
+        ts: savedTs,
+        size: Number(file.size) || 0,
+        stickers: res.stickers,
+        packs: res.packs,
+        customEmojis: res.customEmojis
+      });
+      await syncDriveStickersBackupUI();
+      const msg = `Imported ${res.stickers} stickers, ${res.packs} packs & ${res.customEmojis} custom emojis!`;
+      setDriveStickersStatus(msg, "ok");
+      showToast(msg);
+    }
+
+    async function deleteStickersBackupFromGoogleDrive() {
+      const { token } = await ensureDriveAccessToken(false);
+      const file = await findDriveStickersFile(token);
+      if (!file) {
+        saveDriveStickersMeta(null);
+        await syncDriveStickersBackupUI();
+        showToast("No Stickers + Emoji cloud backup to delete.");
+        return;
+      }
+      const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!resp.ok && resp.status !== 404) {
+        throw new Error(`Could not delete stickers backup (${resp.status})`);
+      }
+      saveDriveStickersMeta(null);
+      await syncDriveStickersBackupUI();
+      setDriveStickersStatus("Stickers + Emoji backup deleted from Google Drive.", "ok");
+      showToast("Stickers + Emoji backup deleted from Drive.");
+    }
+
+    async function refreshDriveStickersBackupMeta(token) {
+      try {
+        const file = await findDriveStickersFile(token);
+        if (file) {
+          const prev = getSavedDriveStickersMeta() || {};
+          saveDriveStickersMeta({
+            ...prev,
+            fileId: file.id,
+            ts: file.modifiedTime ? new Date(file.modifiedTime).getTime() : Date.now(),
+            size: Number(file.size) || prev.size || 0
+          });
+          await syncDriveStickersBackupUI();
+        } else if (isDriveStickersAutoEnabled() && window.NiribiliStickersBackup) {
+          const localStats = await window.NiribiliStickersBackup.getLocalStats();
+          if (localStats && (localStats.stickers > 0 || localStats.customEmojis > 0)) {
+            await uploadStickersBackupToGoogleDrive(true);
+          }
+        }
+      } catch {}
+    }
+
+    window.scheduleDriveStickersAutoBackup = function scheduleDriveStickersAutoBackup() {
+      if (!isDriveStickersAutoEnabled()) return;
+      if (!getSavedDriveRefreshToken() && !(driveAccessToken && Date.now() < driveTokenExpiresAt)) return;
+      if (driveStickersAutoTimer) clearTimeout(driveStickersAutoTimer);
+      driveStickersAutoTimer = setTimeout(() => {
+        driveStickersAutoTimer = null;
+        uploadStickersBackupToGoogleDrive(true).catch(() => {});
+      }, 800);
+    };
+
+    const toggleDriveStickers = $("toggle-drive-stickers-backup");
+    if (toggleDriveStickers) {
+      toggleDriveStickers.addEventListener("change", () => {
+        const on = toggleDriveStickers.checked;
+        setSettingsPref(DRIVE_STICKERS_AUTO_KEY, on ? "1" : "0");
+        showToast(on ? "Stickers + Emoji instant Drive backup ON" : "Stickers + Emoji auto-backup paused");
+        if (on && typeof window.scheduleDriveStickersAutoBackup === "function") {
+          window.scheduleDriveStickersAutoBackup();
+        }
+      });
+    }
+
+    const btnDriveStickersImport = $("btn-drive-stickers-import");
+    if (btnDriveStickersImport) {
+      btnDriveStickersImport.addEventListener("click", async () => {
+        btnDriveStickersImport.disabled = true;
+        btnDriveStickersImport.textContent = "Importing...";
+        setDriveStickersStatus("Importing Stickers, Packs & Custom Emojis from Drive...", "");
+        try {
+          await importStickersBackupFromGoogleDrive();
+        } catch (err) {
+          const msg = (err && err.message) || "Import failed.";
+          setDriveStickersStatus(msg, "err");
+          showToast(msg);
+        } finally {
+          btnDriveStickersImport.disabled = false;
+          btnDriveStickersImport.textContent = "One-Click Import";
+        }
+      });
+    }
+
+    const btnDriveStickersSync = $("btn-drive-stickers-sync");
+    if (btnDriveStickersSync) {
+      btnDriveStickersSync.addEventListener("click", async () => {
+        btnDriveStickersSync.disabled = true;
+        btnDriveStickersSync.textContent = "Syncing...";
+        setDriveStickersStatus("Backing up Stickers & Custom Emojis to Drive...", "");
+        try {
+          await uploadStickersBackupToGoogleDrive(false);
+        } finally {
+          btnDriveStickersSync.disabled = false;
+          btnDriveStickersSync.textContent = "Sync Now";
+        }
+      });
+    }
+
+    const btnDriveStickersDelete = $("btn-drive-stickers-delete");
+    if (btnDriveStickersDelete) {
+      btnDriveStickersDelete.addEventListener("click", async () => {
+        btnDriveStickersDelete.disabled = true;
+        btnDriveStickersDelete.textContent = "Deleting...";
+        try {
+          await deleteStickersBackupFromGoogleDrive();
+        } catch (err) {
+          const msg = (err && err.message) || "Delete failed.";
+          setDriveStickersStatus(msg, "err");
+          showToast(msg);
+        } finally {
+          btnDriveStickersDelete.disabled = false;
+          btnDriveStickersDelete.textContent = "Delete";
         }
       });
     }

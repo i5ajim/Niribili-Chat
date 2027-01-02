@@ -286,6 +286,172 @@ for (const pack of SVG_EMOJI_PACKS) {
 }
 
 export const SVG_EMOJI_MARKER = "\u2060";
+export const CUSTOM_EMOJI_MARKER = "\u2062";
+export const CUSTOM_EMOJI_PLACEHOLDER = "⭐";
+
+const _ZW_DIGITS = ["\u200B", "\u200C", "\u200D", "\uFEFF"];
+const _ZW_TO_VAL = { "\u200B": 0, "\u200C": 1, "\u200D": 2, "\uFEFF": 3 };
+const _CUSTOM_EMOJI_TOKEN_RE = /⭐\u2062([\u200B\u200C\u200D\uFEFF]+)\u2062/gu;
+
+export function normalizeCustomEmojiId(rawId) {
+  return String(rawId || "").replace(/[^a-fA-F0-9]/g, "").toLowerCase().slice(0, 16);
+}
+
+function encodeHexToZw(hexId) {
+  const clean = normalizeCustomEmojiId(hexId);
+  let out = "";
+  for (let i = 0; i < clean.length; i++) {
+    const nib = parseInt(clean[i], 16);
+    if (Number.isNaN(nib)) continue;
+    out += _ZW_DIGITS[(nib >> 2) & 3] + _ZW_DIGITS[nib & 3];
+  }
+  return out;
+}
+
+function decodeZwToHex(zwStr) {
+  if (!zwStr || zwStr.length % 2 !== 0) return "";
+  let out = "";
+  for (let i = 0; i < zwStr.length; i += 2) {
+    const hi = _ZW_TO_VAL[zwStr[i]];
+    const lo = _ZW_TO_VAL[zwStr[i + 1]];
+    if (hi === undefined || lo === undefined) return "";
+    out += ((hi << 2) | lo).toString(16);
+  }
+  return out;
+}
+
+export function encodeCustomEmojiToken(id) {
+  const clean = normalizeCustomEmojiId(id);
+  if (!clean) return "";
+  return `${CUSTOM_EMOJI_PLACEHOLDER}${CUSTOM_EMOJI_MARKER}${encodeHexToZw(clean)}${CUSTOM_EMOJI_MARKER}`;
+}
+
+export function extractCustomEmojiIdsFromText(text) {
+  if (typeof text !== "string" || !text.includes(CUSTOM_EMOJI_MARKER)) return [];
+  const ids = [];
+  const seen = new Set();
+  _CUSTOM_EMOJI_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = _CUSTOM_EMOJI_TOKEN_RE.exec(text)) !== null) {
+    const id = decodeZwToHex(m[1]);
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
+export function stripCustomEmojiMarkersForPlain(text) {
+  if (typeof text !== "string") return "";
+  if (!text.includes(CUSTOM_EMOJI_MARKER)) return text;
+  return text.replace(_CUSTOM_EMOJI_TOKEN_RE, CUSTOM_EMOJI_PLACEHOLDER);
+}
+
+// In-memory registry for user's Custom Sticker Emojis + received peer Custom Emojis
+const _customEmojiById = new Map();
+const _customEmojiPendingFetch = new Map();
+let _customEmojiRemoteFetcher = null;
+
+export function setCustomEmojiRemoteFetcher(fn) {
+  _customEmojiRemoteFetcher = typeof fn === "function" ? fn : null;
+}
+
+export function registerCustomEmojiEntry(entry) {
+  if (!entry || !entry.id) return null;
+  const id = normalizeCustomEmojiId(entry.id);
+  if (!id) return null;
+  const prev = _customEmojiById.get(id) || {};
+  const merged = {
+    ...prev,
+    ...entry,
+    id,
+    label: entry.label || prev.label || "Custom Emoji"
+  };
+  _customEmojiById.set(id, merged);
+  if (merged.dataUrl && typeof document !== "undefined") {
+    document.querySelectorAll(`img[data-cemoji-id="${id}"]`).forEach((img) => {
+      if (img.src !== merged.dataUrl) {
+        img.src = merged.dataUrl;
+        img.classList.remove("is-cemoji-loading");
+      }
+    });
+  }
+  return merged;
+}
+
+export function unregisterCustomEmojiEntry(rawId) {
+  const id = normalizeCustomEmojiId(rawId);
+  if (id) _customEmojiById.delete(id);
+}
+
+export function getCustomEmojiEntry(rawId) {
+  const id = normalizeCustomEmojiId(rawId);
+  return id ? (_customEmojiById.get(id) || null) : null;
+}
+
+export function getAllCustomEmojiEntries() {
+  return Array.from(_customEmojiById.values())
+    .filter((e) => e && e.owned !== false && e.dataUrl)
+    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+}
+
+export function requestCustomEmojiDataUrl(rawId) {
+  const id = normalizeCustomEmojiId(rawId);
+  if (!id) return Promise.resolve("");
+  const local = _customEmojiById.get(id);
+  if (local && local.dataUrl) return Promise.resolve(local.dataUrl);
+  if (!_customEmojiRemoteFetcher) return Promise.resolve("");
+  if (_customEmojiPendingFetch.has(id)) return _customEmojiPendingFetch.get(id);
+  const p = Promise.resolve(_customEmojiRemoteFetcher(id))
+    .then((res) => {
+      const dataUrl = typeof res === "string" ? res : (res && res.dataUrl ? res.dataUrl : "");
+      if (dataUrl) {
+        registerCustomEmojiEntry({
+          id,
+          dataUrl,
+          mime: (res && res.mime) || "image/webp",
+          label: (res && res.label) || "Custom Emoji",
+          owned: false
+        });
+      }
+      return dataUrl;
+    })
+    .catch(() => "")
+    .finally(() => {
+      _customEmojiPendingFetch.delete(id);
+    });
+  _customEmojiPendingFetch.set(id, p);
+  return p;
+}
+
+export function createCustomEmojiImgElement(rawId, opts = {}) {
+  const id = normalizeCustomEmojiId(rawId);
+  const entry = _customEmojiById.get(id);
+  const img = document.createElement("img");
+  img.className = `${opts.className || "nb-fluent-emoji"} nb-custom-sticker-emoji`;
+  img.setAttribute("data-cemoji-id", id);
+  img.alt = CUSTOM_EMOJI_PLACEHOLDER;
+  img.setAttribute("aria-label", (entry && entry.label) || "Custom Emoji");
+  img.loading = opts.eager ? "eager" : "lazy";
+  img.decoding = "async";
+  img.draggable = false;
+  if (entry && entry.dataUrl) {
+    img.src = entry.dataUrl;
+  } else {
+    img.classList.add("is-cemoji-loading");
+    img.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    requestCustomEmojiDataUrl(id).then((url) => {
+      if (url && img.isConnected) {
+        img.src = url;
+        img.classList.remove("is-cemoji-loading");
+      } else if (!url && img.isConnected && img.parentNode) {
+        img.replaceWith(document.createTextNode(CUSTOM_EMOJI_PLACEHOLDER));
+      }
+    });
+  }
+  return img;
+}
 
 export function encodeSvgEmojiChar(char) {
   return char ? `${char}${SVG_EMOJI_MARKER}` : "";
@@ -310,6 +476,13 @@ const _unicodeMatchRegex = _sortedCharEntries.length > 0
       "gu"
     )
   : null;
+
+const _combinedTokenRegex = _sortedCharEntries.length > 0
+  ? new RegExp(
+      `(⭐\\u2062[\\u200B\\u200C\\u200D\\uFEFF]+\\u2062)|(?:${_sortedCharEntries.map((e) => buildOptionalFe0fPattern(e.char)).join("|")})\\u2060`,
+      "gu"
+    )
+  : _CUSTOM_EMOJI_TOKEN_RE;
 
 export function getSvgEmojiPack(packId = "fluent") {
   return _packById.get(packId) || SVG_EMOJI_PACKS[0] || null;
@@ -398,28 +571,45 @@ export function createSvgEmojiImgElement(item, opts = {}) {
 }
 
 /**
- * Splits a plain-text string into runs of unmatched plain text and marked SVG_EMOJI_PACKS items.
+ * Splits a plain-text string into runs of unmatched plain text, marked SVG_EMOJI_PACKS items,
+ * and Custom Sticker Emoji tokens.
  * Normal unmarked keyboard emojis pass through untouched so the user's default chat emoji pack is preserved.
  */
 export function tokenizeTextWithSvgEmojiPacks(text) {
-  if (!text || !_unicodeMatchRegex || !text.includes(SVG_EMOJI_MARKER)) {
-    return text ? [{ type: "text", value: text }] : [];
+  if (!text) return [];
+  const hasSvg = text.includes(SVG_EMOJI_MARKER);
+  const hasCustom = text.includes(CUSTOM_EMOJI_MARKER);
+  if (!hasSvg && !hasCustom) {
+    return [{ type: "text", value: text }];
   }
-  _unicodeMatchRegex.lastIndex = 0;
+  _combinedTokenRegex.lastIndex = 0;
   const tokens = [];
   let lastIndex = 0;
   let match;
-  while ((match = _unicodeMatchRegex.exec(text)) !== null) {
+  while ((match = _combinedTokenRegex.exec(text)) !== null) {
     const matchedStr = match[0];
-    const cleanChar = stripFe0f(stripSvgEmojiMarkers(matchedStr));
-    const item = _itemByNormChar.get(cleanChar);
-    if (!item) continue;
-    if (match.index > lastIndex) {
-      const plain = stripSvgEmojiMarkers(text.slice(lastIndex, match.index));
-      if (plain) tokens.push({ type: "text", value: plain });
+    if (match[1]) {
+      // Custom Sticker Emoji token
+      const zwPart = matchedStr.slice(CUSTOM_EMOJI_PLACEHOLDER.length + 1, -1);
+      const id = decodeZwToHex(zwPart);
+      if (!id) continue;
+      if (match.index > lastIndex) {
+        const plain = stripSvgEmojiMarkers(text.slice(lastIndex, match.index));
+        if (plain) tokens.push({ type: "text", value: plain });
+      }
+      tokens.push({ type: "custom-emoji", id, matched: CUSTOM_EMOJI_PLACEHOLDER });
+      lastIndex = match.index + matchedStr.length;
+    } else {
+      const cleanChar = stripFe0f(stripSvgEmojiMarkers(matchedStr));
+      const item = _itemByNormChar.get(cleanChar);
+      if (!item) continue;
+      if (match.index > lastIndex) {
+        const plain = stripSvgEmojiMarkers(text.slice(lastIndex, match.index));
+        if (plain) tokens.push({ type: "text", value: plain });
+      }
+      tokens.push({ type: "svg-emoji", item, matched: item.char });
+      lastIndex = match.index + matchedStr.length;
     }
-    tokens.push({ type: "svg-emoji", item, matched: item.char });
-    lastIndex = match.index + matchedStr.length;
   }
   if (lastIndex < text.length) {
     const tail = stripSvgEmojiMarkers(text.slice(lastIndex));

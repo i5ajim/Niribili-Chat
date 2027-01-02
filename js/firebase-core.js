@@ -417,7 +417,7 @@ export function initNiribiliFirebaseCore(deps) {
         }, 15000);
         let _lastOnlineSnapshot = "";
         let _lastFullListRefreshAt = 0;
-        setInterval(() => {
+        const refreshPresenceUiIfNeeded = (forceRender = false) => {
           if (document.visibilityState !== "visible") return;
           // Avoid tearing down/rebuilding the chat list during active calls or while sidebar is offscreen on mobile
           if (window.__niribiliVoiceRecordingActive) return;
@@ -428,17 +428,29 @@ export function initNiribiliFirebaseCore(deps) {
             if (Array.isArray(state.contacts)) {
               for (const c of state.contacts) {
                 if (c && c.uid && !c.isGroup && c.uid !== SAVED_CHAT_UID) {
-                  snap += `${c.uid}:${isPeerEffectivelyOnline(c.uid) ? 1 : 0};`;
+                  const p = state.presenceMap.get(c.uid);
+                  const onlineBit = isPeerEffectivelyOnline(c.uid) ? 1 : 0;
+                  const seenBucket = p && p.lastSeen ? Math.floor((Date.now() - p.lastSeen) / 60000) : -1;
+                  const hiddenBit = p && p.hidden ? 1 : 0;
+                  snap += `${c.uid}:${onlineBit}:${hiddenBit}:${seenBucket};`;
                 }
               }
             }
             const now = Date.now();
-            if (snap !== _lastOnlineSnapshot || (now - _lastFullListRefreshAt) >= 60000) {
+            if (forceRender || snap !== _lastOnlineSnapshot || (now - _lastFullListRefreshAt) >= 60000) {
               _lastOnlineSnapshot = snap;
               _lastFullListRefreshAt = now;
               renderChatList();
             }
           }
+        };
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") {
+            refreshPresenceUiIfNeeded(true);
+          }
+        });
+        setInterval(() => {
+          refreshPresenceUiIfNeeded(false);
         }, 10000);
       }
     }
@@ -565,6 +577,18 @@ export function initNiribiliFirebaseCore(deps) {
         }
       }
 
+      let _presenceListRaf = 0;
+      const schedulePresenceChatListRender = () => {
+        if (_presenceListRaf) return;
+        _presenceListRaf = requestAnimationFrame(() => {
+          _presenceListRaf = 0;
+          const sidebarHiddenMobile = Boolean(state.activeChatUid && window.innerWidth <= 860);
+          if (!sidebarHiddenMobile && !window.__niribiliVoiceRecordingActive) {
+            renderChatList();
+          }
+        });
+      };
+
       for (const uid of activeUids) {
         if (!state.presenceUnsubs.has(uid)) {
           const pRef = ref(rtdb, `presence/${uid}`);
@@ -574,6 +598,7 @@ export function initNiribiliFirebaseCore(deps) {
             const wasOnline = isPeerEffectivelyOnline(uid);
             const prevPres = state.presenceMap.get(uid);
             const prevHidden = Boolean(prevPres && prevPres.hidden);
+            const prevSeen = prevPres ? Number(prevPres.lastSeen || 0) : -1;
             if (data) {
               const isNowOnline = Boolean(data.online) && !data.hidden;
               const seenTs = data.hidden ? 0 : Number(data.lastSeen || 0);
@@ -604,14 +629,14 @@ export function initNiribiliFirebaseCore(deps) {
             if (voiceRoomChanged && window.NiribiliCall && typeof window.NiribiliCall.syncPeerPresenceRoom === "function") {
               window.NiribiliCall.syncPeerPresenceRoom(uid, nextVoiceRoom);
             }
+            const nextPres = state.presenceMap.get(uid);
             const nowOnline = isPeerEffectivelyOnline(uid);
             const nextHidden = Boolean(data && data.hidden);
-            const visualStatusChanged = (wasOnline !== nowOnline) || (prevHidden !== nextHidden) || voiceRoomChanged;
+            const nextSeen = nextPres ? Number(nextPres.lastSeen || 0) : -1;
+            const isInitialLoad = !prevPres && Boolean(nextPres);
+            const visualStatusChanged = isInitialLoad || (wasOnline !== nowOnline) || (prevHidden !== nextHidden) || (prevSeen !== nextSeen) || voiceRoomChanged;
             if (visualStatusChanged) {
-              const sidebarHiddenMobile = Boolean(state.activeChatUid && window.innerWidth <= 860);
-              if (!sidebarHiddenMobile && !window.__niribiliVoiceRecordingActive) {
-                renderChatList();
-              }
+              schedulePresenceChatListRender();
               if (state.activeChatUid === uid || (state.activeChatUid && String(state.activeChatUid).startsWith("grp_"))) {
                 updateActivePeerStatus();
               }

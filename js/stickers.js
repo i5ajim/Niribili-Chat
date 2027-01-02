@@ -19,9 +19,19 @@ import {
   getSvgEmojiIconUrl,
   getSvgEmojiItemByKey,
   SVG_EMOJI_MARKER,
+  CUSTOM_EMOJI_MARKER,
+  CUSTOM_EMOJI_PLACEHOLDER,
   encodeSvgEmojiChar,
+  encodeCustomEmojiToken,
+  normalizeCustomEmojiId,
+  registerCustomEmojiEntry,
+  unregisterCustomEmojiEntry,
+  getCustomEmojiEntry,
+  getAllCustomEmojiEntries,
+  setCustomEmojiRemoteFetcher,
   tokenizeTextWithSvgEmojiPacks,
-  createSvgEmojiImgElement
+  createSvgEmojiImgElement,
+  createCustomEmojiImgElement
 } from "/js/svg-emoji-packs.js";
 
 const MAX_STATIC_STICKER_BYTES = 64 * 1024;        // 64KB crisp budget for static WebP stickers
@@ -35,6 +45,8 @@ const SVG_ICONS = {
   starFilled: `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`,
   sticker: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H8.2A5.2 5.2 0 0 0 3 8.2v7.6A5.2 5.2 0 0 0 8.2 21h5.3a2 2 0 0 0 1.41-.59l5.5-5.5A2 2 0 0 0 21 13.5V8.2A5.2 5.2 0 0 0 15.8 3h-.3Z"></path><path d="M14 20.8V16a2 2 0 0 1 2-2h4.8"></path><circle cx="9.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"></circle><circle cx="14.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"></circle><path d="M9.2 13.4c.8 1 2.2 1.3 3.4.8"></path></svg>`,
   emoji: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"></circle><path d="M8.4 14.1c1 1.7 2.2 2.4 3.6 2.4s2.6-.7 3.6-2.4"></path><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"></circle><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"></circle></svg>`,
+  pack: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-7.5l-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"></path></svg>`,
+  share: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>`,
   backspace: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 6H9.2a2 2 0 0 0-1.56.75L3 12l4.64 5.25A2 2 0 0 0 9.2 18H21a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 21 6Z"></path><line x1="12" y1="9.5" x2="17" y2="14.5"></line><line x1="17" y1="9.5" x2="12" y2="14.5"></line></svg>`,
   plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
   minus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
@@ -903,9 +915,22 @@ export function initNiribiliStickers(deps) {
   let emojiScrollWrapEl = null;
   let emojiRecentSecEl = null;
   let emojiRecentGridEl = null;
+  let emojiCustomSecEl = null;
+  let emojiCustomGridEl = null;
   let emojiPackTrackEl = null;
   let modeStickersBtn = null;
   let modeEmojiBtn = null;
+  let manageMakePackBtn = null;
+  let stickerPackBannerEl = null;
+  let stickerPackTitleEl = null;
+  let stickerPackAuthorEl = null;
+  let stickerPackShareBtn = null;
+  let stickerPackDelBtn = null;
+  let createPackModalEl = null;
+  let sharedPackModalEl = null;
+  let cachedStickerPacks = [];
+  const STICKER_PACKS_META_KEY = "niribili_sticker_packs_v1";
+  const CUSTOM_EMOJIS_META_KEY = "niribili_custom_emojis_v1";
   const emojiGraphemeSeg = (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function")
     ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
     : null;
@@ -938,6 +963,7 @@ export function initNiribiliStickers(deps) {
   let popoverModalEl = null;
   let popoverPreviewEl = null;
   let popoverFavBtn = null;
+  let popoverEmojiBtn = null;
   let popoverDeleteBtn = null;
   let popoverSendBtn = null;
 
@@ -1002,6 +1028,598 @@ export function initNiribiliStickers(deps) {
     });
   }
 
+  function notifyStickersOrEmojisChanged() {
+    if (typeof window.scheduleDriveStickersAutoBackup === "function") {
+      window.scheduleDriveStickersAutoBackup();
+    }
+  }
+
+  // Remote custom emoji fetcher (Firebase RTDB customEmojis/<id>) so peers see custom sticker emojis
+  setCustomEmojiRemoteFetcher(async (id) => {
+    try {
+      if (state.mode !== "firebase" || !state.firebase || !state.firebase.rtdb || !state.firebase.ref || !state.firebase.get) {
+        return "";
+      }
+      const snap = await state.firebase.get(state.firebase.ref(state.firebase.rtdb, `customEmojis/${id}`));
+      const val = snap && typeof snap.val === "function" ? snap.val() : null;
+      if (val && typeof val.dataUrl === "string" && val.dataUrl.startsWith("data:image/")) {
+        return val;
+      }
+    } catch {}
+    return "";
+  });
+
+  async function saveStickerPacksToDb() {
+    if (!db || !db.meta) return;
+    try {
+      await db.meta.put({ key: STICKER_PACKS_META_KEY, value: cachedStickerPacks });
+    } catch (err) {
+      console.warn("Failed to save sticker packs:", err);
+    }
+  }
+
+  async function saveCustomEmojisToDb() {
+    if (!db || !db.meta) return;
+    try {
+      const list = getAllCustomEmojiEntries().map((e) => ({
+        id: e.id,
+        dataUrl: e.dataUrl,
+        mime: e.mime || "image/webp",
+        label: e.label || "Custom Emoji",
+        isAnimated: Boolean(e.isAnimated),
+        sourceStickerId: e.sourceStickerId || "",
+        createdAt: Number(e.createdAt) || Date.now()
+      }));
+      await db.meta.put({ key: CUSTOM_EMOJIS_META_KEY, value: list });
+    } catch (err) {
+      console.warn("Failed to save custom emojis:", err);
+    }
+  }
+
+  async function loadPacksAndCustomEmojisFromDb() {
+    if (!db || !db.meta) return;
+    try {
+      const packRec = await db.meta.get(STICKER_PACKS_META_KEY);
+      cachedStickerPacks = Array.isArray(packRec && packRec.value) ? packRec.value : [];
+    } catch {
+      cachedStickerPacks = [];
+    }
+    try {
+      const ceRec = await db.meta.get(CUSTOM_EMOJIS_META_KEY);
+      const list = Array.isArray(ceRec && ceRec.value) ? ceRec.value : [];
+      for (const item of list) {
+        if (item && item.id && item.dataUrl) {
+          registerCustomEmojiEntry({ ...item, owned: true });
+        }
+      }
+    } catch {}
+  }
+
+  // Eagerly hydrate custom emojis on startup so Home previews & chat bubbles render immediately
+  loadPacksAndCustomEmojisFromDb().then(() => {
+    if (typeof window.refreshReactionUI === "function") window.refreshReactionUI();
+  }).catch(() => {});
+
+  async function buildCompactCustomEmojiDataUrl(sticker) {
+    const src = (sticker && sticker.dataUrl) || "";
+    if (!src) return "";
+    const isAnim = isStickerAnimated(src, sticker.mime, Boolean(sticker.isAnimated), sticker.id);
+    if (isAnim) return src;
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = reject;
+        i.src = src;
+      });
+      const size = 96;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return src;
+      const scale = Math.min(size / (img.naturalWidth || size), size / (img.naturalHeight || size));
+      const w = Math.max(1, Math.round((img.naturalWidth || size) * scale));
+      const h = Math.max(1, Math.round((img.naturalHeight || size) * scale));
+      ctx.clearRect(0, 0, size, size);
+      ctx.drawImage(img, Math.round((size - w) / 2), Math.round((size - h) / 2), w, h);
+      let out = "";
+      try { out = canvas.toDataURL("image/webp", 0.86); } catch {}
+      if (!out || !out.startsWith("data:image/webp")) {
+        out = canvas.toDataURL("image/png");
+      }
+      return out || src;
+    } catch {
+      return src;
+    }
+  }
+
+  async function toggleStickerAsCustomEmoji(sticker) {
+    if (!sticker || !sticker.id) return;
+    const ceId = normalizeCustomEmojiId(sticker.id);
+    if (!ceId) return;
+    const existing = getCustomEmojiEntry(ceId);
+    if (existing && existing.owned !== false) {
+      unregisterCustomEmojiEntry(ceId);
+      await saveCustomEmojisToDb();
+      renderCustomEmojiSection();
+      renderRecentSvgEmojiSection();
+      if (typeof window.refreshReactionUI === "function") window.refreshReactionUI();
+      notifyStickersOrEmojisChanged();
+      showToast("Removed from Custom Emojis.");
+      return;
+    }
+    const emojiDataUrl = await buildCompactCustomEmojiDataUrl(sticker);
+    if (!emojiDataUrl) {
+      showToast("Could not convert sticker to emoji.");
+      return;
+    }
+    const isAnim = isStickerAnimated(sticker.dataUrl, sticker.mime, Boolean(sticker.isAnimated), sticker.id);
+    const entry = registerCustomEmojiEntry({
+      id: ceId,
+      dataUrl: emojiDataUrl,
+      mime: isAnim ? (sticker.mime || "image/webp") : (emojiDataUrl.startsWith("data:image/webp") ? "image/webp" : "image/png"),
+      label: "Custom Emoji",
+      isAnimated: isAnim,
+      sourceStickerId: sticker.id,
+      createdAt: Date.now(),
+      owned: true
+    });
+    await saveCustomEmojisToDb();
+    // Publish compact emoji to Firebase RTDB so peers automatically render it in chat & reactions
+    try {
+      if (state.mode === "firebase" && state.firebase && state.firebase.rtdb && state.firebase.ref && state.firebase.set && entry) {
+        await state.firebase.set(state.firebase.ref(state.firebase.rtdb, `customEmojis/${ceId}`), {
+          id: ceId,
+          dataUrl: entry.dataUrl,
+          mime: entry.mime,
+          label: entry.label,
+          createdAt: entry.createdAt
+        });
+      }
+    } catch {}
+    renderCustomEmojiSection();
+    renderRecentSvgEmojiSection();
+    if (typeof window.refreshReactionUI === "function") window.refreshReactionUI();
+    notifyStickersOrEmojisChanged();
+    showToast("Converted to Custom Emoji! Use it in chat & reactions.");
+  }
+
+  function getCurrentUserCreatorTag() {
+    const uname = state.user && state.user.username ? String(state.user.username).replace(/^@/, "").trim() : "";
+    const uid = state.user && state.user.uid ? String(state.user.uid).trim() : "";
+    const disp = state.user && state.user.displayName ? String(state.user.displayName).trim() : "";
+    return {
+      creatorUsername: uname,
+      creatorUid: uid,
+      creatorDisplayName: disp || (uname ? `@${uname}` : "Niribili User")
+    };
+  }
+
+  function formatPackCreatorLabel(pack) {
+    if (!pack) return "";
+    if (pack.creatorUsername) return `@${String(pack.creatorUsername).replace(/^@/, "")}`;
+    if (pack.creatorUid) return `ID: ${String(pack.creatorUid).slice(0, 12)}`;
+    if (pack.creatorDisplayName) return pack.creatorDisplayName;
+    return "Niribili User";
+  }
+
+  function openCreatePackModal(selectedIds) {
+    if (!Array.isArray(selectedIds) || selectedIds.length === 0) {
+      showToast("Select at least 1 sticker first.");
+      return;
+    }
+    if (!createPackModalEl) {
+      createPackModalEl = document.createElement("div");
+      createPackModalEl.id = "nb-sticker-create-pack-modal";
+      createPackModalEl.className = "nb-sticker-modal-backdrop hidden";
+      createPackModalEl.setAttribute("role", "dialog");
+      createPackModalEl.setAttribute("aria-modal", "true");
+      createPackModalEl.innerHTML = `
+        <div class="nb-sticker-modal-card" style="max-width:340px;">
+          <div style="font-size:15px;font-weight:700;margin-bottom:4px;">Create Sticker Pack</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;" id="nb-create-pack-sub"></div>
+          <input type="text" class="nb-pack-modal-input" id="nb-create-pack-name" maxlength="32" placeholder="Enter pack name (e.g. Cute Vibes)" autocomplete="off" />
+          <div class="nb-pack-preview-grid" id="nb-create-pack-preview"></div>
+          <div class="nb-sticker-popover-stack">
+            <button type="button" class="nb-sticker-btn-primary" id="btn-confirm-create-pack">${SVG_ICONS.pack}<span>Create Pack</span></button>
+            <button type="button" class="nb-sticker-btn-secondary" id="btn-cancel-create-pack"><span>Cancel</span></button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(createPackModalEl);
+      createPackModalEl.addEventListener("click", (e) => {
+        if (e.target === createPackModalEl) createPackModalEl.classList.add("hidden");
+      });
+      createPackModalEl.querySelector("#btn-cancel-create-pack").addEventListener("click", () => {
+        createPackModalEl.classList.add("hidden");
+      });
+      createPackModalEl.querySelector("#btn-confirm-create-pack").addEventListener("click", async () => {
+        const nameInp = createPackModalEl.querySelector("#nb-create-pack-name");
+        const rawName = (nameInp ? nameInp.value : "").trim();
+        if (!rawName) {
+          showToast("Please enter a pack name.");
+          if (nameInp) nameInp.focus();
+          return;
+        }
+        const ids = Array.isArray(createPackModalEl._pendingIds) ? createPackModalEl._pendingIds : [];
+        if (!ids.length) return;
+        const creator = getCurrentUserCreatorTag();
+        const packId = `pack_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        const newPack = {
+          id: packId,
+          name: rawName.slice(0, 32),
+          stickerIds: [...ids],
+          ...creator,
+          createdAt: Date.now(),
+          shareId: ""
+        };
+        cachedStickerPacks = [newPack, ...cachedStickerPacks];
+        await saveStickerPacksToDb();
+        createPackModalEl.classList.add("hidden");
+        manageMode = false;
+        selectedDeleteIds.clear();
+        activeTab = `pack:${packId}`;
+        stickersVersion += 1;
+        syncTabButtons();
+        syncManageUi();
+        renderDrawerGrid(true);
+        notifyStickersOrEmojisChanged();
+        showToast(`Pack "${newPack.name}" created!`);
+      });
+    }
+    createPackModalEl._pendingIds = [...selectedIds];
+    const subEl = createPackModalEl.querySelector("#nb-create-pack-sub");
+    const nameInp = createPackModalEl.querySelector("#nb-create-pack-name");
+    const prevGrid = createPackModalEl.querySelector("#nb-create-pack-preview");
+    if (subEl) subEl.textContent = `${selectedIds.length} sticker${selectedIds.length > 1 ? "s" : ""} selected`;
+    if (nameInp) nameInp.value = "";
+    if (prevGrid) {
+      prevGrid.innerHTML = "";
+      const byId = new Map(cachedStickers.map((s) => [s.id, s]));
+      for (const id of selectedIds.slice(0, 15)) {
+        const s = byId.get(id);
+        if (!s) continue;
+        const cell = document.createElement("div");
+        cell.className = "nb-pack-preview-cell";
+        const img = document.createElement("img");
+        img.src = getStickerDisplayUrl(s.dataUrl, s.id);
+        img.alt = "Sticker";
+        cell.appendChild(img);
+        prevGrid.appendChild(cell);
+      }
+    }
+    createPackModalEl.classList.remove("hidden");
+    setTimeout(() => { if (nameInp) nameInp.focus(); }, 60);
+  }
+
+  async function shareStickerPack(packId) {
+    const pack = cachedStickerPacks.find((p) => p && p.id === packId);
+    if (!pack) return;
+    if (state.mode !== "firebase" || !state.firebase || !state.firebase.rtdb) {
+      showToast("Sign in online to share sticker packs with Niribili users.");
+      return;
+    }
+    const byId = new Map(cachedStickers.map((s) => [s.id, s]));
+    const stickersPayload = (pack.stickerIds || [])
+      .map((id) => byId.get(id))
+      .filter((s) => s && s.dataUrl)
+      .map((s) => ({
+        id: s.id,
+        dataUrl: s.dataUrl,
+        mime: s.mime || "image/webp",
+        isAnimated: Boolean(s.isAnimated)
+      }));
+    if (!stickersPayload.length) {
+      showToast("This pack has no stickers to share.");
+      return;
+    }
+    const shareId = pack.shareId || `sp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const creator = pack.creatorUsername || pack.creatorUid
+      ? {
+          creatorUsername: pack.creatorUsername || "",
+          creatorUid: pack.creatorUid || "",
+          creatorDisplayName: pack.creatorDisplayName || ""
+        }
+      : getCurrentUserCreatorTag();
+    try {
+      showToast("Generating share link...");
+      await state.firebase.set(state.firebase.ref(state.firebase.rtdb, `sharedStickerPacks/${shareId}`), {
+        id: shareId,
+        name: pack.name,
+        ...creator,
+        createdAt: pack.createdAt || Date.now(),
+        stickers: stickersPayload
+      });
+      if (!pack.shareId) {
+        pack.shareId = shareId;
+        await saveStickerPacksToDb();
+      }
+      const shareUrl = `${window.location.origin}/?stickerPack=${encodeURIComponent(shareId)}`;
+      let copied = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(shareUrl);
+          copied = true;
+        }
+      } catch {}
+      if (navigator.share && typeof navigator.share === "function") {
+        try {
+          await navigator.share({
+            title: `${pack.name} — Niribili Sticker Pack`,
+            text: `Add "${pack.name}" sticker pack by ${formatPackCreatorLabel(creator)} on Niribili Chat:`,
+            url: shareUrl
+          });
+          return;
+        } catch {}
+      }
+      showToast(copied ? `Pack share link copied! (${pack.name})` : `Share link ready: ${shareUrl}`);
+      // If a chat is currently open and composer is empty, offer quick paste into composer
+      if (!copied && els.composerInput) {
+        els.composerInput.value = shareUrl;
+        els.composerInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    } catch (err) {
+      console.error("Share pack error:", err);
+      showToast("Could not share pack right now. Check connection.");
+    }
+  }
+
+  async function deleteStickerPack(packId) {
+    const idx = cachedStickerPacks.findIndex((p) => p && p.id === packId);
+    if (idx === -1) return;
+    const removed = cachedStickerPacks[idx];
+    cachedStickerPacks.splice(idx, 1);
+    await saveStickerPacksToDb();
+    activeTab = "mine";
+    stickersVersion += 1;
+    syncTabButtons();
+    renderDrawerGrid(true);
+    notifyStickersOrEmojisChanged();
+    showToast(`Pack "${removed.name}" removed.`);
+  }
+
+  async function openSharedStickerPackById(shareId) {
+    const cleanId = String(shareId || "").trim();
+    if (!cleanId) return;
+    if (state.mode !== "firebase" || !state.firebase || !state.firebase.rtdb) {
+      showToast("Sign in online to load shared sticker packs.");
+      return;
+    }
+    try {
+      showToast("Loading sticker pack...");
+      const snap = await state.firebase.get(state.firebase.ref(state.firebase.rtdb, `sharedStickerPacks/${cleanId}`));
+      const data = snap && typeof snap.val === "function" ? snap.val() : null;
+      if (!data || !Array.isArray(data.stickers) || !data.stickers.length) {
+        showToast("Sticker pack not found or empty.");
+        return;
+      }
+      if (!sharedPackModalEl) {
+        sharedPackModalEl = document.createElement("div");
+        sharedPackModalEl.id = "nb-shared-pack-modal";
+        sharedPackModalEl.className = "nb-sticker-modal-backdrop hidden";
+        sharedPackModalEl.setAttribute("role", "dialog");
+        sharedPackModalEl.setAttribute("aria-modal", "true");
+        sharedPackModalEl.innerHTML = `
+          <div class="nb-sticker-modal-card" style="max-width:340px;">
+            <div style="font-size:16px;font-weight:700;margin-bottom:6px;" id="nb-shared-pack-title"></div>
+            <div class="nb-pack-creator-pill" id="nb-shared-pack-creator"></div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;" id="nb-shared-pack-count"></div>
+            <div class="nb-pack-preview-grid" id="nb-shared-pack-grid"></div>
+            <div class="nb-sticker-popover-stack">
+              <button type="button" class="nb-sticker-btn-primary" id="btn-shared-pack-add">${SVG_ICONS.plus}<span>Add Pack to My Stickers</span></button>
+              <button type="button" class="nb-sticker-btn-secondary" id="btn-shared-pack-close"><span>Close</span></button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(sharedPackModalEl);
+        sharedPackModalEl.addEventListener("click", (e) => {
+          if (e.target === sharedPackModalEl) sharedPackModalEl.classList.add("hidden");
+        });
+        sharedPackModalEl.querySelector("#btn-shared-pack-close").addEventListener("click", () => {
+          sharedPackModalEl.classList.add("hidden");
+        });
+        sharedPackModalEl.querySelector("#btn-shared-pack-add").addEventListener("click", async () => {
+          const pkg = sharedPackModalEl._packData;
+          if (!pkg || !Array.isArray(pkg.stickers)) return;
+          const addBtn = sharedPackModalEl.querySelector("#btn-shared-pack-add");
+          if (addBtn) addBtn.disabled = true;
+          try {
+            const addedIds = [];
+            for (const s of pkg.stickers) {
+              if (!s || !s.dataUrl) continue;
+              const hash = s.id || (await computeSha256Hex(s.dataUrl));
+              addedIds.push(hash);
+              if (db && db.stickers) {
+                const exists = await db.stickers.get(hash);
+                if (!exists) {
+                  await db.stickers.put({
+                    id: hash,
+                    hash,
+                    dataUrl: s.dataUrl,
+                    mime: s.mime || "image/webp",
+                    byteSize: dataUrlByteSize(s.dataUrl),
+                    isAnimated: Boolean(s.isAnimated),
+                    isFav: 0,
+                    createdAt: Date.now(),
+                    source: "shared_pack"
+                  });
+                }
+              }
+            }
+            const existingPackIdx = cachedStickerPacks.findIndex((p) => p && (p.shareId === pkg.id || p.id === `shared_${pkg.id}`));
+            const packObj = {
+              id: `shared_${pkg.id}`,
+              name: String(pkg.name || "Shared Pack").slice(0, 32),
+              stickerIds: addedIds,
+              creatorUsername: pkg.creatorUsername || "",
+              creatorUid: pkg.creatorUid || "",
+              creatorDisplayName: pkg.creatorDisplayName || "",
+              createdAt: Date.now(),
+              shareId: pkg.id
+            };
+            if (existingPackIdx >= 0) {
+              cachedStickerPacks[existingPackIdx] = packObj;
+            } else {
+              cachedStickerPacks = [packObj, ...cachedStickerPacks];
+            }
+            await saveStickerPacksToDb();
+            await loadAllStickersFromDb(true);
+            activeTab = `pack:${packObj.id}`;
+            syncTabButtons();
+            if (drawerOpen) renderDrawerGrid(true);
+            notifyStickersOrEmojisChanged();
+            sharedPackModalEl.classList.add("hidden");
+            showToast(`Added "${packObj.name}" by ${formatPackCreatorLabel(packObj)}!`);
+          } catch (err) {
+            console.error("Add shared pack error:", err);
+            showToast("Failed to add sticker pack.");
+          } finally {
+            if (addBtn) addBtn.disabled = false;
+          }
+        });
+      }
+      sharedPackModalEl._packData = data;
+      const tEl = sharedPackModalEl.querySelector("#nb-shared-pack-title");
+      const cEl = sharedPackModalEl.querySelector("#nb-shared-pack-creator");
+      const cntEl = sharedPackModalEl.querySelector("#nb-shared-pack-count");
+      const gEl = sharedPackModalEl.querySelector("#nb-shared-pack-grid");
+      if (tEl) tEl.textContent = data.name || "Sticker Pack";
+      if (cEl) cEl.textContent = `Created by ${formatPackCreatorLabel(data)}`;
+      if (cntEl) cntEl.textContent = `${data.stickers.length} sticker${data.stickers.length > 1 ? "s" : ""}`;
+      if (gEl) {
+        gEl.innerHTML = "";
+        for (const s of data.stickers) {
+          if (!s || !s.dataUrl) continue;
+          const cell = document.createElement("div");
+          cell.className = "nb-pack-preview-cell";
+          const img = document.createElement("img");
+          img.src = s.dataUrl;
+          img.alt = "Sticker";
+          cell.appendChild(img);
+          gEl.appendChild(cell);
+        }
+      }
+      sharedPackModalEl.classList.remove("hidden");
+    } catch (err) {
+      console.error("Load shared pack error:", err);
+      showToast("Could not load shared sticker pack.");
+    }
+  }
+  window.openSharedStickerPackById = openSharedStickerPackById;
+
+  // Backup integration API for Google Drive Stickers + Custom Emojis Auto-Backup & One-Click Import
+  window.NiribiliStickersBackup = {
+    async exportPayload() {
+      await loadAllStickersFromDb(true);
+      await loadPacksAndCustomEmojisFromDb();
+      const customEmojis = getAllCustomEmojiEntries().map((e) => ({
+        id: e.id,
+        dataUrl: e.dataUrl,
+        mime: e.mime || "image/webp",
+        label: e.label || "Custom Emoji",
+        isAnimated: Boolean(e.isAnimated),
+        sourceStickerId: e.sourceStickerId || "",
+        createdAt: Number(e.createdAt) || Date.now()
+      }));
+      return {
+        version: 1,
+        exportedAt: Date.now(),
+        stickers: cachedStickers.map((s) => ({
+          id: s.id,
+          hash: s.hash || s.id,
+          dataUrl: s.dataUrl,
+          mime: s.mime || "image/webp",
+          byteSize: Number(s.byteSize) || dataUrlByteSize(s.dataUrl),
+          isAnimated: Boolean(s.isAnimated),
+          isFav: s.isFav ? 1 : 0,
+          createdAt: Number(s.createdAt) || Date.now(),
+          source: s.source || "custom"
+        })),
+        packs: cachedStickerPacks,
+        customEmojis
+      };
+    },
+    async importPayload(payload) {
+      if (!payload || typeof payload !== "object") return { stickers: 0, packs: 0, customEmojis: 0 };
+      let addedStickers = 0;
+      let addedPacks = 0;
+      let addedEmojis = 0;
+      const incomingStickers = Array.isArray(payload.stickers) ? payload.stickers : [];
+      if (db && db.stickers) {
+        for (const s of incomingStickers) {
+          if (!s || !s.id || !s.dataUrl) continue;
+          const exists = await db.stickers.get(s.id);
+          if (!exists) {
+            await db.stickers.put({
+              id: s.id,
+              hash: s.hash || s.id,
+              dataUrl: s.dataUrl,
+              mime: s.mime || "image/webp",
+              byteSize: Number(s.byteSize) || dataUrlByteSize(s.dataUrl),
+              isAnimated: Boolean(s.isAnimated),
+              isFav: s.isFav ? 1 : 0,
+              createdAt: Number(s.createdAt) || Date.now(),
+              source: s.source || "drive_import"
+            });
+            addedStickers += 1;
+          }
+        }
+      }
+      const incomingPacks = Array.isArray(payload.packs) ? payload.packs : [];
+      if (incomingPacks.length) {
+        await loadPacksAndCustomEmojisFromDb();
+        const existingById = new Map(cachedStickerPacks.map((p) => [p.id, p]));
+        for (const p of incomingPacks) {
+          if (!p || !p.id || !p.name) continue;
+          if (!existingById.has(p.id)) {
+            cachedStickerPacks.push(p);
+            existingById.set(p.id, p);
+            addedPacks += 1;
+          }
+        }
+        await saveStickerPacksToDb();
+      }
+      const incomingEmojis = Array.isArray(payload.customEmojis) ? payload.customEmojis : [];
+      if (incomingEmojis.length) {
+        for (const ce of incomingEmojis) {
+          if (!ce || !ce.id || !ce.dataUrl) continue;
+          const normId = normalizeCustomEmojiId(ce.id);
+          if (!getCustomEmojiEntry(normId)) addedEmojis += 1;
+          registerCustomEmojiEntry({ ...ce, id: normId, owned: true });
+        }
+        await saveCustomEmojisToDb();
+      }
+      await loadAllStickersFromDb(true);
+      syncTabButtons();
+      renderCustomEmojiSection();
+      if (drawerOpen) renderDrawerGrid(true);
+      if (typeof window.refreshReactionUI === "function") window.refreshReactionUI();
+      return {
+        stickers: incomingStickers.length,
+        addedStickers,
+        packs: incomingPacks.length,
+        addedPacks,
+        customEmojis: incomingEmojis.length,
+        addedEmojis
+      };
+    },
+    async getLocalStats() {
+      await loadAllStickersFromDb(false);
+      await loadPacksAndCustomEmojisFromDb();
+      const customEmojis = getAllCustomEmojiEntries();
+      let bytes = 0;
+      for (const s of cachedStickers) bytes += Number(s.byteSize) || dataUrlByteSize(s.dataUrl);
+      for (const ce of customEmojis) bytes += dataUrlByteSize(ce.dataUrl);
+      return {
+        stickers: cachedStickers.length,
+        packs: cachedStickerPacks.length,
+        customEmojis: customEmojis.length,
+        bytes
+      };
+    }
+  };
+
   async function loadAllStickersFromDb(force = true) {
     if (!db || !db.stickers) return [];
     if (!force && stickersLoadedOnce) return cachedStickers;
@@ -1010,6 +1628,7 @@ export function initNiribiliStickers(deps) {
       rows.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
       cachedStickers = rows;
       cachedFavIds = new Set(rows.filter((s) => s && s.isFav).map((s) => s.id));
+      await loadPacksAndCustomEmojisFromDb();
       stickersLoadedOnce = true;
       stickersVersion += 1;
       // Prune deleted IDs from selection set
@@ -1037,7 +1656,7 @@ export function initNiribiliStickers(deps) {
       manageToggleBtn.classList.toggle("hidden", isEmoji);
       manageToggleBtn.classList.toggle("is-danger-active", !isEmoji && manageMode);
       manageToggleBtn.setAttribute("aria-pressed", String(!isEmoji && manageMode));
-      manageToggleBtn.title = manageMode ? "Exit delete mode" : "Delete stickers";
+      manageToggleBtn.title = manageMode ? "Exit select mode" : "Select stickers (Make Pack / Delete)";
     }
     if (manageBarEl) {
       manageBarEl.classList.toggle("hidden", isEmoji || !manageMode);
@@ -1049,7 +1668,11 @@ export function initNiribiliStickers(deps) {
     if (manageCountEl) {
       manageCountEl.textContent = count > 0
         ? `${count} selected`
-        : "Tap trash or select stickers to delete";
+        : "Select stickers for Pack or Delete";
+    }
+    if (manageMakePackBtn) {
+      manageMakePackBtn.disabled = count === 0;
+      manageMakePackBtn.innerHTML = `${SVG_ICONS.pack}<span>Make Pack${count > 0 ? ` (${count})` : ""}</span>`;
     }
     if (manageDelSelectedBtn) {
       manageDelSelectedBtn.disabled = count === 0;
@@ -1110,8 +1733,8 @@ export function initNiribiliStickers(deps) {
     const input = els.composerInput;
     if (!input || !composerInputWrap || !composerFluentMirror) return;
     const val = input.value || "";
-    const hasFluent = val.includes(SVG_EMOJI_MARKER);
-    if (!hasFluent) {
+    const hasRich = val.includes(SVG_EMOJI_MARKER) || val.includes(CUSTOM_EMOJI_MARKER);
+    if (!hasRich) {
       if (composerInputWrap.classList.contains("has-fluent-emoji")) {
         composerInputWrap.classList.remove("has-fluent-emoji");
       }
@@ -1129,6 +1752,11 @@ export function initNiribiliStickers(deps) {
       for (const tok of tokens) {
         if (tok.type === "svg-emoji" && tok.item) {
           frag.appendChild(createSvgEmojiImgElement(tok.item, {
+            className: "nb-composer-fluent-emoji",
+            eager: true
+          }));
+        } else if (tok.type === "custom-emoji" && tok.id) {
+          frag.appendChild(createCustomEmojiImgElement(tok.id, {
             className: "nb-composer-fluent-emoji",
             eager: true
           }));
@@ -1168,7 +1796,7 @@ export function initNiribiliStickers(deps) {
   function recordRecentSvgEmoji(itemKey) {
     if (!itemKey) return;
     if (recentSvgEmojiKeys[0] !== itemKey) {
-      recentSvgEmojiKeys = [itemKey, ...recentSvgEmojiKeys.filter((k) => k !== itemKey)].slice(0, 14);
+      recentSvgEmojiKeys = [itemKey, ...recentSvgEmojiKeys.filter((k) => k !== itemKey)].slice(0, 21);
       if (saveRecentSvgTimer) clearTimeout(saveRecentSvgTimer);
       saveRecentSvgTimer = setTimeout(() => {
         saveRecentSvgTimer = null;
@@ -1193,8 +1821,28 @@ export function initNiribiliStickers(deps) {
     if (typeof gentleHaptic === "function") gentleHaptic();
   }
 
+  function insertCustomEmojiIntoComposer(ceId) {
+    const input = els.composerInput;
+    const cleanId = normalizeCustomEmojiId(ceId);
+    if (!input || !cleanId) return;
+    const val = input.value || "";
+    const { start, end } = getComposerCursorRange();
+    const token = encodeCustomEmojiToken(cleanId);
+    if (!token) return;
+    input.value = val.slice(0, start) + token + val.slice(end);
+    const nextPos = start + token.length;
+    syncComposerAfterEdit(nextPos);
+    recordRecentSvgEmoji(`cemoji:${cleanId}`);
+    if (typeof gentleHaptic === "function") gentleHaptic();
+  }
+
   function stripLastGrapheme(str) {
     if (!str) return "";
+    // Strip trailing Custom Sticker Emoji token (⭐\u2062<zw>\u2062) in 1 single backspace
+    if (str.endsWith(CUSTOM_EMOJI_MARKER)) {
+      const m = str.match(/⭐\u2062[\u200B\u200C\u200D\uFEFF]+\u2062$/u);
+      if (m) return str.slice(0, str.length - m[0].length);
+    }
     // Strip trailing Fluent pack marker(s) so 1 backspace tap removes the entire Fluent emoji cleanly
     let clean = str;
     while (clean.endsWith(SVG_EMOJI_MARKER)) {
@@ -1241,6 +1889,16 @@ export function initNiribiliStickers(deps) {
     `;
   }
 
+  function buildSingleCustomEmojiBtnHtml(entry) {
+    if (!entry || !entry.id || !entry.dataUrl) return "";
+    const lbl = entry.label || "Custom Emoji";
+    return `
+      <button type="button" class="nb-emoji-icon-btn is-custom-emoji" data-custom-emoji-id="${escapeEmojiAttr(entry.id)}" title="${escapeEmojiAttr(lbl)}" aria-label="${escapeEmojiAttr(lbl)}">
+        <img class="nb-emoji-icon-img" src="${escapeEmojiAttr(entry.dataUrl)}" alt="${CUSTOM_EMOJI_PLACEHOLDER}" width="30" height="30" loading="lazy" decoding="async" draggable="false">
+      </button>
+    `;
+  }
+
   function buildEmojiCategoryButtonsHtml(pack, cat) {
     return cat.items.map((item) => {
       const label = formatEmojiNameLabel(item.name);
@@ -1250,18 +1908,35 @@ export function initNiribiliStickers(deps) {
 
   function renderRecentSvgEmojiSection() {
     if (!emojiRecentSecEl || !emojiRecentGridEl) return;
-    const validItems = recentSvgEmojiKeys
-      .map((k) => getSvgEmojiItemByKey(k))
-      .filter(Boolean);
-    if (validItems.length === 0) {
+    const htmlParts = [];
+    for (const k of recentSvgEmojiKeys.slice(0, 21)) {
+      if (k.startsWith("cemoji:")) {
+        const ce = getCustomEmojiEntry(k.slice(7));
+        if (ce && ce.dataUrl) htmlParts.push(buildSingleCustomEmojiBtnHtml(ce));
+      } else {
+        const it = getSvgEmojiItemByKey(k);
+        if (it) htmlParts.push(buildSingleSvgEmojiBtnHtml(it.prefix, it.name, it.char, it.label));
+      }
+    }
+    if (htmlParts.length === 0) {
       emojiRecentSecEl.classList.add("hidden");
       emojiRecentGridEl.innerHTML = "";
       return;
     }
     emojiRecentSecEl.classList.remove("hidden");
-    emojiRecentGridEl.innerHTML = validItems
-      .map((it) => buildSingleSvgEmojiBtnHtml(it.prefix, it.name, it.char, it.label))
-      .join("");
+    emojiRecentGridEl.innerHTML = htmlParts.join("");
+  }
+
+  function renderCustomEmojiSection() {
+    if (!emojiCustomSecEl || !emojiCustomGridEl) return;
+    const entries = getAllCustomEmojiEntries();
+    if (!entries.length) {
+      emojiCustomSecEl.classList.add("hidden");
+      emojiCustomGridEl.innerHTML = "";
+      return;
+    }
+    emojiCustomSecEl.classList.remove("hidden");
+    emojiCustomGridEl.innerHTML = entries.map(buildSingleCustomEmojiBtnHtml).join("");
   }
 
   const emojiCatLookup = new Map();
@@ -1305,8 +1980,8 @@ export function initNiribiliStickers(deps) {
       for (const cat of pack.categories) {
         const scopedCatId = `${pack.id}:${cat.id}`;
         emojiCatLookup.set(scopedCatId, { pack, cat });
-        // Hydrate first 2 categories per visible pack immediately; lazily hydrate rest on scroll
-        const eagerHydrate = isFirst && packCatIdx < 2;
+        // Hydrate ONLY 1st category eagerly so opening the drawer is 0ms lag-free; rest hydrate smoothly via IO
+        const eagerHydrate = isFirst && packCatIdx < 1;
         const estRows = Math.ceil(cat.items.length / 7);
         const estH = estRows * 46;
         const iconsHtml = eagerHydrate ? buildEmojiCategoryButtonsHtml(pack, cat) : "";
@@ -1332,6 +2007,7 @@ export function initNiribiliStickers(deps) {
     emojiPackTrackEl.innerHTML = packSlidesHtml.join("");
     activeEmojiPackId = firstPackId || "fluent";
     renderRecentSvgEmojiSection();
+    renderCustomEmojiSection();
 
     // Lazily hydrate remaining categories just before they enter the drawer viewport
     if (typeof IntersectionObserver === "function" && emojiScrollWrapEl) {
@@ -1344,7 +2020,7 @@ export function initNiribiliStickers(deps) {
         }
       }, {
         root: emojiScrollWrapEl,
-        rootMargin: "140px 40px"
+        rootMargin: "240px 40px"
       });
       emojiPackTrackEl.querySelectorAll('.nb-emoji-icon-grid[data-hydrated="0"]').forEach((g) => {
         emojiCatObserver.observe(g);
@@ -1372,6 +2048,25 @@ export function initNiribiliStickers(deps) {
     };
     emojiScrollWrapEl.addEventListener("error", handleEmojiImgErr, true);
     emojiPackBarEl.addEventListener("error", handleEmojiImgErr, true);
+  }
+
+  function resetDrawerScrollToTop(mode) {
+    if (mode === "emoji") {
+      if (emojiScrollWrapEl) emojiScrollWrapEl.scrollTop = 0;
+      if (emojiPackTrackEl) emojiPackTrackEl.scrollLeft = 0;
+      const firstId = (SVG_EMOJI_PACKS[0] && SVG_EMOJI_PACKS[0].id) || "fluent";
+      updateEmojiPackBarActive(firstId);
+      requestAnimationFrame(() => {
+        if (emojiScrollWrapEl) emojiScrollWrapEl.scrollTop = 0;
+        if (emojiPackTrackEl) emojiPackTrackEl.scrollLeft = 0;
+      });
+    } else {
+      if (stickerGridWrapEl) stickerGridWrapEl.scrollTop = 0;
+      if (stickerTabsWrapEl) stickerTabsWrapEl.scrollLeft = 0;
+      requestAnimationFrame(() => {
+        if (stickerGridWrapEl) stickerGridWrapEl.scrollTop = 0;
+      });
+    }
   }
 
   function setDrawerMode(nextMode) {
@@ -1407,10 +2102,13 @@ export function initNiribiliStickers(deps) {
 
     if (isEmoji) {
       ensureEmojiPanelBuilt();
-      if (activeEmojiPackId) updateEmojiPackBarActive(activeEmojiPackId);
+      renderRecentSvgEmojiSection();
+      renderCustomEmojiSection();
+      resetDrawerScrollToTop("emoji");
     } else {
       syncTabButtons();
       renderDrawerGrid(false);
+      resetDrawerScrollToTop("stickers");
     }
   }
 
@@ -1442,17 +2140,21 @@ export function initNiribiliStickers(deps) {
         </div>
         <div class="nb-emoji-pack-bar hidden" id="nb-emoji-pack-bar" role="tablist" aria-label="Emoji packs"></div>
         <div class="nb-sticker-head-actions">
-          <button type="button" class="nb-sticker-icon-btn" id="btn-sticker-manage" aria-label="Delete stickers" title="Delete stickers" aria-pressed="false">
-            ${SVG_ICONS.trash}
+          <button type="button" class="nb-sticker-icon-btn" id="btn-sticker-manage" aria-label="Select stickers" title="Select stickers (Make Pack / Delete)" aria-pressed="false">
+            ${SVG_ICONS.pack}
           </button>
         </div>
       </div>
       <div class="nb-sticker-manage-bar hidden" id="nb-sticker-manage-bar">
         <div class="nb-sticker-manage-info">
-          ${SVG_ICONS.trash}
-          <span id="nb-sticker-manage-count">Tap trash or select stickers to delete</span>
+          ${SVG_ICONS.pack}
+          <span id="nb-sticker-manage-count">Select stickers for Pack or Delete</span>
         </div>
         <div class="nb-sticker-manage-actions">
+          <button type="button" class="nb-sticker-manage-pack-btn" id="btn-sticker-make-pack" disabled>
+            ${SVG_ICONS.pack}
+            <span>Make Pack</span>
+          </button>
           <button type="button" class="nb-sticker-manage-del-btn" id="btn-sticker-del-selected" disabled>
             ${SVG_ICONS.trash}
             <span>Delete</span>
@@ -1461,12 +2163,26 @@ export function initNiribiliStickers(deps) {
         </div>
       </div>
       <div class="nb-sticker-grid-wrap" id="nb-sticker-grid-wrap">
+        <div class="nb-sticker-pack-banner hidden" id="nb-sticker-pack-banner">
+          <div class="nb-sticker-pack-meta">
+            <div class="nb-sticker-pack-title" id="nb-sticker-pack-title"></div>
+            <div class="nb-sticker-pack-author" id="nb-sticker-pack-author"></div>
+          </div>
+          <div class="nb-sticker-pack-actions">
+            <button type="button" class="nb-sticker-pack-action-btn is-primary" id="btn-sticker-pack-share">${SVG_ICONS.share}<span>Share</span></button>
+            <button type="button" class="nb-sticker-pack-action-btn is-danger" id="btn-sticker-pack-delete">${SVG_ICONS.trash}</button>
+          </div>
+        </div>
         <div class="nb-sticker-grid" id="nb-sticker-grid"></div>
       </div>
       <div class="nb-emoji-drawer-wrap hidden" id="nb-emoji-drawer-wrap">
         <div class="nb-emoji-recent-sec hidden" id="nb-emoji-recent-sec">
           <div class="nb-emoji-cat-title">Recent</div>
           <div class="nb-emoji-icon-grid" id="nb-emoji-recent-grid"></div>
+        </div>
+        <div class="nb-emoji-custom-sec hidden" id="nb-emoji-custom-sec">
+          <div class="nb-emoji-cat-title">My Custom Emojis</div>
+          <div class="nb-emoji-icon-grid" id="nb-emoji-custom-grid"></div>
         </div>
         <div class="nb-emoji-pack-track" id="nb-emoji-pack-track"></div>
       </div>
@@ -1496,12 +2212,18 @@ export function initNiribiliStickers(deps) {
     stickerTabsWrapEl = drawerEl.querySelector("#nb-sticker-tabs");
     stickerGridWrapEl = drawerEl.querySelector("#nb-sticker-grid-wrap");
     gridEl = drawerEl.querySelector("#nb-sticker-grid");
+    stickerPackBannerEl = drawerEl.querySelector("#nb-sticker-pack-banner");
+    stickerPackTitleEl = drawerEl.querySelector("#nb-sticker-pack-title");
+    stickerPackAuthorEl = drawerEl.querySelector("#nb-sticker-pack-author");
+    stickerPackShareBtn = drawerEl.querySelector("#btn-sticker-pack-share");
+    stickerPackDelBtn = drawerEl.querySelector("#btn-sticker-pack-delete");
     tabRecentBtn = drawerEl.querySelector('[data-tab="recent"]');
     tabMineBtn = drawerEl.querySelector('[data-tab="mine"]');
     tabFavsBtn = drawerEl.querySelector('[data-tab="favs"]');
     manageToggleBtn = drawerEl.querySelector("#btn-sticker-manage");
     manageBarEl = drawerEl.querySelector("#nb-sticker-manage-bar");
     manageCountEl = drawerEl.querySelector("#nb-sticker-manage-count");
+    manageMakePackBtn = drawerEl.querySelector("#btn-sticker-make-pack");
     manageDelSelectedBtn = drawerEl.querySelector("#btn-sticker-del-selected");
     drawerFabBtn = drawerEl.querySelector("#btn-sticker-create");
 
@@ -1509,53 +2231,77 @@ export function initNiribiliStickers(deps) {
     emojiScrollWrapEl = drawerEl.querySelector("#nb-emoji-drawer-wrap");
     emojiRecentSecEl = drawerEl.querySelector("#nb-emoji-recent-sec");
     emojiRecentGridEl = drawerEl.querySelector("#nb-emoji-recent-grid");
+    emojiCustomSecEl = drawerEl.querySelector("#nb-emoji-custom-sec");
+    emojiCustomGridEl = drawerEl.querySelector("#nb-emoji-custom-grid");
     emojiPackTrackEl = drawerEl.querySelector("#nb-emoji-pack-track");
     modeStickersBtn = drawerEl.querySelector('[data-drawer-mode="stickers"]');
     modeEmojiBtn = drawerEl.querySelector('[data-drawer-mode="emoji"]');
 
-    tabRecentBtn.addEventListener("click", () => {
-      activeTab = "recent";
-      if (recentOrderDirty) {
+    // Event delegation for built-in + dynamic custom Sticker Pack tabs
+    stickerTabsWrapEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".nb-sticker-tab");
+      if (!btn) return;
+      const nextTab = btn.getAttribute("data-tab") || "recent";
+      activeTab = nextTab;
+      if (activeTab === "recent" && recentOrderDirty) {
         stickersVersion += 1;
         recentOrderDirty = false;
       }
       selectedDeleteIds.clear();
       syncTabButtons();
       syncManageUi();
-      renderDrawerGrid();
+      renderDrawerGrid(true);
+      if (stickerGridWrapEl) stickerGridWrapEl.scrollTop = 0;
     });
-    tabMineBtn.addEventListener("click", () => {
-      activeTab = "mine";
-      selectedDeleteIds.clear();
-      syncTabButtons();
-      syncManageUi();
-      renderDrawerGrid();
-    });
-    tabFavsBtn.addEventListener("click", () => {
-      activeTab = "favs";
-      selectedDeleteIds.clear();
-      syncTabButtons();
-      syncManageUi();
-      renderDrawerGrid();
-    });
+
+    if (stickerPackShareBtn) {
+      stickerPackShareBtn.addEventListener("click", () => {
+        if (activeTab.startsWith("pack:")) {
+          shareStickerPack(activeTab.slice(5));
+        }
+      });
+    }
+    if (stickerPackDelBtn) {
+      stickerPackDelBtn.addEventListener("click", () => {
+        if (activeTab.startsWith("pack:")) {
+          deleteStickerPack(activeTab.slice(5));
+        }
+      });
+    }
     drawerFabBtn.addEventListener("click", () => {
       if (manageMode) setManageMode(false);
       openStickerMakerModal();
     });
     manageToggleBtn.addEventListener("click", () => {
       if (cachedStickers.length === 0) {
-        showToast("No stickers to delete yet.");
+        showToast("Add some stickers first to organize or delete.");
         return;
+      }
+      if (!manageMode && activeTab === "recent") {
+        activeTab = "mine";
+        syncTabButtons();
       }
       setManageMode(!manageMode);
     });
     drawerEl.querySelector("#btn-sticker-manage-done").addEventListener("click", () => {
       setManageMode(false);
     });
+    if (manageMakePackBtn) {
+      manageMakePackBtn.addEventListener("click", () => {
+        const ids = Array.from(selectedDeleteIds);
+        if (!ids.length) return;
+        openCreatePackModal(ids);
+      });
+    }
     manageDelSelectedBtn.addEventListener("click", async () => {
       const ids = Array.from(selectedDeleteIds);
       if (!ids.length) return;
       await deleteStickersBatch(ids);
+    });
+
+    // Block native mobile browser "Download image" popup on all stickers in drawer
+    stickerGridWrapEl.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
     });
 
     // Floating Stickers | Emoji switcher listeners
@@ -1575,7 +2321,7 @@ export function initNiribiliStickers(deps) {
       const slide = emojiPackTrackEl.querySelector(`[data-emoji-pack="${CSS.escape ? CSS.escape(packId) : packId}"]`);
       if (!slide) return;
       slide.querySelectorAll('.nb-emoji-icon-grid[data-hydrated="0"]').forEach((g, idx) => {
-        if (idx < 2) hydrateEmojiCategoryGrid(g);
+        if (idx < 1) hydrateEmojiCategoryGrid(g);
       });
       emojiPackTrackEl.scrollTo({ left: slide.offsetLeft, behavior: "smooth" });
     });
@@ -1603,16 +2349,21 @@ export function initNiribiliStickers(deps) {
       });
     }, { passive: true });
 
-    // Emoji icon tap -> insert Fluent-marked Unicode char at cursor position & record in Recent
+    // Emoji icon tap -> insert Fluent-marked Unicode char OR Custom Sticker Emoji at cursor position
     emojiScrollWrapEl.addEventListener("click", (e) => {
       const btn = e.target.closest(".nb-emoji-icon-btn");
       if (!btn) return;
+      const ceId = btn.getAttribute("data-custom-emoji-id");
+      if (ceId) {
+        insertCustomEmojiIntoComposer(ceId);
+        return;
+      }
       const ch = btn.getAttribute("data-emoji-char");
       const key = btn.getAttribute("data-emoji-key") || "";
       if (ch) insertEmojiIntoComposer(ch, key);
     });
 
-    // Block mobile long-press "Download image" popup on SVG emojis in drawer
+    // Block mobile long-press "Download image" popup on SVG & custom emojis in drawer
     emojiScrollWrapEl.addEventListener("contextmenu", (e) => {
       e.preventDefault();
     });
@@ -2568,6 +3319,7 @@ export function initNiribiliStickers(deps) {
           };
           if (db && db.stickers) {
             await db.stickers.put(record);
+            notifyStickersOrEmojisChanged();
           }
         }
 
@@ -2773,6 +3525,10 @@ export function initNiribiliStickers(deps) {
             ${SVG_ICONS.send}
             <span>Send Sticker</span>
           </button>
+          <button type="button" class="nb-sticker-btn-secondary" id="btn-stk-pop-emoji">
+            ${SVG_ICONS.emoji}
+            <span>Use as Emoji</span>
+          </button>
           <button type="button" class="nb-sticker-btn-secondary" id="btn-stk-pop-fav">
             ${SVG_ICONS.starOutline}
             <span>Add to Favorites</span>
@@ -2791,6 +3547,7 @@ export function initNiribiliStickers(deps) {
 
     popoverPreviewEl = popoverModalEl.querySelector("#nb-sticker-popover-preview");
     popoverSendBtn = popoverModalEl.querySelector("#btn-stk-pop-send");
+    popoverEmojiBtn = popoverModalEl.querySelector("#btn-stk-pop-emoji");
     popoverFavBtn = popoverModalEl.querySelector("#btn-stk-pop-fav");
     popoverDeleteBtn = popoverModalEl.querySelector("#btn-stk-pop-delete");
 
@@ -2800,6 +3557,9 @@ export function initNiribiliStickers(deps) {
       if (popoverPreviewEl) popoverPreviewEl.innerHTML = "";
     };
 
+    popoverModalEl.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+    });
     popoverModalEl.addEventListener("click", (e) => {
       if (e.target === popoverModalEl) closePop();
     });
@@ -2810,6 +3570,14 @@ export function initNiribiliStickers(deps) {
       closePop();
       if (stk) await sendStickerMessage(stk);
     });
+
+    if (popoverEmojiBtn) {
+      popoverEmojiBtn.addEventListener("click", async () => {
+        const stk = popoverSticker;
+        closePop();
+        if (stk) await toggleStickerAsCustomEmoji(stk);
+      });
+    }
 
     popoverFavBtn.addEventListener("click", async () => {
       const stk = popoverSticker;
@@ -2841,6 +3609,16 @@ export function initNiribiliStickers(deps) {
     img.draggable = false;
     popoverPreviewEl.appendChild(img);
 
+    const ceId = normalizeCustomEmojiId(sticker.id || "");
+    const existingCe = ceId ? getCustomEmojiEntry(ceId) : null;
+    const isAlreadyEmoji = Boolean(existingCe && existingCe.owned !== false);
+    if (popoverEmojiBtn) {
+      popoverEmojiBtn.classList.toggle("hidden", !ceId);
+      popoverEmojiBtn.innerHTML = isAlreadyEmoji
+        ? `${SVG_ICONS.emoji}<span>Remove from Emojis</span>`
+        : `${SVG_ICONS.emoji}<span>Use as Emoji</span>`;
+    }
+
     if (context === "chat") {
       const exists = db && db.stickers && sticker.id ? await db.stickers.get(sticker.id) : null;
       popoverSendBtn.classList.add("hidden");
@@ -2869,6 +3647,7 @@ export function initNiribiliStickers(deps) {
     await loadAllStickersFromDb();
     syncTabButtons();
     if (drawerOpen) renderDrawerGrid();
+    notifyStickersOrEmojisChanged();
     showToast(nextFav ? "Added to Favorites" : "Removed from Favorites");
   }
 
@@ -2893,6 +3672,7 @@ export function initNiribiliStickers(deps) {
     await loadAllStickersFromDb();
     syncTabButtons();
     if (drawerOpen) renderDrawerGrid();
+    notifyStickersOrEmojisChanged();
     showToast("Sticker added!");
   }
 
@@ -2903,6 +3683,14 @@ export function initNiribiliStickers(deps) {
     selectedDeleteIds.delete(stickerId);
     recentStickerIds = recentStickerIds.filter((id) => id !== stickerId);
     try { localStorage.setItem(RECENT_STICKERS_KEY, JSON.stringify(recentStickerIds)); } catch {}
+    let packsChanged = false;
+    for (const p of cachedStickerPacks) {
+      if (p && Array.isArray(p.stickerIds) && p.stickerIds.includes(stickerId)) {
+        p.stickerIds = p.stickerIds.filter((id) => id !== stickerId);
+        packsChanged = true;
+      }
+    }
+    if (packsChanged) await saveStickerPacksToDb();
     await loadAllStickersFromDb(true);
     if (cachedStickers.length === 0 && manageMode) {
       manageMode = false;
@@ -2910,6 +3698,7 @@ export function initNiribiliStickers(deps) {
     syncTabButtons();
     syncManageUi();
     if (drawerOpen) renderDrawerGrid(true);
+    notifyStickersOrEmojisChanged();
     showToast("Sticker deleted.");
   }
 
@@ -2922,6 +3711,17 @@ export function initNiribiliStickers(deps) {
     const idSet = new Set(ids);
     recentStickerIds = recentStickerIds.filter((id) => !idSet.has(id));
     try { localStorage.setItem(RECENT_STICKERS_KEY, JSON.stringify(recentStickerIds)); } catch {}
+    let packsChanged = false;
+    for (const p of cachedStickerPacks) {
+      if (p && Array.isArray(p.stickerIds)) {
+        const nextIds = p.stickerIds.filter((id) => !idSet.has(id));
+        if (nextIds.length !== p.stickerIds.length) {
+          p.stickerIds = nextIds;
+          packsChanged = true;
+        }
+      }
+    }
+    if (packsChanged) await saveStickerPacksToDb();
     selectedDeleteIds.clear();
     await loadAllStickersFromDb(true);
     if (cachedStickers.length === 0) {
@@ -2930,6 +3730,7 @@ export function initNiribiliStickers(deps) {
     syncTabButtons();
     syncManageUi();
     if (drawerOpen) renderDrawerGrid(true);
+    notifyStickersOrEmojisChanged();
     showToast(ids.length === 1 ? "1 sticker deleted." : `${ids.length} stickers deleted.`);
   }
 
@@ -2945,7 +3746,25 @@ export function initNiribiliStickers(deps) {
   }
 
   function syncTabButtons() {
-    if (!tabRecentBtn || !tabFavsBtn || !tabMineBtn) return;
+    if (!tabRecentBtn || !tabFavsBtn || !tabMineBtn || !stickerTabsWrapEl) return;
+
+    // Remove previously injected dynamic pack tabs and rebuild cleanly
+    stickerTabsWrapEl.querySelectorAll('[data-pack-tab="1"]').forEach((el) => el.remove());
+    for (const pack of cachedStickerPacks) {
+      if (!pack || !pack.id) continue;
+      const tabKey = `pack:${pack.id}`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "nb-sticker-tab" + (activeTab === tabKey ? " is-active" : "");
+      btn.setAttribute("data-tab", tabKey);
+      btn.setAttribute("data-pack-tab", "1");
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", String(activeTab === tabKey));
+      const validCnt = Array.isArray(pack.stickerIds) ? pack.stickerIds.length : 0;
+      btn.innerHTML = `${SVG_ICONS.pack}<span>${escapeEmojiAttr(pack.name || "Pack")}</span><span class="nb-sticker-tab-count">${validCnt > 0 ? validCnt : ""}</span>`;
+      stickerTabsWrapEl.appendChild(btn);
+    }
+
     const isRecentTab = activeTab === "recent";
     const isMineTab = activeTab === "mine";
     const isFavTab = activeTab === "favs";
@@ -2970,40 +3789,67 @@ export function initNiribiliStickers(deps) {
 
   function renderDrawerGrid(force = false) {
     if (!gridEl) return;
-    const gridKey = `${stickersVersion}:${activeTab}:${manageMode ? 1 : 0}:${selectedDeleteIds.size}`;
+    const gridKey = `${stickersVersion}:${activeTab}:${manageMode ? 1 : 0}:${selectedDeleteIds.size}:${cachedStickerPacks.length}`;
     if (!force && gridKey === lastRenderedGridKey && gridEl.childElementCount > 0) {
       return;
     }
     lastRenderedGridKey = gridKey;
 
-    const items = activeTab === "recent"
-      ? getRecentStickersList()
-      : (activeTab === "favs"
-        ? cachedStickers.filter((s) => s && s.isFav)
-        : cachedStickers);
+    let activePackObj = null;
+    let items = [];
+    if (activeTab.startsWith("pack:")) {
+      const pId = activeTab.slice(5);
+      activePackObj = cachedStickerPacks.find((p) => p && p.id === pId) || null;
+      if (activePackObj && Array.isArray(activePackObj.stickerIds)) {
+        const byId = new Map(cachedStickers.map((s) => [s.id, s]));
+        items = activePackObj.stickerIds.map((id) => byId.get(id)).filter(Boolean);
+      }
+    } else if (activeTab === "recent") {
+      items = getRecentStickersList();
+    } else if (activeTab === "favs") {
+      items = cachedStickers.filter((s) => s && s.isFav);
+    } else {
+      items = cachedStickers;
+    }
+
+    if (stickerPackBannerEl) {
+      if (activePackObj) {
+        stickerPackBannerEl.classList.remove("hidden");
+        if (stickerPackTitleEl) stickerPackTitleEl.textContent = `${activePackObj.name} (${items.length})`;
+        if (stickerPackAuthorEl) stickerPackAuthorEl.textContent = `by ${formatPackCreatorLabel(activePackObj)}`;
+      } else {
+        stickerPackBannerEl.classList.add("hidden");
+      }
+    }
 
     gridEl.innerHTML = "";
     if (items.length === 0) {
       const empty = document.createElement("div");
       empty.className = "nb-sticker-empty";
       empty.style.gridColumn = "1 / -1";
-      empty.innerHTML = activeTab === "recent"
+      empty.innerHTML = activePackObj
         ? `
-          <div class="nb-sticker-empty-icon">${SVG_ICONS.clock}</div>
-          <div class="nb-sticker-empty-title">No recent stickers yet</div>
-          <div class="nb-sticker-empty-sub">Stickers you send will show up here for quick access.</div>
+          <div class="nb-sticker-empty-icon">${SVG_ICONS.pack}</div>
+          <div class="nb-sticker-empty-title">Pack is empty</div>
+          <div class="nb-sticker-empty-sub">Stickers in this pack were removed.</div>
         `
-        : (activeTab === "favs"
+        : (activeTab === "recent"
           ? `
-            <div class="nb-sticker-empty-icon">${SVG_ICONS.starOutline}</div>
-            <div class="nb-sticker-empty-title">No favorite stickers yet</div>
-            <div class="nb-sticker-empty-sub">Tap the star icon on any sticker in <strong>My Stickers</strong> to favorite it.</div>
+            <div class="nb-sticker-empty-icon">${SVG_ICONS.clock}</div>
+            <div class="nb-sticker-empty-title">No recent stickers yet</div>
+            <div class="nb-sticker-empty-sub">Stickers you send will show up here for quick access.</div>
           `
-          : `
-            <div class="nb-sticker-empty-icon">${SVG_ICONS.sticker}</div>
-            <div class="nb-sticker-empty-title">No stickers yet</div>
-            <div class="nb-sticker-empty-sub">Tap the floating <strong>+</strong> button to make static or animated stickers.</div>
-          `);
+          : (activeTab === "favs"
+            ? `
+              <div class="nb-sticker-empty-icon">${SVG_ICONS.starOutline}</div>
+              <div class="nb-sticker-empty-title">No favorite stickers yet</div>
+              <div class="nb-sticker-empty-sub">Tap the star icon on any sticker in <strong>My Stickers</strong> to favorite it.</div>
+            `
+            : `
+              <div class="nb-sticker-empty-icon">${SVG_ICONS.sticker}</div>
+              <div class="nb-sticker-empty-title">No stickers yet</div>
+              <div class="nb-sticker-empty-sub">Tap the floating <strong>+</strong> button to make static or animated stickers.</div>
+            `));
       gridEl.appendChild(empty);
       return;
     }
@@ -3632,6 +4478,10 @@ export function initNiribiliStickers(deps) {
       img.src = animUrl;
     }
 
+    wrap.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+    });
+
     const isOwnSticker = Boolean(state.user && msg.senderUid === state.user.uid);
     if (!isOwnSticker) {
       wrap.addEventListener("click", (e) => {
@@ -3698,7 +4548,8 @@ export function initNiribiliStickers(deps) {
       const start = typeof input.selectionStart === "number" ? input.selectionStart : val.length;
       const end = typeof input.selectionEnd === "number" ? input.selectionEnd : start;
       if (start !== end || start <= 0) return;
-      if (val.slice(start - SVG_EMOJI_MARKER.length, start) === SVG_EMOJI_MARKER) {
+      const tailChar = val.slice(start - 1, start);
+      if (tailChar === SVG_EMOJI_MARKER || tailChar === CUSTOM_EMOJI_MARKER) {
         e.preventDefault();
         const before = stripLastGrapheme(val.slice(0, start));
         input.value = before + val.slice(end);
@@ -3723,6 +4574,57 @@ export function initNiribiliStickers(deps) {
       }
     }, { passive: true });
   }
+
+  // Idle pre-warm of Sticker/Emoji drawer DOM so first tap opens with 0ms lag
+  const warmDrawerOnIdle = () => {
+    try {
+      ensureDrawerDom();
+      ensureEmojiPanelBuilt();
+    } catch {}
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(warmDrawerOnIdle, { timeout: 2200 });
+  } else {
+    setTimeout(warmDrawerOnIdle, 1500);
+  }
+
+  // Handle shared Sticker Pack links (?stickerPack=<id>) on URL open and in-chat clicks
+  (function setupSharedStickerPackLinks() {
+    const checkUrlParam = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const spId = params.get("stickerPack");
+        if (!spId) return;
+        params.delete("stickerPack");
+        const nextUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash;
+        try { window.history.replaceState({}, "", nextUrl); } catch {}
+        let attempts = 0;
+        const tryOpen = () => {
+          if (state.mode === "firebase" && state.firebase && state.firebase.rtdb) {
+            openSharedStickerPackById(spId);
+          } else if (attempts < 20) {
+            attempts += 1;
+            setTimeout(tryOpen, 400);
+          }
+        };
+        setTimeout(tryOpen, 350);
+      } catch {}
+    };
+    checkUrlParam();
+
+    document.addEventListener("click", (e) => {
+      const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!a) return;
+      try {
+        const u = new URL(a.href, window.location.origin);
+        const spId = u.searchParams.get("stickerPack");
+        if (spId) {
+          e.preventDefault();
+          openSharedStickerPackById(spId);
+        }
+      } catch {}
+    });
+  })();
 
   // PWA Share Target consumer: auto-save GIF/Sticker shared from Gboard or Android Share Sheet
   (async function consumeSharedStickerPayload() {

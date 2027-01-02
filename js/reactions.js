@@ -13,7 +13,10 @@ import {
   SVG_EMOJI_PACKS,
   isSvgEmojiPackKey,
   getSvgEmojiItemByKey,
-  searchSvgEmojiPackItems
+  searchSvgEmojiPackItems,
+  getCustomEmojiEntry,
+  getAllCustomEmojiEntries,
+  requestCustomEmojiDataUrl
 } from "/js/svg-emoji-packs.js";
 
 export const DEFAULT_QUICK_REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
@@ -484,6 +487,21 @@ export function renderReactionVisual(key, opts = {}) {
     return `<span class="${cls}" aria-hidden="true"><img class="react-pack-img" src="${escapeAttr(svgPackItem.url)}" data-alt-src="${escapeAttr(altUrl)}" alt="${escapeAttr(svgPackItem.char)}" aria-label="${escapeAttr(svgPackItem.label)}" loading="${loadingAttr}" decoding="async" draggable="false" onerror="window.__nbReactImgErr&&window.__nbReactImgErr(this)"></span>`;
   }
 
+  if (norm.startsWith("cemoji:")) {
+    const cId = norm.slice(7).trim().toLowerCase();
+    const entry = getCustomEmojiEntry(cId);
+    const cls = opts.extraClass ? `react-svg-glyph react-cemoji-glyph ${opts.extraClass}` : "react-svg-glyph react-cemoji-glyph";
+    const loadingAttr = opts.eager ? "eager" : "lazy";
+    const src = (entry && entry.dataUrl)
+      ? entry.dataUrl
+      : "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    if (!entry || !entry.dataUrl) {
+      requestCustomEmojiDataUrl(cId);
+    }
+    const lbl = (entry && entry.label) || "Custom Emoji";
+    return `<span class="${cls}" aria-hidden="true"><img class="react-pack-img nb-custom-sticker-emoji" data-cemoji-id="${escapeAttr(cId)}" src="${escapeAttr(src)}" alt="⭐" aria-label="${escapeAttr(lbl)}" loading="${loadingAttr}" decoding="async" draggable="false"></span>`;
+  }
+
   const emoji = norm || "❤️";
   const cls = opts.extraClass ? `react-emoji-glyph ${opts.extraClass}` : "react-emoji-glyph";
   const pack = (opts.packKey && FALLBACK_EMOJI_PACKS[opts.packKey])
@@ -632,7 +650,7 @@ export function initNiribiliReactions(deps) {
   }
 
   const PREMIUM_BADGES = new Set(["founder", "queen", "founders_queen", "premium", "og"]);
-  const MAX_RECENT_REACTIONS = 16;
+  const MAX_RECENT_REACTIONS = 24;
 
   // Picker state
   let activeTab = "emojis"; // "emojis" | "svgs" | "stickers"
@@ -950,6 +968,10 @@ export function initNiribiliReactions(deps) {
     els.reactionPickerModal.classList.remove("hidden");
     renderReactionPickerSheet();
     if (pickerScrollEl) pickerScrollEl.scrollTop = 0;
+    requestAnimationFrame(() => {
+      if (pickerScrollEl) pickerScrollEl.scrollTop = 0;
+      updateDockActiveHighlight("recent");
+    });
   }
 
   function closeReactionPickerModal() {
@@ -1310,6 +1332,24 @@ export function initNiribiliReactions(deps) {
         </div>
       </div>`;
 
+    // 2.5 My Custom Emojis (Sticker-converted emojis usable as reactions)
+    const myCustomEmojis = getAllCustomEmojiEntries();
+    const customEmojiBlockHtml = myCustomEmojis.length > 0 ? `
+      <div class="react-sec-block" data-sec-cat="recent">
+        <div class="react-sec-head">
+          <span class="react-sec-title">My Custom Emojis</span>
+        </div>
+        <div class="reaction-emoji-grid">
+          ${myCustomEmojis.map((ce) => {
+            const key = `cemoji:${ce.id}`;
+            const slotIdx = customizing ? activeSlots.indexOf(key) : -1;
+            const isSel = customizing ? slotIdx !== -1 : myCurrentKey === key;
+            const badgeHtml = customizing && slotIdx !== -1 ? `<span class="reaction-slot-badge">${slotIdx + 1}</span>` : "";
+            return `<button type="button" class="react-emoji-btn${isSel ? " is-active" : ""}" data-react-key="${escapeAttr(key)}" title="${escapeAttr(ce.label || "Custom Emoji")}" aria-label="${escapeAttr(ce.label || "Custom Emoji")}">${renderReactionVisual(key, { eager: true })}${badgeHtml}</button>`;
+          }).join("")}
+        </div>
+      </div>` : "";
+
     // 3. All 8 Full Android/Unicode Categories (lazy-hydrated for silky-smooth 60fps)
     const catSectionsHtml = EMOJI_CATEGORIES.map((cat) => {
       const estRows = Math.ceil(cat.emojis.length / 8);
@@ -1323,7 +1363,7 @@ export function initNiribiliReactions(deps) {
         </div>`;
     }).join("");
 
-    container.innerHTML = defaultRowHtml + recentHtml + catSectionsHtml;
+    container.innerHTML = defaultRowHtml + recentHtml + customEmojiBlockHtml + catSectionsHtml;
 
     // Immediately hydrate the first visible category ("smileys") so there's zero blank flash
     const firstGrid = container.querySelector('.react-lazy-grid[data-cat-id="smileys"]');

@@ -1,5 +1,6 @@
-const CACHE_NAME = "niribili-pwa-v51";
+const CACHE_NAME = "niribili-pwa-v52";
 const SHARE_STICKER_CACHE = "niribili-shared-sticker-v1";
+const SVG_EMOJI_CACHE = "niribili-svg-emoji-v1";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -53,7 +54,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== SHARE_STICKER_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== SHARE_STICKER_CACHE && k !== SVG_EMOJI_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -90,6 +91,25 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (req.method !== "GET") return;
+
+  // Cache-First for Fluent SVG emojis (Iconify & UniSVG) -> 0ms instant load with zero lag
+  if (url.hostname === "api.iconify.design" || url.hostname === "api.unisvg.com") {
+    event.respondWith(
+      caches.open(SVG_EMOJI_CACHE).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && (res.ok || res.type === "opaque")) {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
+          });
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (req.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {

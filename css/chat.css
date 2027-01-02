@@ -2192,6 +2192,20 @@
       pointer-events: none;
       user-select: none;
       -webkit-user-drag: none;
+      -webkit-touch-callout: none;
+    }
+    .nb-custom-sticker-emoji {
+      border-radius: 4px;
+    }
+    .nb-custom-sticker-emoji.is-cemoji-loading {
+      background: rgba(128, 128, 128, 0.16);
+      border-radius: 5px;
+    }
+    .chat-item-preview .nb-fluent-emoji,
+    .inapp-alert-preview .nb-fluent-emoji {
+      height: 1.2em;
+      width: 1.2em;
+      vertical-align: -0.2em;
     }
     .msg-bubble.emoji-only .nb-fluent-emoji {
       width: 38px;

@@ -14,14 +14,18 @@ import { initNiribiliReactions, DEFAULT_QUICK_REACTIONS } from "/js/reactions.js
 import {
   tokenizeTextWithSvgEmojiPacks,
   createSvgEmojiImgElement,
+  createCustomEmojiImgElement,
   isRegisteredSvgEmojiChar,
-  stripSvgEmojiMarkers
+  stripSvgEmojiMarkers,
+  stripCustomEmojiMarkersForPlain,
+  SVG_EMOJI_MARKER,
+  CUSTOM_EMOJI_MARKER
 } from "/js/svg-emoji-packs.js";
 
 /* =========================================================================
    0. SELF-HEALING STALE HTML SHELL GUARD (Prevents old index.html + new CSS/JS desync)
    ========================================================================= */
-const EXPECTED_APP_SHELL_VERSION = "v50";
+const EXPECTED_APP_SHELL_VERSION = "v52";
 (function guardAppShellVersion() {
   try {
     const url = new URL(window.location.href);
@@ -3329,7 +3333,7 @@ function renderChatList() {
 
     const archAv = document.createElement("div");
     archAv.className = "archive-folder-avatar";
-    archAv.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"></path><rect x="1" y="3" width="22" height="5" rx="1.5"></rect><path d="M10 12h4"></path><path d="M12 12v5"></path><polyline points="9.5 14.5 12 17 14.5 14.5"></polyline></svg>`;
+    archAv.innerHTML = `<svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h12a2.5 2.5 0 0 1 2.5 2.5v1A1.5 1.5 0 0 1 19 10H5a1.5 1.5 0 0 1-1.5-1.5v-1Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 10h14v7.5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V10Z" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 14.5h5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`;
 
     const archBody = document.createElement("div");
     archBody.className = "chat-item-body";
@@ -4409,7 +4413,7 @@ function segmentString(str) {
 }
 
 function isEmojiOnlyMessage(text) {
-  const trimmed = stripSvgEmojiMarkers(text || "").trim();
+  const trimmed = stripCustomEmojiMarkersForPlain(stripSvgEmojiMarkers(text || "")).trim();
   if (!trimmed || trimmed.length > 36) return false;
   const segs = segmentString(trimmed).filter((s) => s.trim().length > 0);
   if (segs.length === 0 || segs.length > 3) return false;
@@ -4417,7 +4421,7 @@ function isEmojiOnlyMessage(text) {
 }
 
 function appendPlainOrPackEmojis(container, text) {
-  const cleanText = stripSvgEmojiMarkers(text || "");
+  const cleanText = stripCustomEmojiMarkersForPlain(stripSvgEmojiMarkers(text || ""));
   if (!cleanText) return;
   if (activeEmojiPack === "native" || !/\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]/u.test(cleanText)) {
     container.appendChild(document.createTextNode(cleanText));
@@ -4441,11 +4445,14 @@ function appendPlainOrPackEmojis(container, text) {
 
 function appendTextWithCustomEmojis(container, text, opts = null) {
   if (!text) return;
-  if (opts && opts.enableSvgPacks) {
+  const allowRichEmoji = !(opts && opts.disableSvgPacks === true);
+  if (allowRichEmoji && (text.includes(SVG_EMOJI_MARKER) || text.includes(CUSTOM_EMOJI_MARKER))) {
     const tokens = tokenizeTextWithSvgEmojiPacks(text);
     for (const tok of tokens) {
       if (tok.type === "svg-emoji") {
         container.appendChild(createSvgEmojiImgElement(tok.item));
+      } else if (tok.type === "custom-emoji") {
+        container.appendChild(createCustomEmojiImgElement(tok.id));
       } else {
         appendPlainOrPackEmojis(container, tok.value);
       }
@@ -5876,7 +5883,11 @@ document.addEventListener("visibilitychange", checkAndSendSeen);
 window.addEventListener("focus", checkAndSendSeen);
 window.addEventListener("online", syncInboxAndRequestsOnWake);
 
-// Telegram-style Archived Chats Pin / Hide + Pull-Down Reveal
+// Telegram-style Archived Chats Pin / Hide + Pull-Down Reveal (pinned by default; one-time migration for existing users)
+if (getSettingsPref("niribili_archive_pinned_v2_migrated", "") !== "1") {
+  setSettingsPref("niribili_archive_pinned", "1");
+  setSettingsPref("niribili_archive_pinned_v2_migrated", "1");
+}
 state.archivePinned = getSettingsPref("niribili_archive_pinned", "1") !== "0";
 
 function openArchiveFolderModal() {
