@@ -271,15 +271,23 @@ export function initNiribiliFirebaseCore(deps) {
       }
 
       let _cachedPresToken = "";
-      const refreshPresToken = () => {
+      let _cachedPresTokenAt = 0;
+      const refreshPresToken = (force = false) => {
         try {
+          const now = Date.now();
+          if (!force && _cachedPresToken && (now - _cachedPresTokenAt) < 25 * 60 * 1000) return;
           const curUser = state.firebase && state.firebase.auth && state.firebase.auth.currentUser;
           if (curUser && typeof curUser.getIdToken === "function") {
-            curUser.getIdToken(false).then((tok) => { if (tok) _cachedPresToken = tok; }).catch(() => {});
+            curUser.getIdToken(false).then((tok) => {
+              if (tok) {
+                _cachedPresToken = tok;
+                _cachedPresTokenAt = Date.now();
+              }
+            }).catch(() => {});
           }
         } catch {}
       };
-      refreshPresToken();
+      refreshPresToken(true);
       window._nbGetCachedPresToken = () => _cachedPresToken;
 
       const writePresenceViaRestSync = (isOnline) => {
@@ -300,16 +308,20 @@ export function initNiribiliFirebaseCore(deps) {
         } catch {}
       };
 
-      const writeOnlineNow = async () => {
+      let _disconnectRegistered = false;
+      const writeOnlineNow = async (registerDisconnect = true) => {
         if (state.mode !== "firebase" || !state.firebase || !state.user || !isActiveStatusEnabled()) return;
         if (document.visibilityState === "hidden") return;
-        refreshPresToken();
-        try {
-          await onDisconnect(myPresRef).set({
-            online: false,
-            lastSeen: serverTimestamp()
-          });
-        } catch {}
+        refreshPresToken(false);
+        if (registerDisconnect || !_disconnectRegistered) {
+          try {
+            await onDisconnect(myPresRef).set({
+              online: false,
+              lastSeen: serverTimestamp()
+            });
+            _disconnectRegistered = true;
+          } catch {}
+        }
         if (document.visibilityState === "hidden") return;
         const activeVoiceRoom = (window.NiribiliCall && typeof window.NiribiliCall.getMyRoomPresence === "function")
           ? window.NiribiliCall.getMyRoomPresence()
@@ -327,6 +339,7 @@ export function initNiribiliFirebaseCore(deps) {
 
       const writeOfflineNow = () => {
         clearMyTyping(true);
+        _disconnectRegistered = false;
         if (state.mode !== "firebase" || !state.firebase || !state.user || !isActiveStatusEnabled()) return;
         // Synchronous keepalive REST PUT guarantees instant offline even if mobile OS freezes tab in RAM immediately
         writePresenceViaRestSync(false);
@@ -340,8 +353,9 @@ export function initNiribiliFirebaseCore(deps) {
       state.connectedUnsubscribe = onValue(connectedRef, (snap) => {
         if (!isActiveStatusEnabled()) return;
         if (snap.val() === true) {
+          _disconnectRegistered = false;
           if (document.visibilityState === "visible") {
-            writeOnlineNow();
+            writeOnlineNow(true);
           } else {
             writeOfflineNow();
           }
@@ -355,7 +369,7 @@ export function initNiribiliFirebaseCore(deps) {
         const now = Date.now();
         if (!force && now - _lastPresAssertTs < 12000) return;
         _lastPresAssertTs = now;
-        writeOnlineNow();
+        writeOnlineNow(Boolean(force));
       };
       window.assertMyPresenceOffline = () => {
         _lastPresAssertTs = 0;
@@ -395,12 +409,14 @@ export function initNiribiliFirebaseCore(deps) {
             window.assertMyPresenceOnline(true);
           }
         });
-        // 15s foreground-only heartbeat + 10s stale-peer UI refresh so background/RAM-frozen peers go offline promptly
+        // 15s foreground-only heartbeat + 10s stale-peer UI check (only re-renders chat list when status actually changes or every 60s)
         setInterval(() => {
           if (document.visibilityState === "visible") {
             if (typeof window.assertMyPresenceOnline === "function") window.assertMyPresenceOnline(false);
           }
         }, 15000);
+        let _lastOnlineSnapshot = "";
+        let _lastFullListRefreshAt = 0;
         setInterval(() => {
           if (document.visibilityState !== "visible") return;
           // Avoid tearing down/rebuilding the chat list during active calls or while sidebar is offscreen on mobile
@@ -408,7 +424,20 @@ export function initNiribiliFirebaseCore(deps) {
           if (state.activeChatUid) updateActivePeerStatus();
           const sidebarHiddenMobile = Boolean(state.activeChatUid && window.innerWidth <= 860);
           if (!sidebarHiddenMobile) {
-            renderChatList();
+            let snap = "";
+            if (Array.isArray(state.contacts)) {
+              for (const c of state.contacts) {
+                if (c && c.uid && !c.isGroup && c.uid !== SAVED_CHAT_UID) {
+                  snap += `${c.uid}:${isPeerEffectivelyOnline(c.uid) ? 1 : 0};`;
+                }
+              }
+            }
+            const now = Date.now();
+            if (snap !== _lastOnlineSnapshot || (now - _lastFullListRefreshAt) >= 60000) {
+              _lastOnlineSnapshot = snap;
+              _lastFullListRefreshAt = now;
+              renderChatList();
+            }
           }
         }, 10000);
       }
@@ -539,8 +568,12 @@ export function initNiribiliFirebaseCore(deps) {
       for (const uid of activeUids) {
         if (!state.presenceUnsubs.has(uid)) {
           const pRef = ref(rtdb, `presence/${uid}`);
+          let _prevVoiceRoomSig = "";
           const unsub = onValue(pRef, (snap) => {
             const data = snap.val();
+            const wasOnline = isPeerEffectivelyOnline(uid);
+            const prevPres = state.presenceMap.get(uid);
+            const prevHidden = Boolean(prevPres && prevPres.hidden);
             if (data) {
               const isNowOnline = Boolean(data.online) && !data.hidden;
               const seenTs = data.hidden ? 0 : Number(data.lastSeen || 0);
@@ -564,12 +597,24 @@ export function initNiribiliFirebaseCore(deps) {
             } else {
               state.presenceMap.delete(uid);
             }
-            if (window.NiribiliCall && typeof window.NiribiliCall.syncPeerPresenceRoom === "function") {
-              window.NiribiliCall.syncPeerPresenceRoom(uid, data && data.voiceRoom ? data.voiceRoom : null);
+            const nextVoiceRoom = data && data.voiceRoom ? data.voiceRoom : null;
+            const nextVoiceRoomSig = nextVoiceRoom ? JSON.stringify(nextVoiceRoom) : "";
+            const voiceRoomChanged = nextVoiceRoomSig !== _prevVoiceRoomSig;
+            _prevVoiceRoomSig = nextVoiceRoomSig;
+            if (voiceRoomChanged && window.NiribiliCall && typeof window.NiribiliCall.syncPeerPresenceRoom === "function") {
+              window.NiribiliCall.syncPeerPresenceRoom(uid, nextVoiceRoom);
             }
-            renderChatList();
-            if (state.activeChatUid === uid || (state.activeChatUid && String(state.activeChatUid).startsWith("grp_"))) {
-              updateActivePeerStatus();
+            const nowOnline = isPeerEffectivelyOnline(uid);
+            const nextHidden = Boolean(data && data.hidden);
+            const visualStatusChanged = (wasOnline !== nowOnline) || (prevHidden !== nextHidden) || voiceRoomChanged;
+            if (visualStatusChanged) {
+              const sidebarHiddenMobile = Boolean(state.activeChatUid && window.innerWidth <= 860);
+              if (!sidebarHiddenMobile && !window.__niribiliVoiceRecordingActive) {
+                renderChatList();
+              }
+              if (state.activeChatUid === uid || (state.activeChatUid && String(state.activeChatUid).startsWith("grp_"))) {
+                updateActivePeerStatus();
+              }
             }
           });
           state.presenceUnsubs.set(uid, unsub);

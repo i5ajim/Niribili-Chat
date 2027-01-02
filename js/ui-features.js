@@ -2799,7 +2799,26 @@ export function initNiribiliUiFeatures(deps) {
 
       window.syncNewYear2027BarForActiveChat = tickCountdown;
       tickCountdown();
-      setInterval(tickCountdown, 1000);
+      let _lastPostCountdownTick = 0;
+      const nyCountdownTimer = setInterval(() => {
+        const now = Date.now();
+        if (now > GROUP_BLAST_END && now > OFFICIAL_WINDOW_END) {
+          tickCountdown();
+          clearInterval(nyCountdownTimer);
+          return;
+        }
+        if (document.hidden) return;
+        if (now > COUNTDOWN_END) {
+          if (now - _lastPostCountdownTick < 60000) return;
+          _lastPostCountdownTick = now;
+        }
+        tickCountdown();
+      }, 1000);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && Date.now() <= Math.max(GROUP_BLAST_END, OFFICIAL_WINDOW_END)) {
+          tickCountdown();
+        }
+      });
     })();
 
     (function initScheduledMessages() {

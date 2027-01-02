@@ -599,23 +599,29 @@ export function initPwaSupport(deps) {
         return "sub_" + Math.abs(h).toString(36);
       }
 
-      async function savePushSubToRtdb(sub) {
+      let _lastSavedPushSubSig = "";
+      async function savePushSubToRtdb(sub, force = false) {
         if (!sub || state.mode !== "firebase" || !state.user || !state.firebase) return;
         try {
           const { rtdb, ref, set } = state.firebase;
           const json = sub.toJSON ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
           if (!json || !json.endpoint) return;
+          const keys = json.keys || {};
+          const sig = `${state.user.uid}|${json.endpoint}|${keys.p256dh || ""}|${keys.auth || ""}`;
+          if (!force && _lastSavedPushSubSig === sig) return;
           const subKey = getSubKey(json.endpoint);
           await set(ref(rtdb, `pushSubs/${state.user.uid}/${subKey}`), {
             subscription: json,
             updatedAt: Date.now()
           });
+          _lastSavedPushSubSig = sig;
         } catch (err) {
           console.warn("Push sub RTDB save error:", err);
         }
       }
 
       async function removePushSubFromRtdb(endpoint) {
+        _lastSavedPushSubSig = "";
         if (!endpoint || state.mode !== "firebase" || !state.user || !state.firebase) return;
         try {
           const { rtdb, ref, remove } = state.firebase;
@@ -833,8 +839,9 @@ export function initPwaSupport(deps) {
       // Auto-sync push subscription once signed in + open chat from notification click / ?chat= param
       setTimeout(refreshPushNotifUI, 1800);
       setInterval(() => {
+        if (document.visibilityState !== "visible") return;
         if (state.user && Notification.permission === "granted") refreshPushNotifUI();
-      }, 45000);
+      }, 5 * 60 * 1000);
 
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.addEventListener("message", (event) => {
