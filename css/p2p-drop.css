@@ -1,0 +1,346 @@
+/* ============================================================================
+   P2P Original-Quality Drop — Inline Composer Button, Dock Card & Receipt Card
+   ============================================================================ */
+
+/* Inline button inside the "Write a message..." input box (right corner) */
+.p2p-inline-btn {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 4;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: opacity 160ms ease, transform 160ms ease, background-color 140ms ease, color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.p2p-inline-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.p2p-inline-btn:active {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  transform: scale(0.92);
+}
+
+.p2p-inline-btn.is-typing-hidden {
+  opacity: 0;
+  transform: scale(0.76);
+  pointer-events: none;
+}
+
+.p2p-inline-btn.is-chat-hidden {
+  display: none !important;
+}
+
+.composer-input-wrap.has-p2p-btn .composer-input {
+  padding-right: 42px;
+}
+
+/* Light theme readability while preserving dark theme exact color */
+[data-theme="light"] .p2p-inline-btn {
+  color: rgba(15, 23, 42, 0.58);
+}
+
+[data-theme="light"] .p2p-inline-btn:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .p2p-inline-btn:active {
+  background: rgba(15, 23, 42, 0.15);
+  color: #0f172a;
+}
+
+/* ============================================================================
+   P2P Transfer Dock Card (right above the composer bar)
+   Dark-plum & reddish-crimson aesthetic matching Niribili Chat
+   ============================================================================ */
+.p2p-drop-dock {
+  flex-shrink: 0;
+  padding: 6px 10px 4px;
+  background: var(--bg-sidebar);
+}
+
+.p2p-drop-dock.hidden {
+  display: none !important;
+}
+
+.p2p-card {
+  position: relative;
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, rgba(46, 18, 36, 0.94) 0%, rgba(28, 12, 26, 0.96) 55%, rgba(56, 16, 30, 0.92) 100%);
+  border: 1px solid rgba(244, 63, 94, 0.34);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #fdf2f8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: p2pCardSlideIn 180ms ease-out;
+}
+
+@keyframes p2pCardSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+[data-theme="light"] .p2p-card {
+  background: linear-gradient(135deg, #fff1f5 0%, #fdf2f8 55%, #ffe4e6 100%);
+  border-color: rgba(225, 29, 72, 0.28);
+  box-shadow: 0 4px 14px rgba(136, 19, 55, 0.1);
+  color: #3b0724;
+}
+
+.p2p-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.p2p-card-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.28), rgba(159, 18, 57, 0.38));
+  border: 1px solid rgba(251, 113, 133, 0.34);
+  color: #fda4af;
+}
+
+[data-theme="light"] .p2p-card-icon {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.14), rgba(190, 24, 93, 0.18));
+  border-color: rgba(225, 29, 72, 0.24);
+  color: #be123c;
+}
+
+.p2p-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.p2p-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.p2p-card-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.24);
+  border: 1px solid rgba(251, 113, 133, 0.32);
+  color: #fecdd3;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .p2p-card-badge {
+  background: rgba(225, 29, 72, 0.12);
+  border-color: rgba(225, 29, 72, 0.24);
+  color: #be123c;
+}
+
+.p2p-card-filename {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+
+.p2p-card-sub {
+  font-size: 11.5px;
+  color: rgba(253, 242, 248, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+[data-theme="light"] .p2p-card-sub {
+  color: rgba(59, 7, 36, 0.72);
+}
+
+.p2p-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.p2p-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 140ms ease, opacity 140ms ease;
+}
+
+.p2p-btn:active {
+  transform: scale(0.95);
+}
+
+.p2p-btn-accept {
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(225, 29, 72, 0.35);
+}
+
+.p2p-btn-accept:hover {
+  background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+}
+
+.p2p-btn-decline,
+.p2p-btn-cancel {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #fce7f3;
+}
+
+.p2p-btn-decline:hover,
+.p2p-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+[data-theme="light"] .p2p-btn-decline,
+[data-theme="light"] .p2p-btn-cancel {
+  background: rgba(136, 19, 55, 0.08);
+  border-color: rgba(136, 19, 55, 0.18);
+  color: #881337;
+}
+
+/* Progress bar */
+.p2p-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.p2p-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+[data-theme="light"] .p2p-progress-track {
+  background: rgba(136, 19, 55, 0.12);
+}
+
+.p2p-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fb7185 0%, #e11d48 60%, #f43f5e 100%);
+  transition: width 120ms linear;
+}
+
+.p2p-progress-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(253, 242, 248, 0.78);
+}
+
+[data-theme="light"] .p2p-progress-stats {
+  color: rgba(59, 7, 36, 0.78);
+}
+
+/* ============================================================================
+   Lightweight Chat History Receipt Card (inside message bubble)
+   ============================================================================ */
+.p2p-receipt-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 210px;
+  max-width: 270px;
+  padding: 4px 2px;
+}
+
+.p2p-receipt-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.14);
+  color: currentColor;
+}
+
+.p2p-receipt-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.p2p-receipt-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p2p-receipt-meta {
+  font-size: 11px;
+  opacity: 0.8;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.p2p-receipt-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  letter-spacing: 0.02em;
+}

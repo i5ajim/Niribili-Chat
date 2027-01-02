@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-app-shell-version="v53">
+<html lang="en" data-theme="dark" data-app-shell-version="v54">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/css/calling.css" />
   <link rel="stylesheet" href="/css/groups.css" />
   <link rel="stylesheet" href="/css/stickers.css" />
+  <link rel="stylesheet" href="/css/p2p-drop.css" />
 </head>
 <body>
   <button id="nb-net-pill" type="button" class="nb-net-pill hidden" title="Tap to force flush & reconnect">
@@ -660,6 +661,9 @@
           <div id="composer-suggest-list" class="composer-suggest-list"></div>
         </div>
 
+        <!-- P2P Original-Quality Drop Transfer Dock (right above composer) -->
+        <div id="p2p-drop-dock" class="p2p-drop-dock hidden" role="region" aria-live="polite" aria-label="P2P file transfer"></div>
+
         <form id="composer-form" class="composer">
           <input type="file" id="chat-photo-input" accept="image/*" multiple style="display:none;" />
           <button id="btn-attach-photo" type="button" tabindex="-1" class="composer-attach-btn" aria-label="Send HD photo" title="Send HD photo">
@@ -688,6 +692,12 @@
               enterkeyhint="enter"
               placeholder="Write a message..."
             ></textarea>
+            <button id="p2pDropBtn" class="p2p-inline-btn is-chat-hidden" type="button" title="P2P Original Drop (Max 500 MB)" aria-label="Send Original Quality File via P2P">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+              </svg>
+            </button>
+            <input type="file" id="p2p-file-input" style="display:none;" />
           </div>
           <button id="btn-voice-record" type="button" tabindex="-1" class="voice-mic-btn" aria-label="Record voice note" title="Record voice note">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">

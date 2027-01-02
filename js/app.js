@@ -11,6 +11,7 @@ import { initNiribiliMessaging } from "/js/messaging.js";
 import { initNiribiliFirebaseCore } from "/js/firebase-core.js";
 import { initNiribiliStickers } from "/js/stickers.js";
 import { initNiribiliReactions, DEFAULT_QUICK_REACTIONS } from "/js/reactions.js";
+import { initNiribiliP2PDrop } from "/js/p2p-drop.js";
 import {
   tokenizeTextWithSvgEmojiPacks,
   createSvgEmojiImgElement,
@@ -5342,6 +5343,12 @@ function appendSingleMessageToDom(msg, opts = {}) {
     } else {
       renderRichMessageText(textNode, "🎨 Sticker", state.chatSearchQuery);
     }
+  } else if (msg.type === "p2p_drop") {
+    if (typeof window.renderP2PDropMessageContent === "function") {
+      window.renderP2PDropMessageContent(textNode, msg);
+    } else {
+      renderRichMessageText(textNode, msg.text || "P2P Drop", state.chatSearchQuery);
+    }
   } else if (msg.type === "voice" || msg.mediaType === "voice") {
     if (typeof window.renderVoiceMessageContent === "function") {
       window.renderVoiceMessageContent(textNode, msg);
@@ -5578,6 +5585,12 @@ function renderMessages(opts = {}) {
         window.renderStickerMessageContent(textNode, msg);
       } else {
         renderRichMessageText(textNode, "🎨 Sticker", state.chatSearchQuery);
+      }
+    } else if (msg.type === "p2p_drop") {
+      if (typeof window.renderP2PDropMessageContent === "function") {
+        window.renderP2PDropMessageContent(textNode, msg);
+      } else {
+        renderRichMessageText(textNode, msg.text || "P2P Drop", state.chatSearchQuery);
       }
     } else if (msg.type === "voice" || msg.mediaType === "voice") {
       if (typeof window.renderVoiceMessageContent === "function") {
@@ -8083,3 +8096,18 @@ initNiribiliStickers({
   triggerBackgroundPush: (...args) => typeof window.triggerBackgroundPush === "function" && window.triggerBackgroundPush(...args),
   upgradeMessageStatus
 });
+
+initNiribiliP2PDrop({
+  $,
+  SAVED_CHAT_UID,
+  appendSingleMessageToDom,
+  db,
+  els,
+  getAccurateNow,
+  getContactDisplayName,
+  makeClientId,
+  renderChatList,
+  showToast,
+  state
+});
+

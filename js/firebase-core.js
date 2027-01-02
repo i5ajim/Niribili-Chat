@@ -1545,6 +1545,7 @@ export function initNiribiliFirebaseCore(deps) {
       stopMyPresence();
       clearAllPeerPresenceListeners();
       if (typeof stopCloudBackupListener === "function") stopCloudBackupListener();
+      if (typeof window.stopP2PDropListeners === "function") window.stopP2PDropListeners();
     }
 
     let firebaseServerTimeOffset = 0;

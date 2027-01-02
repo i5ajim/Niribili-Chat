@@ -1766,6 +1766,9 @@ export function initNiribiliMessaging(deps) {
           t.textContent = `${getContactDisplayName(contact)} sent a message request`;
         }
       }
+      if (typeof window.syncP2PDropButton === "function") {
+        window.syncP2PDropButton(contact);
+      }
     }
 
     async function setContactBlocked(uid, blocked) {
